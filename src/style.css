@@ -130,3 +130,6 @@ body.sky-mode #side { overflow-y: auto; }
 body.sky-noinfo #info { display: none; }
 .subhead { font-size: 11px; color: var(--dim); margin: 6px 0 2px 8px; text-transform: uppercase; letter-spacing: 0.04em; }
 #tree .item:disabled { opacity: 0.4; cursor: default; }
+.commons h3 { font-size: 13px; margin: 12px 0 6px; }
+.gallery { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+.gallery img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 4px; display: block; }

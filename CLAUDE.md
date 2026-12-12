@@ -1,104 +1,125 @@
-# Sonnensystem – Hinweise für Claude
+# Solar system – notes for Claude
 
-Browser-App zum Anschauen des Sonnensystems **im echten Maßstab** mit echten Daten: Planeten, alle Monde aus den
-JPL-Tabellen (≈460), große Asteroiden, Zentauren und TNOs, dazu ≈15 000 Sterne (HYG) und alle bekannten Exoplaneten
-(NASA Exoplanet Archive). Jeder Körper ist mit seinem Wikipedia-Artikel verlinkt (deutsch, sonst englisch).
-TypeScript + Three.js + Vite, **kein Backend**. Angelegt am 12.12.2026.
+Browser app for looking at the solar system **at real scale** with real data: planets, all moons from the JPL tables
+(≈460), large asteroids, centaurs and TNOs, plus ≈15,000 stars (HYG) and all known exoplanets (NASA Exoplanet
+Archive), satellites, space telescopes, probes and the rovers on Mars. Every body links to its Wikipedia article
+(German, else English). TypeScript + Three.js + Vite, **no backend**. Created on 2026-12-12.
 
-## Befehle (Node läuft in WSL, nicht unter Windows! `<pfad>`: Ordner über `solar-system`, siehe `../CLAUDE.md`)
+## Commands (Node runs in WSL, not under Windows! `<path>`: the folder above `solar-system`, see `../CLAUDE.md`)
 
 ```bash
-wsl -e bash -lc "source ~/.nvm/nvm.sh && cd /mnt/c/<pfad>/solar-system && npx tsc --noEmit"
-wsl -e bash -lc "source ~/.nvm/nvm.sh && cd /mnt/c/<pfad>/solar-system && npx vitest run"
-wsl -e bash -lc "source ~/.nvm/nvm.sh && cd /mnt/c/<pfad>/solar-system && npm run build"
-wsl -e bash -lc "source ~/.nvm/nvm.sh && cd /mnt/c/<pfad>/solar-system && npx vite --host --port 5199 --strictPort"
+wsl -e bash -lc "source ~/.nvm/nvm.sh && cd /mnt/c/<path>/solar-system && npx tsc --noEmit"
+wsl -e bash -lc "source ~/.nvm/nvm.sh && cd /mnt/c/<path>/solar-system && npx vitest run"
+wsl -e bash -lc "source ~/.nvm/nvm.sh && cd /mnt/c/<path>/solar-system && npm run build"
+wsl -e bash -lc "source ~/.nvm/nvm.sh && cd /mnt/c/<path>/solar-system && npx vite --host --port 5199 --strictPort"
 ```
 
-- **Bild prüfen:** Dev-Server (Port 5199, im Hintergrund laufen lassen) und dann aus Git Bash
+- **Check the picture:** dev server (port 5199, keep it running in the background), then from Git Bash
   `tools/screenshot.sh .cache/shots/x.png "#body=saturn" "paused=1&dist=400000&pitch=45&yaw=120&orbits=0"`.
-  Nutzt das Windows-Chrome headless (echte GPU). Das Playwright-Chromium in WSL startet nicht (fehlende Bibliotheken,
-  `sudo` braucht ein Passwort); `tools/screenshot.mjs` ist dafür gedacht, falls die Bibliotheken einmal da sind.
-- URL: `#body=<id>`, `#star=<Name>`, `#planet=<Name>`; Query `date=2026-12-12T12:00`, `dist` (km), `yaw`/`pitch` (Grad),
-  `paused=1`, Schalter `orbits/labels/moons/small/stars/milkyWay=0|1`.
-- Interaktion (Ziehen, Zoomen, Klicken, Flüge) kann ich nicht ausprobieren, nur Standbilder ansehen. Das ehrlich sagen.
+  Uses the Windows Chrome headless (real GPU). Playwright's Chromium in WSL does not start (missing libraries, `sudo`
+  needs a password); `tools/screenshot.mjs` is meant for it, should the libraries ever be there.
+  Console errors: run that Chrome with `--enable-logging=stderr --v=0 --dump-dom <url>` and grep `CONSOLE`.
+- URL: `#body=<id>`, `#star=<name>`, `#planet=<name>`; query `date=2026-12-12T12:00`, `dist` (km), `yaw`/`pitch`
+  (degrees), `paused=1`, switches `orbits/labels/moons/small/stars/milkyWay/hypothetical/constellations/spacecraft=0|1`,
+  `about=1|tests|limits`.
+- I cannot try interaction (dragging, zooming, clicking, flights), only look at still pictures. Say so honestly.
 
-## Daten (einmal von Hand erzeugt, Ergebnis im Git)
+## Data (made once by hand, the result is in git)
 
-Die Seite lädt **nie** etwas von NASA/JPL (Wunsch des Nutzers: keine fremden Server belasten). Nur die
-Wikipedia-Kurzfassung des gerade gewählten Artikels kommt live von Wikipedia (REST `page/summary`).
+The page **never** loads anything from NASA/JPL/CelesTrak (the user's wish: do not load other people's servers). Only
+Wikimedia is asked live, and only for what is chosen: the Wikipedia summary (REST `page/summary`) and, for rovers, the
+pictures of the article (REST `page/media-list`).
 
-- `node scripts/build-data.mjs` → `src/data/bodies.json`: Planeten (JPL „Approximate Positions", Tabelle 1, mit Raten),
-  Monde (JPL `sats/elem` + `sats/phys_par`, Bezugsebene: Ekliptik, Laplace-Ebene oder Planetenäquator), Kleinkörper
-  (SBDB-Query-API: Durchmesser > 200 km + Liste großer TNOs), Rotation IAU 2015 (fest im Skript), Wikipedia-Titel und
-  Größen kleiner Monde (Wikidata P2386).
-- `node scripts/build-stars.mjs` → `public/data/stars.json`: HYG v4.1 (sichtbare Sterne bis 6,5 mag, alle bis 20 pc,
-  alle Exoplaneten-Wirte), Exoplaneten (`pscomppars`), Wikipedia über **eine** Wikidata-SPARQL-Abfrage (Labels und
-  Aliasse, Archiv-Kürzel wie „eps Eri b" werden ausgeschrieben).
-- `wsl -e python3 /mnt/c/.../scripts/build-textures.py` (mit `MSYS_NO_PATHCONV=1` aus Git Bash) → `public/textures/`:
-  je Karte `<id>-small.jpg` (1024) und `<id>.jpg` (bis 8192). Quellen: Solar System Scope (CC BY 4.0, einmal geladen)
-  und die USGS/NASA-Mosaike, die `space-engine` schon aufbereitet hat (`../space-engine/godot/assets/sol/hd`).
-  **Nur echte Karten**: die selbst gemalten aus space-engine (Uranus, Neptun, Eris) bleiben draußen; Körper ohne Karte
-  sind einfarbig und das Infofenster sagt es.
-- Downloads liegen in `.cache/` (nicht im Git). `--fresh` lädt neu. Wikipedia drosselt (429): das Skript wartet.
-- `src/data/hypothetical.json` (von Hand, kein Skript): vermutete Planeten (Planet 9, Planet X2) mit Originalarbeiten
-  (DOI + arXiv), veröffentlichten Wertebereichen und `assumed` (was die Ansicht erfindet: Ort auf der Bahn, Lage der
-  Bahn). Eigene Art `hypothetical`, eigene Farbe, eigener Schalter, Name mit „(?)". Nichts davon als Tatsache zeigen.
-- Neue Quelle → `CREDITS.md`, `src/data/sources.json` (Fenster „Quellen und Tests") und Fußzeile (`credits` in
-  `locales`) pflegen.
-- **Prüfung gegen eine unabhängige Rechnung:** `tests/verify.test.ts` vergleicht mit Astronomy Engine (nur devDependency)
-  an 16 Tagen 1950–2050 und schreibt `src/data/verification.json`, das das Fenster anzeigt (`?about=tests`).
-  Gelernte Fallen: JPL-Mondzeile gibt den siderischen Monat (Anomalie läuft um die Präzession langsamer); Io, Europa,
-  Hyperion haben rückläufige Apsiden (Resonanz); Zeit der Rechnung ist TT (ΔT), nicht UTC. `stars.json` steht wegen HYG unter CC BY-SA 4.0.
+- `node scripts/build-data.mjs` → `src/data/bodies.json`: planets (JPL "Approximate Positions", table 1, with rates),
+  moons (JPL `sats/elem` + `sats/phys_par`, reference plane: ecliptic, Laplace plane or planet's equator), small bodies
+  (SBDB query API: diameter > 200 km + a list of large TNOs), rotation IAU 2015 (fixed in the script), Wikipedia titles
+  and sizes of small moons (Wikidata P2386).
+- `node scripts/build-stars.mjs` → `public/data/stars.json`: HYG v4.1 (visible stars to 6.5 mag, all within 20 pc, all
+  exoplanet hosts), exoplanets (`pscomppars`), Wikipedia through **one** Wikidata SPARQL query (labels and aliases;
+  archive abbreviations like "eps Eri b" are written out).
+- `wsl -e python3 /mnt/c/.../scripts/build-textures.py` (with `MSYS_NO_PATHCONV=1` from Git Bash) → `public/textures/`:
+  per map `<id>-small.jpg` (1024) and `<id>.jpg` (up to 8192). Sources: Solar System Scope (CC BY 4.0, loaded once) and
+  the USGS/NASA mosaics that `space-engine` already prepared (`../space-engine/godot/assets/sol/hd`).
+  **Real maps only**: the hand-painted ones from space-engine (Uranus, Neptune, Eris) stay out; bodies without a map are
+  plain coloured and the info panel says so.
+- Downloads live in `.cache/` (not in git). `--fresh` downloads again. Wikipedia throttles (429): the scripts wait.
+  Wikipedia cache keys are a hash of the whole title list.
+- `src/data/hypothetical.json` (by hand, no script): proposed planets (Planet Nine, Planet X2) with the original papers
+  (DOI + arXiv), published ranges and `assumed` (what the view makes up: place on the orbit, orientation of the orbit).
+  Own kind `hypothetical`, own colour, own switch, name with "(?)". Never show any of it as fact.
+- New source → keep `CREDITS.md`, `src/data/sources.json` (window "Quellen und Tests" / "Sources and tests") and the
+  footer (`credits` in `locales`) up to date.
+- **Check against an independent computation:** `tests/verify.test.ts` compares with Astronomy Engine (devDependency
+  only) on 16 days 1950–2050 and writes `src/data/verification.json`, which the window shows (`?about=tests`).
+  Lessons learned: the JPL Moon row gives the sidereal month (the anomaly runs slower by the precession); Io, Europa and
+  Hyperion have regressing apsides (resonance); the computation's time is TT (ΔT), not UTC. `stars.json` is under
+  CC BY-SA 4.0 because of HYG.
+- `node scripts/build-constellations.mjs` → `public/data/constellations.json`: constellations from d3-celestial
+  (BSD-3, licence text in CREDITS.md), each line point matched to an HYG star with its magnitude (Serpens merged → 88).
+- `node scripts/build-satellites.mjs [--fresh]` → `public/data/spacecraft.json`: satellites around the Earth (CelesTrak
+  `gp.php?CATNR=…&FORMAT=csv`, **one request per satellite and update**; CelesTrak blocks repeated downloads (403) and
+  firewalls the IP after 50 errors – do not ask again after an error) and probes/telescopes far out (JPL Horizons,
+  vectors 2020–2035). The list is by hand in the script (NORAD number, expected name, kind, Wikipedia title, display
+  name). Orbit data go stale within weeks: renew with `--fresh` before publishing.
+- `node scripts/build-rovers.mjs [--fresh]` → `public/data/rovers.json`: Curiosity and Perseverance (current place,
+  sol, distance and driven path from NASA's MMGIS mission maps, `mars.nasa.gov/mmgis-maps/{MSL,M20}/Layers/json/…`),
+  Ingenuity (last stop and flight paths, same source), the rovers that ended (last place from Wikidata P625 on Mars,
+  only if Wikidata has exactly one). Mission dates by hand in the script. Paths thinned to one point per 30 m.
 
-- `node scripts/build-constellations.mjs` → `public/data/constellations.json`: Sternbilder aus d3-celestial (BSD-3,
-  Lizenztext in CREDITS.md), jeder Linienpunkt einem HYG-Stern mit Helligkeit zugeordnet (Serpens zusammengeführt → 88).
+## Spacecraft and rovers
 
-- `node scripts/build-satellites.mjs [--fresh]` → `public/data/spacecraft.json`: Satelliten um die Erde (CelesTrak
-  `gp.php?CATNR=…&FORMAT=csv`, **eine Anfrage je Satellit und Update**; CelesTrak sperrt bei wiederholten Downloads (403)
-  und nach 50 Fehlern die IP – bei Fehlern nicht neu fragen) und Sonden/Teleskope weit draußen (JPL Horizons, Vektoren
-  2020–2035). Liste von Hand im Skript (NORAD-Nummer, erwarteter Name, Art, Wikipedia-Titel, Anzeigename).
-  Bahndaten veralten in Wochen: vor einer Veröffentlichung mit `--fresh` erneuern.
-- Raumfahrzeuge (`src/astro/spacecraft.ts`): Art `spacecraft`, ohne Kugel und Kepler-Bahn, Ort über `track(days)`:
-  SGP4 (satellite.js, nur JS-Teil; `worker.format = 'es'` in vite.config wegen dessen WASM-Worker) → erdfest über GMST →
-  unsere IAU-Erde; Sonden Catmull–Rom zwischen Horizons-Punkten. Außerhalb der Daten NaN → `system.known(b)` falsch.
-  Werden nach dem Start mit `system.add` angehängt. Tests: `tests/spacecraft.test.ts`.
+- `src/astro/spacecraft.ts`: kind `spacecraft`, no sphere and no Kepler orbit, position through `track(days)`: SGP4
+  (satellite.js, JS part only; `worker.format = 'es'` in vite.config because of its WASM worker) → Earth-fixed via GMST
+  → our IAU Earth; probes Catmull–Rom between Horizons points. Outside the data NaN → `system.known(b)` false.
+  Added after start with `system.add` (positions NaN until the next `update`). Tests: `tests/spacecraft.test.ts`.
+- `src/astro/rovers.ts`: rovers are `spacecraft` with `craft.rover`, parent `mars`; place = planetocentric lat/east
+  lon on Mars' ellipsoid in its IAU frame, unknown before landing. Paths are `Line`s inside the Mars `BodyView.spin`
+  (local axes x prime meridian, y north, z = −90° east), 0.3 km above the map. Choosing a rover turns the camera to look
+  straight down. Checked by eye: Curiosity's path lies on Mount Sharp in Gale crater. Tests: `tests/rovers.test.ts`.
+- Labels behind a body that fills much of the view are hidden by a line-of-sight test against the sphere (the flat
+  disk estimate is too small up close).
 
-## Himmel vom Boden (Lichtverschmutzung)
+## Sky from the ground (light pollution)
 
-- `src/astro/sky.ts`: Beobachter (WGS84 auf der IAU-Erde), Höhe/Azimut, Schaefer-Modell (1998; Krisciunas & Schaefer
-  1991): Himmelshelligkeit aus Grundleuchten, Kunstlicht, Mond, Dämmerung/Tag; Extinktion; Grenzgröße. Kunstlicht =
-  Zenit-Messwert (SQM, mag/″²) minus 22,0 mag/″², verteilt wie das natürliche Leuchten. `magnitude.ts`: Planetenhelligkeit.
-- `src/view/sky.ts`: CPU rechnet 1×/s eine 96×48-Karte (Farbe + Grenzgröße im Alpha); Sternshader liest sie
-  (`setSky`), Himmelsleuchten additiv, Boden zuletzt (transparent, damit er über allem liegt), Sternbildlinien hell nur
-  wenn beide Sterne sichtbar. `app.enterSky/leaveSky`; `controls.free` (Ziehen = Blickrichtung, Rad = Blickfeld).
-- URL: `?sky=lat,lon,höhe&sqm=19.2&natural=1&look=az,alt,fov&date=…&paused=1`. Tests: `tests/sky.test.ts`.
-- **Offen:** Lichtverschmutzungs-Atlas. Falchi 2016 (CC BY-NC 4.0) nur per Antragsformular (2,9 GB); Lorenz 2025 ohne
-  Lizenz; VIIRS-Rohdaten (gemeinfrei) nur mit kostenlosem Konto bei EOG/Colorado School of Mines.
+- `src/astro/sky.ts`: observer (WGS84 on the IAU Earth), altitude/azimuth, Schaefer model (1998; Krisciunas & Schaefer
+  1991): sky brightness from airglow, artificial light, Moon, twilight/day; extinction; limiting magnitude. Artificial
+  light = zenith reading (SQM, mag/″²) minus 22.0 mag/″², spread like the natural glow. `magnitude.ts`: planet
+  magnitudes.
+- `src/view/sky.ts`: the CPU computes a 96×48 map once a second (colour + limiting magnitude in alpha); the star shader
+  reads it (`setSky`; its `toEnu` uniform must always hold a Matrix3, `null` breaks all rendering), sky glow additive,
+  ground last (transparent, so it lies over everything), constellation lines bright only when both stars are visible.
+  `app.enterSky/leaveSky`; `controls.free` (drag = view direction, wheel = field of view). Satellites lit by the Sun
+  while the sky is dark are labelled (ISS with a magnitude estimate).
+- URL: `?sky=lat,lon,height&sqm=19.2&natural=1&look=az,alt,fov&date=…&paused=1`. Tests: `tests/sky.test.ts`.
+- **Open:** light-pollution atlas. Falchi 2016 (CC BY-NC 4.0) only through a request form (2.9 GB); Lorenz 2025 without
+  a licence; VIIRS raw data (public domain) only with a free account at EOG/Colorado School of Mines.
 
-## Geplant (auf der Seite sichtbar: `planned` in `src/data/sources.json`)
+## Planned (visible on the page: `planned` in `src/data/sources.json`)
 
-- Echtzeit-Wetter (Wolken, Blitze, Bewegung der Atmosphäre) über einen **eigenen Server** – erst später: kein bezahlter
-  Server derzeit, und Besucher sollen die Server der Anbieter nicht direkt belasten. Nicht vorher im Browser nachbauen.
-- Alles auf der Seite muss auf Deutsch **und** Englisch gehen.
+- Real-time weather (clouds, lightning, motion of the atmosphere) through a **server of our own** – only later: no paid
+  server for now, and visitors must not load the providers' servers directly. Do not build it in the browser before.
+- Everything on the page must work in German **and** English.
 
-## Architektur
+## Architecture
 
-- `src/astro/`: reine Rechnung in f64, ohne Three.js (testbar). `orbit.ts` Kepler, Bezugsebenen; `system.ts` Positionen
-  (heliozentrisch, Ekliptik J2000, km) und Ausrichtung (IAU-Pol + Nullmeridian, gebundene Monde zeigen zum Planeten);
-  Planeten aus Baryzentrums-Tabellen werden um die Monde korrigiert (Erde–Mond, Pluto–Charon). `exo.ts` Exoplaneten.
-- `src/view/`: Three.js. **Floating Origin**: das Ziel liegt immer bei (0,0,0), alles wird in f64 relativ dazu gerechnet
-  und erst dann f32. Logarithmischer Tiefenpuffer, Kamera-Nahebene skaliert mit dem Abstand. Bahnlinien werden jedes
-  Bild neu gebaut, beginnend genau am Körper (dicht am Körper, nach hinten ausblendend).
-- Achsen: Ekliptik (x Frühlingspunkt, z Norden) → three (x, z, −y). Kugel-UV: Kartenmitte = Länge 0 auf lokal +x.
-- Milchstraße: Karte in galaktischen Koordinaten, **Süden oben** (an den Magellanschen Wolken geprüft).
-- Saturnringe unbeleuchtet (Eis streut stark; matt beleuchtet wären sie Ende 2026 fast schwarz, weil die Sonne nach der
-  Kantenstellung 2025 flach auf die Ringe scheint).
-- Texte `locales/{de,en}.json` (gleiche Schlüssel, Test). Planetennamen deutsch aus dem deutschen Artikel (Erde, Merkur,
-  Kallisto), nur wenn er wirklich den Körper meint.
+- `src/astro/`: pure computation in f64, without Three.js (testable). `orbit.ts` Kepler, reference planes; `system.ts`
+  positions (heliocentric, ecliptic J2000, km) and orientation (IAU pole + prime meridian, locked moons face their
+  planet); planets from barycentre tables are corrected for their moons (Earth–Moon, Pluto–Charon). `exo.ts`
+  exoplanets.
+- `src/view/`: Three.js. **Floating origin**: the target is always at (0,0,0), everything is computed in f64 relative
+  to it and only then becomes f32. Logarithmic depth buffer, the camera's near plane scales with the distance. Orbit
+  lines are rebuilt every frame, starting exactly at the body (dense near the body, fading out behind).
+- Axes: ecliptic (x vernal equinox, z north) → three (x, z, −y). Sphere UV: map centre = longitude 0 on local +x.
+- Milky Way: map in galactic coordinates, **south up** (checked against the Magellanic Clouds).
+- Saturn's rings unlit (ice scatters strongly; lit as matte they would be almost black at the end of 2026, because after
+  the edge-on passage of 2025 the Sun shines flat onto the rings).
+- Texts `locales/{de,en}.json` (same keys, tested). German planet names from the German article (Erde, Merkur,
+  Kallisto), only when it really is about the body.
 
 ## Git
 
-- Repository seit 12.12.2026, Branch `main`. Autor lokal `felsspat` mit GitHub-noreply-Adresse; **nie den echten
-  Namen oder die Gmail-Adresse** in Commits oder Dateien.
-- Noch kein Remote. Geplant: GitHub `felsspat/solar-system` mit GitHub Pages (`.github/workflows/pages.yml` testet,
-  baut und veröffentlicht `dist/`; Texturen werden mit ausgeliefert, ~80 MB). Vor dem ersten Push fragen.
+- Repository since 2026-12-12, branch `main`, remote GitHub `felsspat/solar-system` (public). Author locally
+  `felsspat` with the GitHub noreply address; **never the real name or the Gmail address** in commits or files (also
+  no local paths with the Windows user name).
+- GitHub Pages: `.github/workflows/pages.yml` tests, builds and publishes `dist/` on every push to `main` (textures are
+  shipped too, ~85 MB). Pages must be set to "GitHub Actions" in the repository settings.

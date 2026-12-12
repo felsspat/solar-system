@@ -47,6 +47,6 @@ export function arrivalDistance(t: Target): number {
   }
   if (t.type === 'body' && t.body.kind === 'star') return 40 * AU_KM;
   // Spacecraft: near the Earth the Earth in view; far out a wide look around.
-  if (t.type === 'body' && t.body.kind === 'spacecraft') return t.body.parent === 'earth' ? 9000 : 2e7;
+  if (t.type === 'body' && t.body.kind === 'spacecraft') return t.body.parent === 'earth' ? 9000 : t.body.parent === 'mars' ? 250 : 2e7;
   return targetRadius(t) * 4;
 }

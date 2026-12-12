@@ -1,12 +1,13 @@
 // The 3D view: scene, camera flights, per-frame update of bodies, orbits, stars and labels.
 // Floating origin: the focused thing sits at (0, 0, 0); everything is placed relative to it in f64 first.
 import {
-  ACESFilmicToneMapping, AmbientLight, PerspectiveCamera, PointLight, Scene, SRGBColorSpace, Vector3, WebGLRenderer,
+  ACESFilmicToneMapping, AmbientLight, BufferAttribute, BufferGeometry, Line, LineBasicMaterial, PerspectiveCamera, PointLight, Scene, SRGBColorSpace, Vector3, WebGLRenderer,
 } from 'three';
 import { exoPosition, planetRadius, starPosKm } from '../astro/exo';
 import { AU_KM, LY_KM, PC_LY, type V3, add, eclipticFromEquatorial, equatorialDirection, length, scale, sub } from '../astro/math';
 import { lang as currentLang, t } from '../i18n';
 import { apparentMagnitude } from '../astro/magnitude';
+import { type RoverData, surfacePoint } from '../astro/rovers';
 import { type Place, type SkyNow, altAz, artificialFromSqm, direction, observer, skyNow } from '../astro/sky';
 import type { Body, SolarSystem } from '../astro/system';
 import { daysFromDate } from '../astro/time';
@@ -100,6 +101,7 @@ export class App {
   private last = performance.now();
   private focalPx = 1;
   private listeners: { focus: ((t: Target) => void)[] } = { focus: [] };
+  private roverTracks: Line[] = [];
   /** Day the satellite elements were fetched (ISO date), once loaded. */
   spacecraftFetched = '';
   /** Set while looking from the ground. */
@@ -395,6 +397,15 @@ export class App {
       return;
     }
     const d1 = arrivalDistance(t);
+    // Something standing on a surface (a rover): look straight down on it.
+    this.system.update(this.days); // bodies added since the last frame have no place yet
+    if (t.type === 'body' && t.body.craft?.rover && t.body.parentBody && this.system.known(t.body)) {
+      const up = sub(this.system.pos[t.body.index], this.system.pos[t.body.parentBody.index]);
+      const r = length(up);
+      const yaw = Math.atan2(up[1], up[0]), pitch = Math.asin(up[2] / r);
+      if (instant) this.controls.setAngles(yaw, pitch);
+      else this.controls.turnTo(yaw, pitch);
+    }
     if (instant) {
       this.flight = null;
       this.controls.minDistance = targetRadius(t) * 1.03;
@@ -438,6 +449,7 @@ export class App {
     this.last = now;
     if (!this.paused) this.days += this.rate * dt;
     this.system.update(this.days);
+    for (const l of this.roverTracks) l.visible = this.settings.spacecraft;
     if (this.sky) {
       this.skyFrame(dt);
       return;
@@ -519,6 +531,27 @@ export class App {
     return Math.max(0, Math.min(1, (Math.log10(r) + 2.3) / 0.7));
   }
 
+  /** Driven paths of the rovers, drawn on Mars' turning sphere a little above the map. */
+  setRoverTracks(rovers: RoverData[]) {
+    const view = this.bodyViews.find(v => v.body.id === 'mars');
+    if (!view) return;
+    for (const r of rovers) {
+      if (!r.track || r.track.length < 4) continue;
+      const pts = new Float32Array((r.track.length / 2) * 3);
+      for (let k = 0; k < r.track.length / 2; k++) {
+        // Body axes (x prime meridian, y 90° east, z north) → the sphere's local axes (x, y north, z = −east).
+        const [x, y, z] = surfacePoint(view.body, r.track[2 * k + 1], r.track[2 * k], 0.3);
+        pts.set([x, z, -y], k * 3);
+      }
+      const geo = new BufferGeometry();
+      geo.setAttribute('position', new BufferAttribute(pts, 3));
+      const line = new Line(geo, new LineBasicMaterial({ color: r.kind === 'helicopter' ? 0xffd27f : 0x7fe0ff, transparent: true, opacity: 0.9 }));
+      line.visible = this.settings.spacecraft;
+      view.spin.add(line);
+      this.roverTracks.push(line);
+    }
+  }
+
   private bodyShown(b: Body): boolean {
     if (b.kind === 'moon' && !this.settings.moons) return false;
     if (SMALL.has(b.kind) && !this.settings.small) return false;
@@ -596,8 +629,21 @@ export class App {
       const s = this.screen(this.system.pos[v.body.index], { x: 0, y: 0 });
       if (s) disks.push({ ...s, r: v.pixels, d: this.distanceFromCamera(this.system.pos[v.body.index]), body: v.body });
     }
-    const hidden = (x: number, y: number, dist: number, self?: Body) =>
-      disks.some(k => k.body !== self && k.d < dist && Math.hypot(k.x - x, k.y - y) < k.r);
+    // Behind a body: when close, test the line of sight against the sphere itself (the flat disk estimate is too small
+    // when the body fills the view); far away the disk on the screen is enough.
+    const cam = this.camera.position;
+    const behindSphere = (k: (typeof disks)[number], p: V3) => {
+      const c = relative(this.system.pos[k.body.index], this.origin, new Vector3()).sub(cam);
+      const q = relative(p, this.origin, new Vector3()).sub(cam);
+      const len = q.length();
+      const t = c.dot(q) / len;
+      if (t <= 0 || t >= len) return false;
+      const r = Math.min(k.body.radius ?? Infinity, k.body.radiusPolar ?? Infinity, k.body.radiusEq ?? Infinity) * 0.995;
+      return c.lengthSq() - t * t < r * r;
+    };
+    const hidden = (x: number, y: number, dist: number, self?: Body, p?: V3) =>
+      disks.some(k => k.body !== self && k.d < dist &&
+        (p && k.r > 200 ? behindSphere(k, p) : Math.hypot(k.x - x, k.y - y) < k.r));
     for (const b of this.system.bodies) {
       if (!this.system.known(b)) continue;
       if (!this.bodyShown(b) && !chain.has(b)) continue;
@@ -609,7 +655,7 @@ export class App {
         const p = this.screen(this.system.pos[b.parentBody.index], pp);
         if (p && Math.hypot(p.x - s.x, p.y - s.y) < 16) continue;
       }
-      if (hidden(s.x, s.y, this.distanceFromCamera(this.system.pos[b.index]), b)) continue;
+      if (hidden(s.x, s.y, this.distanceFromCamera(this.system.pos[b.index]), b, this.system.pos[b.index])) continue;
       const disk = viewByBody.get(b)?.pixels ?? 0;
       const r = b.radius ?? 1;
       const priority = isFocus ? 1000 : chain.has(b) ? 600 : b.kind === 'star' ? 700 : b.kind === 'planet' ? 500

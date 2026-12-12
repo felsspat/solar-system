@@ -66,8 +66,8 @@ export class SolarSystem {
       this.bodies.push(b);
       this.byId.set(b.id, b);
       parentBody?.children.push(b);
-      this.pos.push([0, 0, 0]);
-      this.rel.push([0, 0, 0]);
+      this.pos.push([NaN, NaN, NaN]); // unknown until the next update
+      this.rel.push([NaN, NaN, NaN]);
       this.ellipses.push(null);
     }
     this.days = NaN;

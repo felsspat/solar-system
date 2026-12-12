@@ -104,10 +104,10 @@ export class Ui {
     tree.append(section(t('tree.hypothetical'), top.filter(b => b.kind === 'hypothetical').map(body)));
     const craft = app.system.bodies.filter(b => b.kind === 'spacecraft');
     if (craft.length) {
-      const kinds = ['station', 'telescope', 'probe', 'earth', 'weather'];
+      const kinds = ['station', 'telescope', 'probe', 'mars', 'earth', 'weather'];
       const kids: Node[] = [];
       for (const k of kinds) {
-        const list = craft.filter(b => b.craft?.kind === k);
+        const list = craft.filter(b => (b.craft?.rover ? 'mars' : b.craft?.kind) === k);
         if (!list.length) continue;
         kids.push(el('div', { class: 'subhead' }, t(`craft.group.${k}`)), ...list.map(b => {
           const btn = body(b) as HTMLButtonElement;
@@ -274,6 +274,7 @@ export class Ui {
     }
     if (f.type === 'body' && f.body.papers) box.append(this.paperBox(f.body));
     box.append(this.wikiBox(this.wikiOf(f), f.type === 'body' && f.body.wikiOverview));
+    if (f.type === 'body' && f.body.craft?.rover) box.append(this.picturesBox(f.body.wiki?.en, f.body.craft.rover.commons));
     const host = f.type === 'body' ? null : f.star.host;
     if (host) {
       box.append(el('p', { class: 'link' }, el('a', { href: `https://exoplanetarchive.ipac.caltech.edu/overview/${encodeURIComponent(host)}`,
@@ -303,6 +304,10 @@ export class Ui {
     const b = f.body;
     const out: string[] = [];
     if (b.kind === 'hypothetical') return [t('hypo.note'), ...(b.assumed ?? []).map(a => t(`hypo.assumed.${a}`))];
+    if (b.craft?.rover) {
+      const r = b.craft.rover;
+      return [t(r.source === 'nasa' ? (r.ended ? 'rover.noteNasaEnded' : 'rover.noteNasa') : 'rover.noteWikidata', { date: r.date ? dateText(daysFromDate(Date.parse(r.date))) : '' })];
+    }
     if (b.craft?.epoch) return [t('craft.noteSgp4')];
     if (b.craft) return [t('craft.noteHorizons', { from: dateText(b.craft.from!), to: dateText(b.craft.to!) })];
     if (b.radius == null) out.push(t('note.noSize'));
@@ -332,6 +337,17 @@ export class Ui {
       if (b.craft) {
         const earthPos = app.system.pos[app.system.get('earth')!.index];
         const p = app.system.pos[b.index];
+        const r = b.craft.rover;
+        if (r) {
+          const day = (s: string) => dateText(daysFromDate(Date.parse(s + 'T12:00:00Z')));
+          rows.push([t('rover.status'), r.ended ? t(r.kind === 'helicopter' ? 'rover.lastFlight' : 'rover.ended', { date: day(r.ended) }) : t('rover.active')]);
+          rows.push([t('rover.landed'), day(r.landed)]);
+          rows.push([t('rover.place'), `${fmtDeg(Math.abs(r.lat))} ${r.lat >= 0 ? 'N' : 'S'}, ${fmtDeg(Math.abs(r.lon))} ${r.lon >= 0 ? t('rover.east') : t('rover.west')}`]);
+          if (r.sol != null) rows.push([t('rover.sol'), `${fmt(r.sol)} (${day(r.date!)})`]);
+          if (r.flights != null) rows.push([t('rover.flights'), String(r.flights)]);
+          if (r.distKm != null) rows.push([t(r.kind === 'helicopter' ? 'rover.flown' : 'rover.driven'), `${fmt(r.distKm)} km`]);
+          return rows;
+        }
         if (!app.system.known(b)) rows.push([t('craft.position'), t('craft.unknownNow')]);
         else if (b.craft.epoch) {
           rows.push([t('craft.height'), `${fmt(length(sub(p, earthPos)) - 6371)} km`]);
@@ -422,6 +438,31 @@ export class Ui {
       if (p.arxiv) links.append(' · ', el('a', { href: `https://arxiv.org/abs/${p.arxiv}`, target: '_blank', rel: 'noopener' }, t('hypo.free') + ' ↗'));
       box.append(el('p', { class: 'paper' }, el('span', {}, `${p.authors} (${p.year}): `), el('em', {}, p.title), `. ${p.journal}. `, links));
     }
+    return box;
+  }
+
+  /**
+   * Pictures the English Wikipedia article itself uses (photos only), loaded only when the rover is chosen, each linked
+   * to its file page (author and licence are there); below a link to all pictures on Wikimedia Commons.
+   */
+  private picturesBox(article: string | undefined, category: string): HTMLElement {
+    const page = `https://commons.wikimedia.org/wiki/Category:${encodeURIComponent(category.replace(/ /g, '_'))}`;
+    const grid = el('div', { class: 'gallery' });
+    const box = el('div', { class: 'commons' }, el('h3', {}, t('rover.pictures')), grid,
+      el('p', { class: 'link' }, el('a', { href: page, target: '_blank', rel: 'noopener' }, t('rover.allPictures') + ' ↗')));
+    if (!article) return box;
+    const name = article.split('#')[0].replace(/ /g, '_');
+    fetch(`https://en.wikipedia.org/api/rest_v1/page/media-list/${encodeURIComponent(name)}`)
+      .then(r => (r.ok ? r.json() : null)).catch(() => null).then(j => {
+        const items = ((j?.items ?? []) as { title: string; type: string; srcset?: { src: string }[] }[])
+          .filter(i => i.type === 'image' && /\.jpe?g$/i.test(i.title) && i.srcset?.length).slice(0, 6);
+        if (!items.length) grid.append(el('p', { class: 'note' }, t('rover.noPictures')));
+        for (const i of items) {
+          grid.append(el('a', { href: `https://en.wikipedia.org/wiki/${encodeURIComponent(i.title.replace(/ /g, '_'))}`, target: '_blank',
+            rel: 'noopener', title: i.title.replace(/^File:/, '') },
+            el('img', { src: 'https:' + i.srcset![0].src, alt: i.title.replace(/^File:|\.[a-z]+$/gi, ''), loading: 'lazy' })));
+        }
+      });
     return box;
   }
 

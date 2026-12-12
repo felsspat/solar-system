@@ -8,7 +8,7 @@ import { type V3, add, scale } from './math';
 import type { SolarSystem } from './system';
 import { J2000_JD, dateFromDays } from './time';
 
-export type CraftKind = 'station' | 'telescope' | 'earth' | 'weather' | 'probe';
+export type CraftKind = 'station' | 'telescope' | 'earth' | 'weather' | 'probe' | 'rover' | 'helicopter';
 
 export interface CraftInfo {
   kind: CraftKind;
@@ -22,6 +22,8 @@ export interface CraftInfo {
   horizons?: string;
   from?: number;
   to?: number;
+  /** On Mars: everything about the rover (src/astro/rovers.ts). */
+  rover?: import('./rovers').RoverData;
 }
 
 export interface SpacecraftFile {

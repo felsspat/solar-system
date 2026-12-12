@@ -21,7 +21,8 @@ const sphere = new SphereGeometry(1, 96, 48);
 export class BodyView {
   readonly group = new Group();
   /** Turned with the body: x to the prime meridian, y to the north pole. Holds the sphere and the rings. */
-  private spin = new Group();
+  /** Turns with the body: things fixed on its surface go in here (local axes: x prime meridian, y north). */
+  readonly spin = new Group();
   readonly mesh: Mesh;
   readonly material: MeshStandardMaterial | MeshBasicMaterial;
   private clouds?: Mesh;

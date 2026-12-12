@@ -250,6 +250,33 @@
           "by": "satellite.js (nach D. Vallado, Revisiting Spacetrack Report #3, 2006)",
           "license": "MIT",
           "url": "https://github.com/shashwatak/satellite-js"
+        },
+        {
+          "what": {
+            "de": "Mars-Rover: aktueller Ort, Fahrspur und Strecke von Curiosity und Perseverance, Flüge von Ingenuity (einmal beim Bauen geladen)",
+            "en": "Mars rovers: current place, path and distance of Curiosity and Perseverance, flights of Ingenuity (fetched once when building)"
+          },
+          "by": "NASA/JPL-Caltech, Missionskarten (MMGIS)",
+          "license": "public-domain",
+          "url": "https://mars.nasa.gov/mmgis-maps/M20/"
+        },
+        {
+          "what": {
+            "de": "Letzter Ort von Sojourner, Spirit, Opportunity und Zhurong",
+            "en": "Last place of Sojourner, Spirit, Opportunity and Zhurong"
+          },
+          "by": "Wikidata",
+          "license": "CC0",
+          "url": "https://www.wikidata.org/"
+        },
+        {
+          "what": {
+            "de": "Bilder der Rover (aus dem Wikipedia-Artikel, live geladen, nur wenn ein Rover gewählt ist; Urheber und Lizenz auf der jeweiligen Dateiseite)",
+            "en": "Pictures of the rovers (from the Wikipedia article, loaded live only when a rover is chosen; author and licence on each file page)"
+          },
+          "by": "Wikimedia Commons",
+          "license": "acknowledgement",
+          "url": "https://commons.wikimedia.org/"
         }
       ]
     },
@@ -360,6 +387,10 @@
     {
       "de": "Raumfahrt (tests/spacecraft.test.ts): Die ISS steht in unserer gedrehten Erde über demselben Punkt der Erdoberfläche und in derselben Höhe, die SGP4 angibt (Abweichung unter 0,15°); Wettersatelliten bleiben in rund 35 800 km Höhe; Voyager 1 ist Ende 2026 rund 170 AE von der Sonne entfernt, Webb rund 1,5 Mio. km von der Erde; die Glättung zwischen den Horizons-Punkten trifft weggelassene Punkte.",
       "en": "Spacecraft (tests/spacecraft.test.ts): in our turning Earth the ISS stands over the same point of the ground and at the same height that SGP4 gives (within 0.15°); weather satellites stay at about 35,800 km; Voyager 1 is about 170 AU from the Sun at the end of 2026, Webb about 1.5 million km from the Earth; the smoothing between Horizons points meets points left out."
+    },
+    {
+      "de": "Mars-Rover (tests/rovers.test.ts): Jeder Rover steht auf der Marsoberfläche an seiner Breite und Länge im Mars-eigenen Koordinatensystem, auch wenn sich der Mars dreht; vor der Landung ist er nicht da; die Fahrspur endet am Rover; Curiosity steht im Gale-Krater, Perseverance im Jezero-Krater. Im Bild geprüft: Curiosity's Spur liegt auf der Karte am Mount Sharp.",
+      "en": "Mars rovers (tests/rovers.test.ts): every rover stands on the surface of Mars at its latitude and longitude in Mars' own frame, while Mars turns; before landing it is not there; the path ends at the rover; Curiosity is in Gale crater, Perseverance in Jezero crater. Checked in the picture: Curiosity's path lies on Mount Sharp on the map."
     }
   ],
   "limits": [

@@ -72,6 +72,12 @@ export class OrbitCamera {
     this.pitch = this.goalPitch = Math.max(-1.55, Math.min(1.55, pitch));
   }
 
+  /** Turns smoothly towards a direction (the shorter way round). */
+  turnTo(yaw: number, pitch: number) {
+    this.goalYaw = this.yaw + ((((yaw - this.yaw) % (2 * Math.PI)) + 3 * Math.PI) % (2 * Math.PI)) - Math.PI;
+    this.goalPitch = Math.max(-1.55, Math.min(1.55, pitch));
+  }
+
   get targetDistance() {
     return this.goalDistance;
   }

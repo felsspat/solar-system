@@ -79,6 +79,14 @@
 - SGP4: satellite.js (MIT), https://github.com/shashwatak/satellite-js, after D. A. Vallado et al. (2006), "Revisiting
   Spacetrack Report #3", AIAA 2006-6753.
 
+## Mars rovers (`public/data/rovers.json`, `scripts/build-rovers.mjs`)
+
+- Curiosity and Perseverance (current place, driven path, distance) and Ingenuity (last stop, flight paths): NASA/JPL-
+  Caltech mission maps (MMGIS), https://mars.nasa.gov/mmgis-maps/ (public domain, fetched once per build).
+- Last places of Sojourner, Spirit, Opportunity and Zhurong: Wikidata (CC0), property P625 on Mars.
+- Pictures in the rover panel: loaded live from the English Wikipedia article's media list (Wikimedia Commons); each
+  picture links to its file page with author and licence.
+
 ## Software
 
 - three.js (MIT), Vite (MIT), Vitest (MIT), TypeScript (Apache-2.0).

@@ -1,3 +1,4 @@
+import { type RoversFile, roverBodies } from './astro/rovers';
 import { type SpacecraftFile, spacecraftBodies } from './astro/spacecraft';
 import { SolarSystem } from './astro/system';
 import bodies from './data/bodies.json';
@@ -63,8 +64,9 @@ fetch(`${import.meta.env.BASE_URL}data/stars.json`)
     app.setStars(data.stars);
     ui.renderTree();
     if (!fromHash) {
+      // Only stars and exoplanets needed this file; other late targets focus themselves when they load.
       const t = parseHash(app);
-      if (t) app.setFocus(t, true);
+      if (t && t.type !== 'body') app.setFocus(t, true);
     }
   })
   .catch(e => console.error('stars failed to load', e));
@@ -77,9 +79,27 @@ fetch(`${import.meta.env.BASE_URL}data/spacecraft.json`)
     app.spacecraftFetched = data.fetched;
     ui.renderTree();
     const t = parseHash(app);
-    if (t && t.type === 'body' && t.body.kind === 'spacecraft') app.setFocus(t, true);
+    if (t && t.type === 'body' && t.body.kind === 'spacecraft') {
+      app.setFocus(t, true);
+      applyQuery(app); // dist/yaw/pitch from the address still count for a target that came later
+    }
   })
   .catch(e => console.error('spacecraft failed to load', e));
+
+// Rovers on Mars (scripts/build-rovers.mjs) with their driven paths.
+fetch(`${import.meta.env.BASE_URL}data/rovers.json`)
+  .then(r => r.json() as Promise<RoversFile>)
+  .then(data => {
+    system.add(roverBodies(data));
+    app.setRoverTracks(data.rovers);
+    ui.renderTree();
+    const t = parseHash(app);
+    if (t && t.type === 'body' && t.body.parent === 'mars' && t.body.kind === 'spacecraft') {
+      app.setFocus(t, true);
+      applyQuery(app);
+    }
+  })
+  .catch(e => console.error('rovers failed to load', e));
 
 window.addEventListener('hashchange', () => {
   const t = parseHash(app);
