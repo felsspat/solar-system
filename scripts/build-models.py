@@ -1,0 +1,425 @@
+"""3D models of spacecraft → public/models/<name>.glb (Draco, WebP). Once by hand; the result is in git.
+
+NASA 3D Resources (github.com/nasa/NASA-3D-Resources, "free and without copyright"): ISS (D, IGOAL), Hubble (A), James Webb (B),
+Voyager (B); loaded once into .cache/models. Tiangong is built here from its published sizes (no free model was found).
+
+Run from the project's folder:  blender -b --factory-startup -P scripts/build-models.py -- [iss hubble webb voyager tiangong]
+
+Every model in metres, in axes the page turns into place (src/view/models.ts). Here in Blender:
+  stations: +X the way they fly, +Z away from the Earth, +Y to port (left).
+  hubble:   +Z the way it looks.   webb: −Z towards the Sun, −Y the way it looks.   voyager: +Z the way the dish points.
+Solar wings are nodes of their own: `alpha_*` turn around the truss (Y), in them `beta_<where the cells look: pY, mY, pZ>_*` around
+their length (X).
+"""
+import math
+import os
+import sys
+import urllib.parse
+import urllib.request
+
+import bmesh
+import bpy
+import numpy as np
+from mathutils import Matrix, Vector
+
+ROOT = os.getcwd()
+CACHE, OUT = os.path.join(ROOT, '.cache', 'models'), os.path.join(ROOT, 'public', 'models')
+BASE = 'https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models/'
+FILES = {
+    'iss-d': 'International Space Station (ISS) (D) (IGOAL)/International Space Station (ISS).glb',
+    'hubble-a': 'Hubble Space Telescope (A)/Hubble Space Telescope (A).glb',
+    'webb-b': 'James Webb Space Telescope (B)/James Webb Space Telescope (B).glb',
+    'voyager-b': 'Voyager Probe (B)/Voyager Probe (B).glb',
+}
+
+
+def load(name):
+    os.makedirs(CACHE, exist_ok=True)
+    file = os.path.join(CACHE, name + '.glb')
+    if not os.path.exists(file):
+        urllib.request.urlretrieve(BASE + urllib.parse.quote(FILES[name]), file)
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    bpy.ops.import_scene.gltf(filepath=file)
+    bpy.context.view_layer.update()
+    return [o for o in bpy.context.scene.objects if o.type == 'MESH']
+
+
+def tris(o):
+    return sum(len(p.vertices) - 2 for p in o.data.polygons)
+
+
+def picture_of(socket, depth=0):
+    """The image behind a colour input, through mixing nodes."""
+    if depth > 6 or not socket.is_linked:
+        return None
+    node = socket.links[0].from_node
+    if node.type == 'TEX_IMAGE':
+        return node.image
+    for i in node.inputs:
+        if i.type == 'RGBA':
+            found = picture_of(i, depth + 1)
+            if found:
+                return found
+    return None
+
+
+def plain(mat, size):
+    """Only colour (picture or plain), metal and roughness: the rest costs more than it shows."""
+    bsdf = next((n for n in mat.node_tree.nodes if n.type == 'BSDF_PRINCIPLED'), None)
+    colour, rough, metal, image = (0.8, 0.8, 0.8, 1), 0.6, 0, None
+    if bsdf:
+        image = picture_of(bsdf.inputs['Base Color'])
+        colour = tuple(bsdf.inputs['Base Color'].default_value)
+        rough = bsdf.inputs['Roughness'].default_value
+    mat.node_tree.nodes.clear()
+    nodes, links = mat.node_tree.nodes, mat.node_tree.links
+    out, bsdf = nodes.new('ShaderNodeOutputMaterial'), nodes.new('ShaderNodeBsdfPrincipled')
+    links.new(bsdf.outputs[0], out.inputs[0])
+    bsdf.inputs['Roughness'].default_value = max(0.45, rough)
+    bsdf.inputs['Metallic'].default_value = metal
+    bsdf.inputs['Base Color'].default_value = colour
+    if image:
+        if max(image.size) > size(image):
+            f = size(image) / max(image.size)
+            image.scale(max(1, int(image.size[0] * f)), max(1, int(image.size[1] * f)))
+        tex = nodes.new('ShaderNodeTexImage')
+        tex.image = image
+        links.new(tex.outputs['Color'], bsdf.inputs['Base Color'])
+        alpha = np.empty(len(image.pixels), np.float32)
+        image.pixels.foreach_get(alpha)
+        if image.channels == 4 and (alpha[3::4] < 0.4).mean() > 0.002:
+            cut = nodes.new('ShaderNodeMath')  # holes, not glass: exported as a mask
+            cut.operation = 'GREATER_THAN'
+            cut.inputs[1].default_value = 0.5
+            links.new(tex.outputs['Alpha'], cut.inputs[0])
+            links.new(cut.outputs[0], bsdf.inputs['Alpha'])
+
+
+def reduce(o, ratio):
+    # The file splits points at every edge of the maps and normals: without welding nothing can be simplified.
+    b = bmesh.new()
+    b.from_mesh(o.data)
+    bmesh.ops.remove_doubles(b, verts=b.verts, dist=0.002)
+    b.to_mesh(o.data)
+    b.free()
+    if ratio >= 1:
+        return
+    bpy.context.view_layer.objects.active = o
+    m = o.modifiers.new('less', 'DECIMATE')
+    m.ratio = ratio
+    bpy.ops.object.modifier_apply(modifier=m.name)
+
+
+def flatten(o):
+    """Joins triangles that lie in one plane (and on one piece of the map): the shape stays."""
+    bpy.context.view_layer.objects.active = o
+    m = o.modifiers.new('flat', 'DECIMATE')
+    m.decimate_type, m.angle_limit, m.delimit = 'DISSOLVE', math.radians(2), {'UV', 'MATERIAL', 'SHARP'}
+    bpy.ops.object.modifier_apply(modifier=m.name)
+
+
+def settle(objects, matrix):
+    """Everything in world coordinates times matrix; no parents, meshes of their own."""
+    for o in objects:
+        o.data = o.data.copy()
+    worlds = {o: o.matrix_world.copy() for o in objects}
+    for o in objects:
+        o.parent = None
+    for o in objects:
+        m = matrix @ worlds[o]
+        o.data.transform(m)
+        if m.determinant() < 0:
+            o.data.flip_normals()
+        o.matrix_world = Matrix()
+
+
+def join(objects, name, parent=None):
+    bpy.ops.object.select_all(action='DESELECT')
+    for o in objects:
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = objects[0]
+    if len(objects) > 1:
+        bpy.ops.object.join()
+    o = bpy.context.view_layer.objects.active
+    o.name = name
+    if parent:
+        hang(o, parent)
+    return o
+
+
+def node(name, at, parent=None):
+    e = bpy.data.objects.new(name, None)
+    bpy.context.scene.collection.objects.link(e)
+    e.location = at
+    bpy.context.view_layer.update()
+    if parent:
+        hang(e, parent)
+    return e
+
+
+def hang(o, parent):
+    bpy.context.view_layer.update()
+    world = o.matrix_world.copy()
+    o.parent = parent
+    o.matrix_parent_inverse = Matrix()
+    bpy.context.view_layer.update()
+    o.matrix_basis = parent.matrix_world.inverted() @ world
+    bpy.context.view_layer.update()
+
+
+def middle(o):
+    return sum((o.matrix_world @ Vector(c) for c in o.bound_box), Vector()) / 8
+
+
+def export(name):
+    bpy.context.view_layer.update()
+    keep = [o for o in bpy.context.scene.objects if o.type == 'MESH']
+    pts = [o.matrix_world @ Vector(c) for o in keep for c in o.bound_box]
+    size = [max(p[k] for p in pts) - min(p[k] for p in pts) for k in range(3)]
+    os.makedirs(OUT, exist_ok=True)
+    file = os.path.join(OUT, name + '.glb')
+    bpy.ops.export_scene.gltf(filepath=file, export_format='GLB', export_image_format='WEBP', export_image_quality=80,
+                              export_draco_mesh_compression_enable=True, export_draco_mesh_compression_level=6,
+                              export_draco_position_quantization=14, export_draco_normal_quantization=8, export_draco_texcoord_quantization=12,
+                              export_animations=False, export_yup=True, export_tangents=False)
+    print(f'MODEL {name}: {os.path.getsize(file) / 1e6:.2f} MB, {sum(tris(o) for o in keep)} triangles, size {[round(s, 1) for s in size]} m')
+
+
+# ---------- NASA's models ----------
+def iss():
+    objects = load('iss-d')
+    small = ('Handrail', 'HandRail', 'Connectors')
+    for o in [o for o in objects if any(s in o.name for s in small)]:
+        objects.remove(o)
+        bpy.data.objects.remove(o)
+    # The file is mirrored ("JAPAN" reads backwards, Columbus on the left) and flies towards −X: one mirroring puts both right.
+    # 10.093 units are the 108.5 m of the truss with the outer wings' masts.
+    k = 108.5 / 10.093
+    settle(objects, Matrix.Diagonal((-k, k, k, 1)))
+    for m in list(bpy.data.materials):
+        plain(m, lambda i: 1024 if any(s in i.name for s in ('AWE', 'Truss', 'USLab', 'Columbus_Diff')) else 512)
+    # Small parts by much, hulls, radiators and wings hardly: they would warp.
+    for o in objects:
+        n, fine = tris(o), any(s in o.name for s in ('Detail', 'Payload', 'ORU', 'Kit', 'GITAI', 'SPDM', 'STP', 'Mast', 'Joint'))
+        reduce(o, (0.05 if n > 20000 else 0.08 if n > 5000 else 0.2 if n > 800 else 0.4 if n > 200 else 1) if fine else 0.6 if n > 6000 else 1)
+        if not fine:
+            flatten(o)
+        if any(s in o.name for s in ('Array', 'IROSA', 'Radiator')):
+            o.data.shade_flat()
+    print('MODEL iss: small parts', sum(tris(o) for o in objects if 'Detail' in o.name), 'wings', sum(tris(o) for o in objects if 'Array' in o.name or 'IROSA' in o.name))
+    bpy.context.view_layer.update()
+    groups = {'body': []}
+    for o in objects:
+        c = middle(o)
+        side = 'port' if c.y > 0 else 'starboard'
+        if abs(c.y) < 2.65 * k:
+            groups['body'].append(o)
+        elif 'Array' in o.name or 'IROSA' in o.name:
+            # Wings: four on each side, at two places along the truss, forward and aft.
+            place = 'outer' if abs(c.y) > 4.2 * k else 'inner'
+            groups.setdefault((side, place), []).append((c.x, o))
+        else:
+            groups.setdefault(side, []).append(o)
+    join(groups['body'], 'body')
+    for side, sign in (('port', 1), ('starboard', -1)):
+        alpha = node(f'alpha_{side}', (0, 0, 0))
+        join(groups[side], f'truss_{side}', alpha)
+        for place, y in (('inner', 3.43), ('outer', 4.96)):
+            parts = groups[(side, place)]
+            for way in (1, -1):
+                mine = [o for x, o in parts if x * way > 0]
+                beta = node(f"beta_{'mY' if sign > 0 else 'pY'}_{side}_{place}_{'fwd' if way > 0 else 'aft'}", (0, sign * y * k, 0), alpha)
+                join(mine, f'wing_{side}_{place}_{way}', beta)
+    export('iss')
+
+
+def hubble():
+    objects = load('hubble-a')
+    settle(objects, Matrix.Scale(0.0254, 4))  # inches
+    for m in list(bpy.data.materials):
+        plain(m, lambda i: 1024)
+    join(objects, 'body')
+    export('hubble')
+
+
+def webb():
+    objects = load('webb-b')
+    settle(objects, Matrix())
+    for m in list(bpy.data.materials):
+        plain(m, lambda i: 1024)
+    join(objects, 'body')
+    export('webb')
+
+
+def voyager():
+    objects = load('voyager-b')
+    for o in [o for o in objects if o.name.startswith('_root')]:
+        objects.remove(o)
+        bpy.data.objects.remove(o)
+    dish = next(o for o in objects if o.name == 'tex_02_AO')
+    settle(objects, Matrix.Scale(3.66 / dish.dimensions.x, 4))  # the dish is 3.66 m wide
+    for m in list(bpy.data.materials):
+        plain(m, lambda i: 1024)
+    join(objects, 'body')
+    export('voyager')
+
+
+# ---------- Tiangong, built from its sizes ----------
+def tiangong():
+    """Tianhe 16.6 m long, 4.2 m wide; Wentian (starboard) and Mengtian (port) 17.9 m, 4.2 m; wings 12.6 m (Tianhe), 27 m (the two labs)."""
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    col = bpy.context.scene.collection
+
+    def material(name, colour, rough=0.6, metal=0.0, image=None):
+        m = bpy.data.materials.new(name)
+        b = next(n for n in m.node_tree.nodes if n.type == 'BSDF_PRINCIPLED')
+        b.inputs['Base Color'].default_value = (*colour, 1)
+        b.inputs['Roughness'].default_value = rough
+        b.inputs['Metallic'].default_value = metal
+        if image:
+            t = m.node_tree.nodes.new('ShaderNodeTexImage')
+            t.image = image
+            m.node_tree.links.new(t.outputs['Color'], b.inputs['Base Color'])
+        return m
+
+    def picture(name, rgb):
+        h, w, _ = rgb.shape
+        i = bpy.data.images.new(name, w, h)
+        i.pixels.foreach_set(np.dstack([rgb, np.ones((h, w))]).astype(np.float32).ravel())
+        i.pack()
+        return i
+
+    rng = np.random.default_rng(1)
+    # Solar cells: dark blue squares with thin light lines; every eighth line is a fold.
+    n = 256
+    cells = np.ones((n, n, 3)) * (0.05, 0.07, 0.17) * (0.9 + 0.2 * np.kron(rng.random((16, 16)), np.ones((16, 16))))[:, :, None]
+    cells[::16, :] = cells[:, ::16] = (0.30, 0.30, 0.34)
+    cells[:, 0:3] = (0.62, 0.55, 0.40)
+    # White insulation in mats, with seams.
+    mats = np.ones((n, n, 3)) * 0.80 * (0.94 + 0.12 * np.kron(rng.random((8, 8)), np.ones((32, 32))))[:, :, None]
+    mats[::32, :] = mats[:, ::32] = 0.55
+    white, grey = material('insulation', (0.8, 0.8, 0.8), 0.7, image=picture('mats', mats)), material('metal', (0.45, 0.46, 0.48), 0.5)
+    sun, back = material('cells', (0.05, 0.07, 0.17), 0.45, image=picture('cells', cells)), material('wing back', (0.55, 0.42, 0.22), 0.6)
+    dark, red = material('dark', (0.04, 0.04, 0.05), 0.5), material('red', (0.6, 0.03, 0.03), 0.6)
+
+    def mesh(name, verts, faces, mat, uvs=None, smooth=False):
+        me = bpy.data.meshes.new(name)
+        me.from_pydata(verts, [], faces)
+        me.materials.append(mat)
+        if uvs:
+            layer = me.uv_layers.new()
+            for p in me.polygons:
+                for li, uv in zip(p.loop_indices, uvs[p.index]):
+                    layer.data[li].uv = uv
+        if smooth:
+            me.shade_smooth()
+            me.set_sharp_from_angle(angle=0.6)
+        o = bpy.data.objects.new(name, me)
+        col.objects.link(o)
+        return o
+
+    def turned(profile, axis, at, mat, seg=40):
+        """A body of revolution: profile [(along, radius)…] along axis ('x', 'y', 'z' or a vector), starting at `at`."""
+        d = Vector({'x': (1, 0, 0), 'y': (0, 1, 0), 'z': (0, 0, 1)}[axis] if isinstance(axis, str) else axis).normalized()
+        u = d.orthogonal().normalized()
+        v = d.cross(u)
+        verts, faces, uvs = [], [], []
+        for s, r in profile:
+            for k in range(seg):
+                a = 2 * math.pi * k / seg
+                verts.append(Vector(at) + d * s + (u * math.cos(a) + v * math.sin(a)) * r)
+        for j in range(len(profile) - 1):
+            for k in range(seg):
+                q = (k + 1) % seg
+                faces.append((j * seg + k, j * seg + q, (j + 1) * seg + q, (j + 1) * seg + k))
+                s0, s1 = profile[j][0] / 6, profile[j + 1][0] / 6
+                if abs(s1 - s0) < 1e-6:
+                    s1 = s0 + (profile[j][1] - profile[j + 1][1]) / 6
+                uvs.append([(k / seg * 2, s0), ((k + 1) / seg * 2, s0), ((k + 1) / seg * 2, s1), (k / seg * 2, s1)])
+        for j in (0, len(profile) - 1):
+            ring = [j * seg + k for k in range(seg)]
+            faces.append(tuple(reversed(ring)) if j == 0 else tuple(ring))
+            uvs.append([(0.1 + 0.2 * math.cos(2 * math.pi * k / seg), 0.1 + 0.2 * math.sin(2 * math.pi * k / seg)) for k in range(seg)])
+        return mesh('turned', verts, faces, mat, uvs, smooth=True)
+
+    def box(lo, hi, mat):
+        (a, b, c), (d, e, f) = lo, hi
+        verts = [(a, b, c), (d, b, c), (d, e, c), (a, e, c), (a, b, f), (d, b, f), (d, e, f), (a, e, f)]
+        return mesh('box', verts, [(0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)], mat)
+
+    def wing(start, along, across, length, width):
+        """Flat wing, cells towards +Z, golden back; a mast and its box at the root."""
+        s, a, c = Vector(start), Vector(along), Vector(across)
+        out = []
+        for side in (-1, 1):  # two blankets with the mast between them
+            lo, hi = side * 0.18, side * (width / 2)
+            p = [s + a * 0.6 + c * lo, s + a * length + c * lo, s + a * length + c * hi, s + a * 0.6 + c * hi]
+            if (p[1] - p[0]).cross(p[2] - p[1]).z < 0:
+                p = [p[0], p[3], p[2], p[1]]
+            run = [((x - s).dot(a) / 4.0, (x - s).dot(c) / 4.0) for x in p]
+            out.append(mesh('cells', p, [(0, 1, 2, 3)], sun, [run]))
+            out.append(mesh('back', [x - Vector((0, 0, 0.03)) for x in p], [(3, 2, 1, 0)], back))
+        out.append(turned([(0, 0.11), (length, 0.11)], a, s, grey, 8))
+        for at in (0.35, length):
+            q, w = s + a * at, c * (width / 2)
+            e = a * 0.14 + Vector((0, 0, 0.1))
+            lo, hi = q - w - e, q + w + e
+            out.append(box([min(x, y) for x, y in zip(lo, hi)], [max(x, y) for x, y in zip(lo, hi)], grey))
+        return out
+
+    body = []
+    # Tianhe, along the way it flies: hub in front, narrow part, wide part, engines behind.
+    body.append(turned([(0, 1.25), (1.9, 1.5), (2.0, 2.0), (2.15, 2.1), (8.1, 2.1), (8.3, 1.95), (9.0, 1.42), (13.6, 1.4), (13.8, 1.2)], 'x', (-8.3, 0, 0), white))
+    ball = [(-1.4 * math.cos(math.pi * k / 16), 1.4 * math.sin(math.pi * k / 16) + 0.001) for k in range(17)]
+    hub = (6.75, 0, 0)
+    body.append(turned(ball, 'x', hub, white))
+    for d in ((1, 0, 0), (0, 0, -1), (0, 0, 1)):  # docking ports: ahead, below, and the hatch above
+        body.append(turned([(1.1, 0.75), (1.5, 0.75), (1.52, 0.62), (1.62, 0.6)], d, hub, grey, 28))
+        body.append(turned([(1.6, 0.45), (1.64, 0.4)], d, hub, dark, 28))
+    body.append(turned([(0, 0.6), (0.5, 0.75), (0.55, 0.75)], 'x', (-8.8, 0, 0), grey, 28))
+    for a in range(4):
+        y, z = 1.05 * math.cos(math.pi / 4 + a * math.pi / 2), 1.05 * math.sin(math.pi / 4 + a * math.pi / 2)
+        body.append(turned([(0, 0.24), (0.45, 0.1)], 'x', (-8.7, y, z), dark, 16))
+    for x in (-5.9, -4.2, -2.5, -0.9, 2.5, 4.1):  # rings of handrails and frames
+        r = 2.13 if x < 0 else 1.43
+        body.append(turned([(0, r), (0.07, r)], 'x', (x, 0, 0), grey))
+    body.append(box((-4.6, -0.7, -2.2), (-3.4, 0.7, -2.08), red))  # the flag's place
+    # The big arm, folded along the hull (10 m).
+    arm = [(5.6, -1.0, -1.35), (1.4, -1.25, -1.75), (-3.4, -0.9, -2.5)]
+    for p, q in zip(arm, arm[1:]):
+        body.append(turned([(0, 0.16), ((Vector(q) - Vector(p)).length, 0.16)], Vector(q) - Vector(p), p, grey, 12))
+        body.append(turned([(-0.25, 0.22), (0.25, 0.22)], 'y', p, grey, 12))
+
+    core = node('alpha_core', (2.0, 0, 0))
+    for sign in (1, -1):
+        for o in wing((2.0, sign * 1.4, 0), (0, sign, 0), (1, 0, 0), 12.6, 5.0):
+            hang(o, core)
+
+    # The labs to the sides of the hub; Wentian with its airlock, Mengtian with the cargo lock.
+    for name, sign in (('mengtian', 1), ('wentian', -1)):
+        start = (hub[0], sign * 1.3, 0)
+        profile = [(0, 0.8), (0.4, 0.9), (1.5, 2.0), (1.65, 2.1), (9.6, 2.1), (9.8, 1.95), (10.4, 1.45), (14.4, 1.45), (14.6, 1.6), (17.0, 1.6), (17.2, 1.3)]
+        body.append(turned(profile, (0, sign, 0), start, white))
+        for s in (3.0, 5.2, 7.4, 9.3):
+            body.append(turned([(s, 2.13), (s + 0.07, 2.13)], (0, sign, 0), start, grey))
+        body.append(turned([(1.3, 0.62), (1.55, 0.62)], (0, 0, -1), (hub[0], sign * 13.6, 0), grey, 24))
+        for z in (-1, 1):  # boxes for experiments outside
+            for s in (2.6, 4.6, 6.6):
+                y = sorted((sign * (1.3 + s), sign * (1.3 + s + 1.2)))
+                body.append(box((hub[0] + 2.0, y[0], z * 0.9 - 0.35), (hub[0] + 2.45, y[1], z * 0.9 + 0.35), grey))
+        end = sign * 19.2
+        alpha = node(f'alpha_{name}', (hub[0], end, 0))
+        hang(turned([(-0.9, 0.5), (0.9, 0.5)], 'y', (hub[0], end, 0), grey, 20), alpha)
+        for way in (1, -1):
+            beta = node(f"beta_pZ_{name}_{'fwd' if way > 0 else 'aft'}", (hub[0], end, 0), alpha)
+            parts = wing((hub[0] + way * 1.0, end, 0), (way, 0, 0), (0, 1, 0), 27.0, 4.1)
+            hang(join(parts, f'wing_{name}_{way}'), beta)
+            hang(turned([(0, 0.15), (1.1, 0.15)], (way, 0, 0), (hub[0], end, 0), grey, 10), alpha)
+    join(body, 'body')
+    export('tiangong')
+
+
+wanted = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
+for f in (iss, hubble, webb, voyager, tiangong):
+    if not wanted or f.__name__ in wanted:
+        f()

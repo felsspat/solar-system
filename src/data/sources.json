@@ -316,6 +316,15 @@
         },
         {
           "what": {
+            "de": "3D-Modelle von ISS, Hubble, James Webb und Voyager (NASA 3D Resources, verkleinert). Tiangong ist ein eigenes Modell nach veröffentlichten Maßen",
+            "en": "3D models of the ISS, Hubble, James Webb and Voyager (NASA 3D Resources, reduced). Tiangong is a model of our own from published sizes"
+          },
+          "by": "NASA",
+          "license": "public-domain",
+          "url": "https://github.com/nasa/NASA-3D-Resources"
+        },
+        {
+          "what": {
             "de": "Aktuelle Wolken der Erde: Infrarotmosaik von fünf Wettersatelliten (GMGSI), alle drei Stunden einmal für alle geholt",
             "en": "Current clouds of the Earth: infrared mosaic of five weather satellites (GMGSI), fetched once for everyone every three hours"
           },

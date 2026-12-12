@@ -107,6 +107,8 @@ function main() {
       if (t && t.type === 'body' && t.body.kind === 'spacecraft') {
         app.setFocus(t, true);
         applyQuery(app); // dist/yaw/pitch from the address still count for a target that came later
+        // ?model=1: straight to its 3D model.
+        if (new URLSearchParams(location.search).has('model')) void app.showModel(t.body, () => {}, true).then(() => { applyQuery(app); ui.showInfo(); });
       }
     });
 

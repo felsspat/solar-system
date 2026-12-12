@@ -1,0 +1,127 @@
+// 3D models of spacecraft (scripts/build-models.py), in true size; loaded when someone wants to see one, kept afterwards.
+import { Color, Group, Mesh, type MeshStandardMaterial, type Object3D, Vector3 } from 'three';
+import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { type Attitude, flying, pointing, sunlight, wingAngles } from '../astro/attitude';
+import { type V3, add, cross, dot, normalize, scale, sub } from '../astro/math';
+import type { Body, SolarSystem } from '../astro/system';
+import { relative } from './convert';
+
+export interface CraftModel {
+  file: 'iss' | 'tiangong' | 'hubble' | 'webb' | 'voyager';
+  /** Largest size, metres. */
+  metres: number;
+  /** Download, MB. */
+  mb: number;
+}
+export const CRAFT_MODELS: Record<string, CraftModel> = {
+  'sat-25544': { file: 'iss', metres: 109, mb: 6.5 },
+  'sat-48274': { file: 'tiangong', metres: 56, mb: 0.1 },
+  'sat-20580': { file: 'hubble', metres: 13.3, mb: 0.3 },
+  'sc-170': { file: 'webb', metres: 21, mb: 1 },
+  'sc-31': { file: 'voyager', metres: 16, mb: 0.2 },
+  'sc-32': { file: 'voyager', metres: 16, mb: 0.2 },
+};
+/** A good distance to look from, km. */
+export const modelDistance = (m: CraftModel) => (m.metres * 1.5) / 1000;
+/** Light of the model's own colour on the side away from the Sun: else half of it would be plain black. */
+const FILL = 0.07, FILL_SHADOW = 0.2;
+
+export class ModelView {
+  readonly group = new Group();
+  loaded = false;
+  private loading: Promise<boolean> | null = null;
+  /** Not asked for again by itself after an error (only by the button). */
+  failed = false;
+  private wings: { node: Object3D; truss: boolean; cells: 'pY' | 'mY' | 'pZ' }[] = [];
+  private materials: { m: MeshStandardMaterial; color: Color }[] = [];
+  private lit = -1;
+
+  constructor(readonly body: Body, readonly model: CraftModel) {
+    this.group.visible = false;
+    this.group.scale.setScalar(0.001);
+    this.group.matrixAutoUpdate = false;
+  }
+
+  /** false when it could not be loaded (it can be tried again). */
+  load(progress?: (share: number) => void): Promise<boolean> {
+    return this.loading ??= this.fetch(progress);
+  }
+  private async fetch(progress?: (share: number) => void): Promise<boolean> {
+    this.failed = false;
+    const draco = new DRACOLoader().setDecoderPath(`${import.meta.env.BASE_URL}draco/`);
+    try {
+      const gltf = await new GLTFLoader().setDRACOLoader(draco).loadAsync(`${import.meta.env.BASE_URL}models/${this.model.file}.glb`,
+        e => progress?.(Math.min(1, e.loaded / (this.model.mb * 1e6))));
+      const seen = new Set<MeshStandardMaterial>();
+      gltf.scene.traverse(o => {
+        if (o.name.startsWith('alpha_')) this.wings.push({ node: o, truss: true, cells: 'pZ' });
+        if (o.name.startsWith('beta_')) this.wings.push({ node: o, truss: false, cells: o.name.split('_')[1] as 'pY' });
+        if (!(o instanceof Mesh)) return;
+        for (const m of (Array.isArray(o.material) ? o.material : [o.material]) as MeshStandardMaterial[]) seen.add(m);
+      });
+      for (const m of seen) {
+        m.emissiveMap = m.map;
+        this.materials.push({ m, color: m.color.clone() });
+      }
+      this.group.add(gltf.scene);
+      this.loaded = true;
+      return true;
+    } catch (e) {
+      console.warn('model', this.model.file, e);
+      this.failed = true;
+      this.loading = null;
+      return false;
+    } finally {
+      draco.dispose();
+    }
+  }
+
+  /** The way it lies, its wings and the light on it. visible: near enough to be seen. */
+  update(system: SolarSystem, origin: V3, visible: boolean) {
+    this.group.visible = visible && this.loaded;
+    if (!this.group.visible) return;
+    const att = attitude(this.body, this.model, system);
+    const pos = system.pos[this.body.index], at = relative(pos, origin);
+    const cols = att.map(v => new Vector3(v[0], v[2], -v[1]));
+    const m = this.group.matrix.makeBasis(cols[0], cols[1], cols[2]);
+    m.scale(new Vector3(0.001, 0.001, 0.001)).setPosition(at);
+    this.group.matrixWorldNeedsUpdate = true;
+    const toSun = normalize(scale(pos, -1));
+    const sun: V3 = [dot(toSun, att[0]), dot(toSun, att[1]), dot(toSun, att[2])];
+    for (const w of this.wings) {
+      const a = wingAngles(sun, w.cells);
+      if (w.truss) w.node.rotation.z = a.truss;
+      else w.node.rotation.x = a.length;
+    }
+    const parent = this.body.parentBody;
+    const lit = parent?.id === 'earth' ? sunlight(system.rel[this.body.index], scale(system.pos[parent.index], -1)) : 1;
+    if (lit !== this.lit) {
+      for (const x of this.materials) {
+        x.m.color.copy(x.color).multiplyScalar(lit);
+        x.m.emissive.copy(x.color).multiplyScalar(FILL_SHADOW + (FILL - FILL_SHADOW) * lit);
+      }
+    }
+    this.lit = lit;
+  }
+}
+
+/** Which way a model lies now. */
+export function attitude(b: Body, model: CraftModel, system: SolarSystem): Attitude {
+  const pos = system.pos[b.index], earth = system.pos[system.get('earth')!.index];
+  if (model.file !== 'iss' && model.file !== 'tiangong') return pointing(model.file, scale(pos, -1), sub(earth, pos));
+  const rel = system.rel[b.index], before = b.craft!.revolution!(system.days, system);
+  // The way it came from a moment ago (10 s), in axes that do not turn with the Earth.
+  const dt = 10 / 86400;
+  const was = before && before.path.at(system.days - dt);
+  const q: V3 = was ? add(add(scale(before.axes[0], was[0]), scale(before.axes[1], was[1])), scale(before.axes[2], was[2])) : cross([0, 0, 1], rel);
+  return flying(rel, was ? sub(rel, q) : q);
+}
+
+/** From where to look: the sunlit side, a little from above (stations: from outside, with the Earth below). */
+export function bestSide(b: Body, model: CraftModel, system: SolarSystem): V3 {
+  const att = attitude(b, model, system), sun = normalize(scale(system.pos[b.index], -1));
+  if (model.file === 'iss' || model.file === 'tiangong') return normalize(add(add(scale(att[1], 0.75), scale(att[0], 0.7)), scale(sun, 0.6)));
+  // Webb: the mirror's side, half from the Sun's side; Voyager and Hubble: obliquely.
+  return normalize(add(add(scale(att[2], model.file === 'webb' ? 0.9 : 0.7), scale(att[0], 0.5)), scale(sun, model.file === 'webb' ? -0.25 : 0.6)));
+}

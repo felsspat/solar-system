@@ -76,6 +76,13 @@
 - Current clouds (made when publishing, `scripts/build-clouds.mjs`): NOAA NESDIS Global Mosaic of Geostationary Satellite Imagery
   (GMGSI), https://registry.opendata.aws/noaa-gmgsi, open to the public for any use (NOAA Open Data Dissemination).
 
+## 3D models (`public/models/`, `scripts/build-models.py`)
+
+- ISS (D, IGOAL), Hubble (A), James Webb (B), Voyager (B): **NASA 3D Resources**, https://github.com/nasa/NASA-3D-Resources, "free and
+  without copyright"; reduced, the ISS mirrored back (the file is the wrong way round). No endorsement by NASA is implied.
+- Tiangong: built for this page from published sizes.
+- Decoder for the compressed models (`public/draco/`): Draco, Google, Apache-2.0 (as shipped with three.js).
+
 ## Spacecraft (`public/data/spacecraft.json`, `scripts/build-satellites.mjs`)
 
 - Satellite orbital elements (OMM mean elements): CelesTrak, T. S. Kelso, https://celestrak.org/NORAD/elements/ (data of

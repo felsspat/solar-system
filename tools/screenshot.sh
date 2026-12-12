@@ -9,6 +9,6 @@ out="$1"; hash="${2:-}"; query="${3:-}"
 chrome="/c/Program Files/Google/Chrome/Application/chrome.exe"
 abs="$(cd "$(dirname "$out")" && pwd -W)/$(basename "$out")"
 profile="$(cygpath -w "${TMP:-/tmp}")\\solar-chrome"
-"$chrome" --headless=new --hide-scrollbars --window-size=1600,900 --virtual-time-budget=15000 \
+"$chrome" --headless=new --hide-scrollbars --window-size=1600,900 --virtual-time-budget="${BUDGET:-15000}" \
   --user-data-dir="$profile" --screenshot="$abs" "http://localhost:5199/${PAGE:-}?${query}${hash}" 2>&1 | grep -v 'bytes written' || true
 echo "saved $out"

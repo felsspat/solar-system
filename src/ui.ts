@@ -5,9 +5,11 @@ import { EventList } from './eventlist';
 import { SkyPanel } from './skypanel';
 import { Tours } from './tours';
 import { periodDays, planetRadius, semiMajorAxisAu, starPosKm, EARTH_RADIUS_KM } from './astro/exo';
-import { AU_KM, PC_LY, length, sub } from './astro/math';
+import { AU_KM, PC_LY, length, scale, sub } from './astro/math';
 import { AT_LAGRANGE, MU_STABLE, isMainPair, massShare } from './astro/lagrange';
 import type { Body } from './astro/system';
+import { sunlight } from './astro/attitude';
+import { CRAFT_MODELS } from './view/models';
 import { dateFromDays, daysFromDate } from './astro/time';
 import type { ExoplanetData, WikiLink } from './data/types';
 import { fmt, fmtDeg, fmtSci, fmtDistance, fmtDuration, fmtLightTime, lang, setLang, t } from './i18n';
@@ -342,6 +344,7 @@ export class Ui {
       box.append(b);
     }
     if (f.type === 'body' && f.body.id === 'earth' && this.app.cloudHours.length > 1) box.append(this.cloudButton());
+    if (f.type === 'body' && CRAFT_MODELS[f.body.id]) box.append(this.modelButton(f.body), el('p', { class: 'note' }, t(`model.${CRAFT_MODELS[f.body.id].file}`)));
     if (f.type === 'body' && f.body.papers) box.append(this.paperBox(f.body));
     // Who is at a Lagrange point, and from a spacecraft there: why.
     if (f.type === 'body') {
@@ -475,6 +478,28 @@ export class Ui {
   }
   private cloudTick: (() => void) | null = null;
 
+  /** To the 3D model and back to the whole orbit. */
+  private modelButton(b: Body) {
+    const app = this.app, btn = el('button', { class: 'item clouds' }), { mb } = CRAFT_MODELS[b.id];
+    let loading = false, was = false;
+    const name = () => { btn.textContent = t(app.modelShown ? 'model.back' : 'model.show', { mb: fmt(mb) }); };
+    name();
+    btn.addEventListener('click', async () => {
+      if (loading) return;
+      if (app.modelShown) return app.setFocus({ type: 'body', body: b });
+      loading = true;
+      const ok = await app.showModel(b, share => { btn.textContent = t('model.loading', { percent: String(Math.round(share * 100)) }); });
+      loading = false;
+      if (ok) name();
+      else btn.textContent = t('model.failed');
+    });
+    this.cloudTick = () => {
+      if (was !== app.modelShown && !loading) name();
+      was = app.modelShown;
+    };
+    return btn;
+  }
+
   private updateFacts() {
     this.cloudTick?.();
     const box = this.factsBox;
@@ -523,6 +548,8 @@ export class Ui {
           rows.push([t('fact.period'), fmtDuration(b.craft.periodMin! / 1440)]);
           const age = dateFromDays(app.days) - Date.parse(b.craft.epoch);
           rows.push([t('craft.elements'), `${new Date(b.craft.epoch).toLocaleDateString(lang)} (${t('craft.age', { days: fmt(Math.abs(age) / 86400000, 2) })})`]);
+          const lit = sunlight(sub(p, earthPos), scale(earthPos, -1));
+          rows.push([t('fact.light'), t(lit > 0.99 ? 'light.sun' : lit < 0.01 ? 'light.shadow' : 'light.edge')]);
           rows.push(['NORAD', String(b.craft.norad)]);
         } else {
           if (b.craft.near?.at(app.days)) rows.push([t('craft.distNear', { name: bodyName(b.parentBody!) }), fmtDistance(length(app.system.rel[b.index]))]);

@@ -27,6 +27,7 @@ import { BodyView, TEXTURE_BASE } from './bodies';
 import { BeltView } from './belt';
 import { CometOrbit, CometTail } from './comets';
 import { relative, toThree } from './convert';
+import { CRAFT_MODELS, ModelView, bestSide, modelDistance } from './models';
 import { OrbitCamera, anglesOf } from './controls';
 import { ExoSystemView } from './exosystem';
 import { type LabelItem, Labels } from './labels';
@@ -71,6 +72,8 @@ export interface SkyStats {
 
 /** A day of clouds in so many seconds, then a rest at the newest picture. */
 const PLAY_S = 18, REST_S = 2.5;
+/** Nearer than this (km) a spacecraft is shown as its model. */
+const MODEL_NEAR = 5;
 const PLANET_IDS = ['mercury', 'venus', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune'];
 const COMPASS: [number, string][] = [[0, 'N'], [45, 'NE'], [90, 'E'], [135, 'SE'], [180, 'S'], [225, 'SW'], [270, 'W'], [315, 'NW']];
 
@@ -136,6 +139,8 @@ export class App {
   private sitePatches: SitePatch[] = [];
   /** Paths of spacecraft, and those around Sun–Earth L1 and L2 in the frame that turns with the Earth. */
   private paths = new Map<string, PathLine>();
+  /** 3D models asked for so far. */
+  private models = new Map<Body, ModelView>();
   private comets: { body: Body; orbit: CometOrbit; tail: CometTail }[] = [];
   private belt: BeltView | null = null;
   private turningPaths = new Map<Body, SampledPath>();
@@ -542,6 +547,7 @@ export class App {
     }
     this.system.update(this.days); // bodies added since the last frame have no place yet
     const unknown = t.type === 'body' && !this.system.known(t.body);
+    const model = t.type === 'body' ? CRAFT_MODELS[t.body.id] : undefined;
     // Upright screens are narrow: farther back, so what fits a wide screen fits there too.
     const back = Math.max(1, 0.9 / this.camera.aspect);
     const d1 = unknown && !view.dist ? this.controls.distance : (view.dist ?? arrivalDistance(t, this.system, this.days)) * back;
@@ -567,7 +573,7 @@ export class App {
       if (instant) this.controls.setAngles(yaw, pitch);
       else this.controls.turnTo(yaw, pitch);
     }
-    if (t.type === 'body' && t.body.craft?.revolution && this.system.known(t.body)) {
+    if (t.type === 'body' && t.body.craft?.revolution && !view.from && this.system.known(t.body)) {
       // A satellite: it in front of the Earth, its orbit seen from above at a slant, from the side the Sun lights.
       const round = t.body.craft.revolution(this.days, this.system);
       const out = normalize(this.system.rel[t.body.index]);
@@ -607,9 +613,10 @@ export class App {
         }
       }
     }
+    if (model && t.type === 'body' && d1 < MODEL_NEAR) void this.modelOf(t.body)?.load();
     if (instant) {
       this.flight = null;
-      this.controls.minDistance = targetRadius(t) * 1.03;
+      this.controls.minDistance = this.nearest(t);
       this.controls.setDistance(d1);
     } else {
       const here = (p: V3) => (Number.isFinite(p[0]) ? p : this.origin);
@@ -773,7 +780,7 @@ export class App {
       if (s >= 1) this.flight = null;
     } else {
       this.origin = place(this.focus);
-      this.controls.minDistance = targetRadius(this.focus) * 1.03;
+      this.controls.minDistance = this.nearest(this.focus);
     }
     this.controls.maxDistance = 2e5 * LY_KM;
     this.controls.update(dt);
@@ -784,6 +791,7 @@ export class App {
     for (const v of this.bodyViews) v.update(this.system, this.origin, this.camera, this.focalPx, sunRel);
     const mars = this.sitePatches.length ? this.bodyViews.find(v => v.body.id === 'mars')! : null;
     for (const p of this.sitePatches) p.update(this.camera, this.focalPx, mars!.group.visible && mars!.pixels > 200);
+    this.updateModels();
     this.updateOrbits();
     this.updatePaths();
     this.updateComets();
@@ -975,6 +983,41 @@ export class App {
     }
   }
 
+  /** The model of a spacecraft, if there is one (not loaded yet). */
+  private modelOf(b: Body): ModelView | null {
+    const model = CRAFT_MODELS[b.id];
+    if (!model) return null;
+    let v = this.models.get(b);
+    if (!v) {
+      this.models.set(b, v = new ModelView(b, model));
+      this.scene.add(v.group);
+    }
+    return v;
+  }
+  /** Flies to the 3D model of the chosen spacecraft; false if it cannot be loaded. */
+  async showModel(b: Body, progress: (share: number) => void, instant = false): Promise<boolean> {
+    const v = this.modelOf(b);
+    if (!v || !await v.load(progress)) return false;
+    if (this.focus.type !== 'body' || this.focus.body !== b || this.sky) return true; // gone elsewhere meanwhile
+    this.setFocus(this.focus, instant, { dist: modelDistance(v.model), from: bestSide(b, v.model, this.system) });
+    return true;
+  }
+  /** The chosen spacecraft is looked at as a model now. */
+  get modelShown(): boolean {
+    return this.focus.type === 'body' && !!this.models.get(this.focus.body)?.group.visible;
+  }
+  private updateModels() {
+    const b = this.focus.type === 'body' ? this.focus.body : null;
+    // Zoomed in by hand: load it too.
+    if (b && CRAFT_MODELS[b.id] && !this.flight && this.controls.distance < MODEL_NEAR && !this.modelOf(b)!.failed) void this.modelOf(b)!.load();
+    for (const v of this.models.values()) v.update(this.system, this.origin, v.body === b && this.system.known(v.body) && this.controls.distance < MODEL_NEAR * 4);
+  }
+  /** How near one can come. */
+  private nearest(t: Target): number {
+    const model = t.type === 'body' ? CRAFT_MODELS[t.body.id] : undefined;
+    return model ? (model.metres * 0.15) / 1000 : targetRadius(t) * 1.03;
+  }
+
   private pathLine(key: string, samples: number): PathLine {
     let line = this.paths.get(key);
     if (!line) {
@@ -997,6 +1040,7 @@ export class App {
       const px = (length(rel[b.index]) / this.distanceFromCamera(center)) * this.focalPx;
       if (px > 14) this.pathLine(b.id + '-near', near.xyz.length / 3).update(near, this.days - 14, this.days + 7, this.days, pos[b.index], center, this.origin);
     }
+    if (this.modelShown && this.controls.distance < MODEL_NEAR) return; // the line would run right through the model
     // The chosen probe or telescope: its whole path around the Sun, or (at Sun–Earth L1 and L2) half a year around the point.
     const b = this.focus.type === 'body' ? this.focus.body : null;
     const path = b?.craft?.path;
@@ -1056,6 +1100,7 @@ export class App {
     const chain = this.focusChain();
     const sp = { x: 0, y: 0 }, pp = { x: 0, y: 0 };
     const focusKey = targetKey(this.focus);
+    const modelPx = this.modelShown ? (CRAFT_MODELS[(this.focus as { body: Body }).body.id].metres / 2000 / this.controls.distance) * this.focalPx : 0;
     const pair = this.lagrangePair();
     const viewByBody = new Map(this.bodyViews.map(v => [v.body, v]));
     // Disks on screen that hide what is behind them.
@@ -1100,7 +1145,7 @@ export class App {
       const priority = isFocus ? 1000 : chain.has(b) ? 600 : b.kind === 'star' ? 700 : b.kind === 'planet' ? 500
         : b.kind === 'dwarf' || b.kind === 'hypothetical' ? 400 : b.kind === 'spacecraft' ? 140 : b.lagrange ? (b.lagrange.of === pair ? 580 : 135) : b.kind === 'moon' ? 100 + Math.log10(r + 1) * 60 : 150 + Math.log10(r + 1) * 20;
       items.push({ x: s.x, y: s.y, text: b.kind === 'hypothetical' ? `${bodyName(b)} (?)` : bodyName(b), color: KIND_LABEL_COLOR[b.kind] ?? '#ccc', priority,
-        target: { type: 'body', body: b }, dot: disk < 2.5 && b.kind !== 'star', disk: Math.min(disk, 4000), focus: isFocus });
+        target: { type: 'body', body: b }, dot: disk < 2.5 && b.kind !== 'star' && !(isFocus && modelPx > 8), disk: isFocus && modelPx > 8 ? modelPx : Math.min(disk, 4000), focus: isFocus });
     }
     if (this.settings.stars) {
       // Only stars around the point looked at: the region the zoom shows.

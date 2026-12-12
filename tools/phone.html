@@ -196,6 +196,34 @@
     say('and back', back > 0, km(back));
     watching = false;
 
+    // 3D models of spacecraft, loaded by their button.
+    if (touch === 'models' || touch === '1') {
+      app.paused = false;
+      for (const id of touch === '1' ? ['sat-25544'] : ['sat-25544', 'sat-48274', 'sat-20580', 'sc-170', 'sc-31']) {
+        app.setFocus({ type: 'body', body: app.system.get(id) });
+        await wait(4500);
+        const button = $('#info .clouds'), t0 = performance.now();
+        button.click();
+        let slowest = 0, last = performance.now();
+        while (!(app.modelShown && !app.flight) && performance.now() - t0 < 30000) {
+          await wait(10);
+          slowest = Math.max(slowest, performance.now() - last);
+          last = performance.now();
+        }
+        const t1 = performance.now();
+        for (let k = 0; k < 30; k++) app.frame();
+        say(`model of ${id}`, app.modelShown && app.controls.distance < 1, `after ${((t1 - t0) / 1000).toFixed(1)} s (longest stop ${slowest.toFixed(0)} ms), ${((performance.now() - t1) / 30).toFixed(2)} ms per frame, ${app.renderer.info.render.calls} calls, ${(app.renderer.info.render.triangles / 1000).toFixed(0)}k triangles`);
+        await wait(400);
+        button.click();
+        await wait(4600);
+        say('back to the whole orbit', !app.modelShown && app.controls.distance > 1000, `${app.controls.distance.toExponential(1)} km`);
+      }
+      if (touch === 'models') {
+        console.log('RESULT\n' + out.textContent + 'done');
+        await new Promise(() => {});
+      }
+    }
+
     // Clouds of the last 24 hours (only if scripts/build-clouds.mjs has been run).
     if (app.cloudHours.length > 1) {
       app.days = (Date.now() - Date.UTC(2000, 0, 1, 12)) / 864e5;
