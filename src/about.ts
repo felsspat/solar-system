@@ -41,6 +41,8 @@ export class About {
     const parts: Node[] = [close, el('h2', {}, t('about.title')), el('p', {}, t('about.intro')),
       el('h3', { id: 'about-privacy' }, t('about.privacy')), el('p', {}, el('strong', {}, t('about.noCookies'))), el('p', {}, t('about.privacyText'))];
 
+    parts.push(el('h3', { id: 'about-code' }, t('about.code')), el('p', {}, t('about.codeText') + ' ', link('https://github.com/felsspat/solar-system', t('about.codeLink') + ' ↗'),
+      ' · ', link(lang === 'de' ? './de/lizenz/' : './en/license/', t('about.licensePage') + ' ↗')));
     parts.push(el('h3', {}, t('about.sources')));
     for (const g of sources.groups) {
       parts.push(el('h4', {}, tx(g.title)));
