@@ -105,6 +105,16 @@ pictures of the article (REST `page/media-list`).
   `src/view/belt.ts` solves Kepler. Trojans swing harmonically around L4/L5 (on fixed orbits the clouds would drift apart
   within decades). Own switch `belt`.
 
+## Events
+
+- `src/astro/events.ts` (perihelia, passes and arrivals of probes, planets' meetings/oppositions, Venus) – all computed, nothing typed
+  in; window and jumps in `src/eventlist.ts`, also listed in the info panel of comets and probes. `?events=1` opens the list,
+  `?event=<key>` goes to one (keys: `SkyEvent.key`). Meetings open the sky at the user's place at the best time (`bestView`).
+- Passes: `build-satellites` finds them and stores the path relative to the planet every 5 minutes (`flybys`); `around()` in
+  `spacecraft.ts` blends it in. Lucy's asteroids by hand (`ASTEROIDS`). `SINCE`: probes shown from their launch.
+- A chosen body can be unknown at a time (probe outside its data): `frame()` then keeps the view. Never let NaN reach the
+  camera: it draws everything, at 6 frames per second. SGP4 only ±1 year (slow and meaningless farther off).
+
 ## Comets
 
 - `node scripts/build-comets.mjs [--fresh]` → `public/data/comets.json` (25, with 1I/2I/3I; list by hand in the script) and

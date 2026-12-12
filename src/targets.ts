@@ -1,6 +1,7 @@
 // Everything the camera can fly to: a body of the solar system, a star, or an exoplanet.
 import { exoPosition, planetRadius, semiMajorAxisAu, starPosKm, SUN_RADIUS_KM } from './astro/exo';
 import { activity } from './astro/comets';
+import type { Flyby } from './astro/spacecraft';
 import { AU_KM, type V3, length, sub } from './astro/math';
 import type { Body, SolarSystem } from './astro/system';
 import type { ExoplanetData, StarData } from './data/types';
@@ -26,6 +27,10 @@ export function targetName(t: Target): string {
   if (t.type === 'star') return t.star.name;
   return t.planet.name;
 }
+
+/** The pass of a planet a probe is in at this time (within half a day of the closest point). */
+export const flybyNow = (b: Body, days: number): Flyby | null =>
+  b.craft?.flybys?.find(f => f.path && days > f.path.from && days < f.path.to) ?? null;
 
 export function targetPosition(t: Target, system: SolarSystem, days: number): V3 {
   if (t.type === 'body') return system.pos[t.body.index];
@@ -60,6 +65,9 @@ export function arrivalDistance(t: Target, system: SolarSystem, days: number): n
     const r = length(system.pos[t.body.index]);
     return activity(t.body.comet, r) > 0.05 ? 1.8e8 : r * 1.6;
   }
+  // Passing a planet: both in view.
+  const fly = t.type === 'body' ? flybyNow(t.body, days) : null;
+  if (fly) return Math.max(length(fly.path!.at(days)!) * 5, (system.get(fly.body!)!.radius ?? 0) * 6);
   // Around the Sun: far enough back to see the path with the planets' orbits. At Sun–Earth L1 or L2: with the Earth.
   const path = t.type === 'body' ? t.body.craft?.path : undefined;
   if (t.type === 'body' && path && system.known(t.body)) {

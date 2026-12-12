@@ -253,8 +253,8 @@
         },
         {
           "what": {
-            "de": "Orte der Raumsonden und der Teleskope Webb, Euclid und Roman (2020–2035, alle 2 Tage; Hera bei Didymos alle 2 Stunden), Bahnen von Didymos und Dimorphos",
-            "en": "Positions of the space probes and of the Webb, Euclid and Roman telescopes (2020–2035, every 2 days; Hera at Didymos every 2 hours), orbits of Didymos and Dimorphos"
+            "de": "Orte der Raumsonden und der Teleskope Webb, Euclid und Roman (2020–2035, Voyager ab 1977, alle 2 Tage; Vorbeiflüge an Planeten alle 5 Minuten, Hera bei Didymos alle 2 Stunden), Bahnen von Didymos und Dimorphos",
+            "en": "Positions of the space probes and of the Webb, Euclid and Roman telescopes (2020–2035, Voyager from 1977, every 2 days; passes of planets every 5 minutes, Hera at Didymos every 2 hours), orbits of Didymos and Dimorphos"
           },
           "by": "JPL Horizons, NASA/JPL Solar System Dynamics",
           "license": "public-domain",
@@ -441,12 +441,16 @@
       "en": "For exoplanets the orientation of the orbit and the place on it are mostly unknown and assumed; the info panel says so."
     },
     {
+      "de": "Ereignisse: Planetentreffen und Oppositionen stimmen auf etwa einen Tag, Abstände am Himmel auf rund ein Zehntel Grad. Finsternisse fehlen, weil unser Mond dafür nicht genau genug ist. Künftige Vorbeiflüge sind geplant und können sich verschieben.",
+      "en": "Events: meetings of planets and oppositions are good to about a day, distances in the sky to about a tenth of a degree. Eclipses are missing because our Moon is not exact enough for them. Future passes are planned and can shift."
+    },
+    {
       "de": "Vermutete Planeten wurden nie gesehen.",
       "en": "Proposed planets have never been seen."
     },
     {
-      "de": "Satelliten: Die Bahndaten altern. Nach etwa einer Woche stimmt der Ort einer niedrigen Bahn (ISS, Hubble) nur noch ungefähr, nach Wochen nicht mehr; die Daten werden einmal pro Woche erneuert. Raumsonden sind nur von 2020 bis 2035 enthalten, künftige Orte sind die geplante Bahn. Für Hera veröffentlicht JPL die Bahn nur einige Wochen im Voraus. Swift und TESS fehlen, weil CelesTrak für sie derzeit keine Bahndaten hat.",
-      "en": "Satellites: orbit data age. After about a week the position of a low orbit (ISS, Hubble) is only rough, after weeks it is wrong; the data are renewed once a week. Space probes are included only from 2020 to 2035; future positions are the planned path. For Hera JPL publishes the path only some weeks ahead. Swift and TESS are missing because CelesTrak currently has no orbit data for them."
+      "de": "Satelliten: Die Bahndaten altern. Nach etwa einer Woche stimmt der Ort einer niedrigen Bahn (ISS, Hubble) nur noch ungefähr, nach Wochen nicht mehr; die Daten werden einmal pro Woche erneuert. Mehr als ein Jahr vom Tag der Bahndaten entfernt zeigen wir Satelliten gar nicht. Raumsonden sind von 2020 bis 2035 enthalten (Voyager, New Horizons, Parker und BepiColombo ab ihrem Start), künftige Orte sind die geplante Bahn. Für Hera veröffentlicht JPL die Bahn nur einige Wochen im Voraus. Swift und TESS fehlen, weil CelesTrak für sie derzeit keine Bahndaten hat.",
+      "en": "Satellites: orbit data age. After about a week the position of a low orbit (ISS, Hubble) is only rough, after weeks it is wrong; the data are renewed once a week. More than a year from the day of the orbit data we do not show satellites at all. Space probes are included from 2020 to 2035 (Voyager, New Horizons, Parker and BepiColombo from their launch); future positions are the planned path. For Hera JPL publishes the path only some weeks ahead. Swift and TESS are missing because CelesTrak currently has no orbit data for them."
     }
   ],
   "planned": [

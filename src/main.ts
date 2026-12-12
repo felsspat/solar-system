@@ -66,6 +66,14 @@ function main() {
   const about = new URLSearchParams(location.search).get('about');
   if (about) ui.about.open(about === '1' ? undefined : about);
   app.start();
+  // ?events=1 opens the list, ?event=<key> goes to one of them (once its body is loaded).
+  let event = new URLSearchParams(location.search).get('event');
+  const openEvent = () => {
+    if (event && ui.events.goTo(event)) event = null;
+    ui.events.refresh();
+  };
+  if (new URLSearchParams(location.search).has('events')) ui.events.open();
+  if (event && /^(conjunction|opposition|elongation)/.test(event)) setTimeout(openEvent);
 
   // Stars and exoplanets (2–3 MB) come after the first picture.
   loadJson<StarsFile>(`${import.meta.env.BASE_URL}data/stars.json`, 'stars')
@@ -85,6 +93,7 @@ function main() {
     .then(data => {
       if (!data) return;
       system.add(spacecraftBodies(data));
+      openEvent();
       app.spacecraftFetched = data.fetched;
       ui.renderTree();
       const t = parseHash(app);
@@ -100,6 +109,7 @@ function main() {
       if (!data) return;
       system.add(cometBodies(data));
       app.addComets();
+      openEvent();
       ui.renderTree();
       const t = parseHash(app);
       if (t && t.type === 'body' && t.body.comet) {

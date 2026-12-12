@@ -67,7 +67,7 @@ describe('probes and telescopes far out', () => {
 
   it('interpolate between samples: leaving out every other sample, the curve still meets it', () => {
     for (const s of file.deep) {
-      const half = { ...s, near: undefined, xyz: s.xyz.filter((_, k) => Math.floor(k / 3) % 2 === 0), step: s.step * 2, jd0: s.jd0 };
+      const half = { ...s, near: undefined, flybys: undefined, xyz: s.xyz.filter((_, k) => Math.floor(k / 3) % 2 === 0), step: s.step * 2, jd0: s.jd0 };
       const [body] = spacecraftBodies({ fetched: '', earth: [], deep: [half] });
       let worst = 0;
       const n = s.xyz.length / 3;
@@ -77,6 +77,9 @@ describe('probes and telescopes far out', () => {
         const r = Math.hypot(q[0], q[1], q[2]);
         // The first days after launch (close to the Earth, fast) are coarse: 2-day steps cannot follow them.
         if (s.centre === 'earth' && r < 5e5) continue;
+        // Passing a planet (or leaving the Earth) bends the path sharply; there the fine path counts (tests/events.test.ts).
+        const day = s.jd0 + i * s.step;
+        if (i * s.step < 10 || s.flybys?.some(f => Math.abs(f.jd - day) < 3 * half.step)) continue;
         worst = Math.max(worst, Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) / r);
       }
       // Relative to the distance from the centre, with twice the real step. The cubic's error falls with the 4th power

@@ -7,7 +7,7 @@ import type { BodyData, WikiLink } from '../data/types';
 import { type V3, add, scale, sub } from './math';
 import type { SampledPath } from './paths';
 import type { SolarSystem } from './system';
-import { J2000_JD, dateFromDays } from './time';
+import { J2000_JD, dateFromDays, daysFromDate } from './time';
 
 export type CraftKind = 'station' | 'telescope' | 'earth' | 'weather' | 'probe' | 'rover' | 'helicopter';
 
@@ -28,8 +28,28 @@ export interface CraftInfo {
   /** Far out: the sampled positions relative to `centre`. */
   path?: SampledPath;
   centre?: 'sun' | 'earth';
+  /** Passes of planets, in order. */
+  flybys?: Flyby[];
   /** On Mars: everything about the rover (src/astro/rovers.ts). */
   rover?: import('./rovers').RoverData;
+}
+
+/** Satellites are shown this many days around the day of their elements: farther off the place means nothing (and SGP4 needs long). */
+const SGP4_DAYS = 365;
+/** Passing a planet: the fine path takes over from the one around the Sun during this many days at its ends. */
+const BLEND = 0.15;
+
+/** A probe's pass of a planet or asteroid, or its arrival there. */
+export interface Flyby {
+  /** Our id of the planet; asteroids we do not have: only a name. */
+  body?: string;
+  name?: string;
+  /** Time of the closest point (days since J2000), distance from the centre, km. */
+  days: number;
+  km: number;
+  arrival?: boolean;
+  /** The path relative to the planet, every 5 minutes, for half a day before and after. */
+  path?: SampledPath;
 }
 
 /** Positions relative to a small body (ecliptic J2000, km). */
@@ -48,7 +68,8 @@ interface Samples {
 export interface SpacecraftFile {
   fetched: string;
   earth: { id: string; name: string; kind: CraftKind; norad: number; stdMag: number | null; omm: OMMJsonObject; wiki?: WikiLink }[];
-  deep: ({ id: string; name: string; kind: CraftKind; horizons: string; centre: 'sun' | 'earth'; near?: Samples & { body: string }; wiki?: WikiLink } & Samples)[];
+  deep: ({ id: string; name: string; kind: CraftKind; horizons: string; centre: 'sun' | 'earth'; near?: Samples & { body: string };
+    flybys?: ({ body?: string; name?: string; jd: number; km: number; arrival?: boolean } & Partial<Samples>)[]; wiki?: WikiLink } & Samples)[];
 }
 
 /** Catmull–Rom through equally spaced samples; t in sample units. */
@@ -76,10 +97,12 @@ export function spacecraftBodies(file: SpacecraftFile): BodyData[] {
   const out: BodyData[] = [];
   for (const s of file.earth) {
     const satrec = json2satrec(s.omm);
+    const epoch = daysFromDate(Date.parse(s.omm.EPOCH + 'Z'));
     out.push({
       id: s.id, name: s.name, kind: 'spacecraft', parent: 'earth', radius: null, wiki: s.wiki,
       craft: { kind: s.kind, norad: s.norad, epoch: s.omm.EPOCH + 'Z', stdMag: s.stdMag, periodMin: 1440 / Number(s.omm.MEAN_MOTION) },
       track: (days: number, system: SolarSystem) => {
+        if (Math.abs(days - epoch) > SGP4_DAYS) return null;
         const date = new Date(dateFromDays(days));
         const pv = propagate(satrec, date);
         if (!pv || !pv.position || !Number.isFinite(pv.position.x)) return null;
@@ -92,18 +115,32 @@ export function spacecraftBodies(file: SpacecraftFile): BodyData[] {
   for (const s of file.deep) {
     const far = curve(s);
     const near = s.near && { body: s.near.body, ...curve(s.near) };
+    const flybys = (s.flybys ?? []).map((f): Flyby => ({
+      body: f.body, name: f.name, days: f.jd - J2000_JD, km: f.km, arrival: f.arrival,
+      path: f.xyz && curve({ jd0: f.jd0!, step: f.step!, xyz: f.xyz }),
+    }));
+    // Around the Sun, and near a planet along the fine path relative to it: our planets are a little off their true places
+    // (JPL's approximate elements), so only that puts the probe at the right height above them.
+    const around = (days: number, system: SolarSystem): V3 | null => {
+      const p = far.at(days);
+      const f = flybys.find(f => f.path && days > f.path.from && days < f.path.to);
+      if (!p || !f) return p;
+      const u = Math.min(1, (days - f.path!.from) / BLEND, (f.path!.to - days) / BLEND), w = u * u * (3 - 2 * u);
+      const planet = system.place(system.get(f.body!)!) /* computed just before the probes */;
+      return add(scale(p, 1 - w), scale(add(planet, f.path!.at(days)!), w));
+    };
     out.push({
       // One that stays at a small body belongs to it; on the way there its path is the one around the Sun.
       id: s.id, name: s.name, kind: 'spacecraft', parent: near?.body ?? s.centre, radius: null, wiki: s.wiki,
-      craft: { kind: s.kind, horizons: s.horizons, from: far.from, to: near?.to ?? far.to, near, path: far, centre: s.centre },
+      craft: { kind: s.kind, horizons: s.horizons, from: far.from, to: near?.to ?? far.to, near, path: far, centre: s.centre, flybys },
       track: near
         ? (days: number, system: SolarSystem) => {
           const close = near.at(days);
           if (close) return close;
-          const p = far.at(days);
+          const p = around(days, system);
           return p && days < near.from ? sub(p, system.rel[system.get(near.body)!.index]) : null;
         }
-        : far.at,
+        : around,
     });
   }
   return out;

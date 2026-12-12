@@ -21,7 +21,7 @@ export class About {
   private dialog: HTMLDialogElement;
 
   constructor(private system: SolarSystem) {
-    this.dialog = el('dialog', { id: 'about' }) as HTMLDialogElement;
+    this.dialog = el('dialog', { id: 'about', class: 'window' }) as HTMLDialogElement;
     // Click on the backdrop closes it.
     this.dialog.addEventListener('click', e => { if (e.target === this.dialog) this.dialog.close(); });
     document.body.append(this.dialog);

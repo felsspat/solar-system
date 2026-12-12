@@ -4,7 +4,7 @@ import {
   ACESFilmicToneMapping, AmbientLight, BufferAttribute, BufferGeometry, Line, LineBasicMaterial, PerspectiveCamera, PointLight, Scene, SRGBColorSpace, Vector3, WebGLRenderer,
 } from 'three';
 import { exoPosition, planetRadius, starPosKm } from '../astro/exo';
-import { AU_KM, LY_KM, PC_LY, type V3, add, cross, eclipticFromEquatorial, equatorialDirection, length, scale, sub } from '../astro/math';
+import { AU_KM, LY_KM, PC_LY, type V3, add, cross, dot, eclipticFromEquatorial, equatorialDirection, length, normalize, scale, sub } from '../astro/math';
 import { lang as currentLang, t } from '../i18n';
 import type { Belt } from '../astro/belt';
 import { apparentMagnitude } from '../astro/magnitude';
@@ -18,7 +18,7 @@ import { curve } from '../astro/spacecraft';
 import type { Body, SolarSystem } from '../astro/system';
 import { J2000_JD, daysFromDate } from '../astro/time';
 import type { ExoplanetData, StarData } from '../data/types';
-import { arrivalDistance, bodyName, type Target, targetKey, targetPosition, targetRadius } from '../targets';
+import { arrivalDistance, bodyName, flybyNow, type Target, targetKey, targetPosition, targetRadius } from '../targets';
 import { MilkyWay } from './background';
 import { BodyView, TEXTURE_BASE } from './bodies';
 import { BeltView } from './belt';
@@ -477,7 +477,8 @@ export class App {
       return;
     }
     this.system.update(this.days); // bodies added since the last frame have no place yet
-    const d1 = arrivalDistance(t, this.system, this.days);
+    const unknown = t.type === 'body' && !this.system.known(t.body);
+    const d1 = unknown ? this.controls.distance : arrivalDistance(t, this.system, this.days);
     // Something standing on a surface (a rover): look straight down on it. At a small body (Hera): look from the Sun, so
     // its angular path (in front of the asteroid's day side) is seen face on.
     const near = t.type === 'body' && t.body.craft?.near?.at(this.days);
@@ -485,6 +486,18 @@ export class App {
       const up = near ? scale(this.system.pos[t.body.index], -1) : sub(this.system.pos[t.body.index], this.system.pos[t.body.parentBody.index]);
       const r = length(up);
       const yaw = Math.atan2(up[1], up[0]), pitch = Math.asin(up[2] / r);
+      if (instant) this.controls.setAngles(yaw, pitch);
+      else this.controls.turnTo(yaw, pitch);
+    }
+    const fly = t.type === 'body' ? flybyNow(t.body, this.days) : null;
+    if (fly) {
+      // Passing a planet: look down on the plane of the pass, from the side the Sun lights.
+      const at = (d: number) => fly.path!.at(Math.min(fly.path!.to, Math.max(fly.path!.from, d)))!;
+      const n = normalize(cross(at(this.days), sub(at(this.days + 0.01), at(this.days - 0.01))));
+      const sun = normalize(scale(this.system.pos[this.system.get(fly.body!)!.index], -1));
+      const side = dot(n, sun) < 0 ? -1 : 1;
+      const v = add(scale(n, side), scale(sun, 0.6));
+      const yaw = Math.atan2(v[1], v[0]), pitch = Math.asin(v[2] / length(v));
       if (instant) this.controls.setAngles(yaw, pitch);
       else this.controls.turnTo(yaw, pitch);
     }
@@ -501,8 +514,9 @@ export class App {
       this.controls.minDistance = targetRadius(t) * 1.03;
       this.controls.setDistance(d1);
     } else {
-      const from = Array.isArray(fromPos) ? fromPos : targetPosition(fromPos, this.system, this.days);
-      const to = targetPosition(t, this.system, this.days);
+      const here = (p: V3) => (Number.isFinite(p[0]) ? p : this.origin);
+      const from = here(Array.isArray(fromPos) ? fromPos : targetPosition(fromPos, this.system, this.days));
+      const to = here(targetPosition(t, this.system, this.days));
       const travel = Math.hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2]);
       const d0 = this.controls.distance;
       const ratio = travel / Math.max(d0, d1);
@@ -550,12 +564,17 @@ export class App {
 
     // Origin and distance: follow the focus, or fly.
     const f = this.flight;
+    // A target without a place at this time (a probe outside its data): the view stays where it was.
+    const place = (t: Target): V3 => {
+      const p = targetPosition(t, this.system, this.days);
+      return Number.isFinite(p[0]) ? [...p] : [...this.origin];
+    };
     if (f) {
       f.t += dt;
       const s = Math.min(1, f.t / f.duration);
       const e = s * s * (3 - 2 * s);
-      const a = Array.isArray(f.from) ? f.from : targetPosition(f.from, this.system, this.days);
-      const b = targetPosition(f.to, this.system, this.days);
+      const a = Array.isArray(f.from) ? f.from : place(f.from);
+      const b = place(f.to);
       // Move in log space of the remaining way, so long trips do not skip past the start and end.
       this.origin = [a[0] + (b[0] - a[0]) * e, a[1] + (b[1] - a[1]) * e, a[2] + (b[2] - a[2]) * e];
       const logD = Math.log(f.d0) + (Math.log(f.d1) - Math.log(f.d0)) * e + f.hump * Math.sin(Math.PI * e);
@@ -563,7 +582,7 @@ export class App {
       this.controls.setDistance(Math.exp(logD));
       if (s >= 1) this.flight = null;
     } else {
-      this.origin = [...targetPosition(this.focus, this.system, this.days)] as V3;
+      this.origin = place(this.focus);
       this.controls.minDistance = targetRadius(this.focus) * 1.03;
     }
     this.controls.maxDistance = 2e5 * LY_KM;
@@ -728,6 +747,13 @@ export class App {
     const path = b?.craft?.path;
     if (!b || !path || !this.bodyShown(b)) return;
     const { near, centre } = b.craft!;
+    const fly = flybyNow(b, this.days);
+    if (fly) {
+      const planet = this.system.get(fly.body!)!;
+      this.pathLine(b.id + '-fly', fly.path!.xyz.length / 3).update(fly.path!, fly.path!.from, fly.path!.to, this.days, pos[b.index], pos[planet.index], this.origin);
+      // Close up only that one: the coarse path around the Sun misses the planet.
+      if (this.controls.distance < 5e7) return;
+    }
     if (centre === 'sun') {
       const there = near && this.days >= near.from; // arrived: the way there ends where the near path starts
       this.pathLine(b.id, path.xyz.length / 3).update(path, path.from, near?.from ?? path.to, this.days, there ? null : pos[b.index], pos[this.system.get('sun')!.index], this.origin);

@@ -98,20 +98,23 @@ export class SolarSystem {
         continue;
       }
       const base = this.pos[b.parentBody.index];
-      let p = add(base, this.rel[b.index]);
-      // The tables give the barycentre of planet and moons: the planet sits opposite its moons' mass-weighted offset.
-      if (b.orbit?.barycentric && b.gm) {
-        let total = b.gm;
-        let offset: V3 = [0, 0, 0];
-        for (const c of b.children) {
-          if (!c.gm) continue;
-          total += c.gm;
-          offset = add(offset, scale(this.rel[c.index], c.gm));
-        }
-        p = sub(p, scale(offset, 1 / total));
-      }
-      this.pos[b.index] = p;
+      this.pos[b.index] = add(base, this.place(b));
     }
+  }
+
+  /** A body relative to its parent, from this.rel (also while the update is still under way). */
+  place(b: Body): V3 {
+    const p = this.rel[b.index];
+    // The tables give the barycentre of planet and moons: the planet sits opposite its moons' mass-weighted offset.
+    if (!b.orbit?.barycentric || !b.gm) return p;
+    let total = b.gm;
+    let offset: V3 = [0, 0, 0];
+    for (const c of b.children) {
+      if (!c.gm) continue;
+      total += c.gm;
+      offset = add(offset, scale(this.rel[c.index], c.gm));
+    }
+    return sub(p, scale(offset, 1 / total));
   }
 
   /** Orientation at the current time. */

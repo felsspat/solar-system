@@ -61,6 +61,22 @@ const DEEP = [
   ['-231', 'SWFO-L1', 'probe', 'Space Weather Follow On-Lagrange 1', 'earth'],
 ];
 const FROM = '2020-01-01', TO = '2036-01-01';
+// Those whose whole way is shown, from before the launch on (Horizons then names the day its data start).
+const SINCE = { '-31': '1977-08-01', '-32': '1977-08-01', '-98': '2006-01-01', '-96': '2018-08-01', '-121': '2018-10-01' };
+
+// Planets the probes fly past or arrive at; asteroids (name, number, month or day of the encounter) by hand, all checked against Horizons.
+// `stay`: farther away than this (km) it is not in orbit there. `since`, `step`: what we need of the planet's own path.
+const PLANETS = {
+  mercury: { code: 199, since: '2018-08-01', step: 2, stay: 3e6 }, venus: { code: 299, since: '2018-08-01', step: 2, stay: 3e6 },
+  earth: { code: 399, since: '2018-08-01', step: 2, stay: 3e6 }, mars: { code: 499, since: '2018-08-01', step: 2, stay: 3e6 },
+  jupiter: { code: 599, since: '1977-08-01', step: 5, stay: 3.7e7 }, saturn: { code: 699, since: '1977-08-01', step: 5, stay: 3.7e7 },
+  uranus: { code: 799, since: '1977-08-01', step: 5, stay: 3.7e7 }, neptune: { code: 899, since: '1977-08-01', step: 5, stay: 3.7e7 },
+  pluto: { code: 999, since: '2006-01-01', step: 5, stay: 1e6 },
+};
+const ASTEROIDS = {
+  '-49': [['Dinkinesh', 152830, '2023-11'], ['Donaldjohanson', 52246, '2025-04'], ['Eurybates', 3548, '2027-08'], ['Polymele', 15094, '2027-09'],
+    ['Leucus', 11351, '2028-04'], ['Orus', 21900, '2028-11'], ['Patroclus', 617, '2033-03-03']],
+};
 
 const file = path.join(ROOT, 'public/data/spacecraft.json');
 const before = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : { fetched: null, earth: [], deep: [] };
@@ -126,7 +142,7 @@ for (const [id, name, kind, wiki, centre, at] of DEEP) {
   }
   async function probe() {
     const step = id === '-96' ? '6 h' : '2 d';
-    let start = FROM, stop = TO, text = '';
+    let start = SINCE[id] ?? FROM, stop = TO, text = '';
     for (let attempt = 0; attempt < 3; attempt++) {
       text = await get(horizonsUrl(id, center, start, stop, step), `hz_${id}_${start}_${stop}.txt`);
       // Out of the spacecraft's ephemeris: Horizons names the span it has; ask again within it.
@@ -144,6 +160,10 @@ for (const [id, name, kind, wiki, centre, at] of DEEP) {
     const dt = rows.length > 1 ? +rows[1][0] - jd0 : 1;
     const xyz = rows.flatMap(r => [Math.round(+r[2]), Math.round(+r[3]), Math.round(+r[4])]);
     const out = { id: `sc${id}`, name, kind, horizons: id, wikiTitle: wiki, centre, jd0, step: +dt.toFixed(6), xyz };
+    if (centre === 'sun') {
+      const flybys = await findFlybys(out);
+      if (flybys.length) out.flybys = flybys;
+    }
     if (at) {
       const near = horizonsRows(await get(horizonsUrl(id, at.center, at.from, stop, at.step), `hz_${id}_near_${at.from}_${stop}.txt`));
       if (!near) throw new Error(`no path of ${name} near ${at.body}`);
@@ -153,6 +173,67 @@ for (const [id, name, kind, wiki, centre, at] of DEEP) {
     }
     return out;
   }
+}
+
+/**
+ * Passes of a planet (and the arrival there), with the path relative to it every 5 minutes for half a day before and after:
+ * the 2-day steps around the Sun are far too coarse for that. Passes long over keep the data of the last run.
+ */
+async function findFlybys(s) {
+  const out = [];
+  const pastOnes = (old.get(s.id)?.flybys ?? []).filter(f => f.jd < Date.now() / 86400000 + 2440587.5 - 60);
+  const n = s.xyz.length / 3;
+  for (const [body, { code, since, step, stay }] of Object.entries(PLANETS)) {
+    const rows = horizonsRows(await get(horizonsUrl(code, '500@10', since, TO, `${step} d`), `hz_planet_${code}_${since}_${TO}.txt`)).map(r => r.slice(0, 5).map(Number));
+    // Jupiter's pull reaches far: New Horizons swung around it 2.3 million km away.
+    const near = step === 5 ? 3e6 : 1.5e6;
+    const dist = Array.from({ length: n }, (_, k) => {
+      const t = (s.jd0 + k * s.step - rows[0][0]) / step;
+      if (t < 0) return Infinity;
+      const i = Math.min(rows.length - 2, Math.max(0, Math.floor(t))), u = t - i;
+      return Math.hypot(...[2, 3, 4].map((c, j) => rows[i][c] * (1 - u) + rows[i + 1][c] * u - s.xyz[3 * k + j]));
+    });
+    for (let k = 1; k < n - 1; k++) {
+      if (dist[k] > near + 2e6 || dist[k] > dist[k - 1] || dist[k] >= dist[k + 1]) continue;
+      // It stays from here on: the arrival.
+      const arrival = dist.slice(k).every(d => d < stay);
+      const jd = s.jd0 + k * s.step;
+      const f = pastOnes.find(p => p.body === body && Math.abs(p.jd - jd) < 3) ?? await fine(s.horizons, body, `500@${code}`, jd, 1);
+      if (f.km < near) out.push(arrival ? { ...f, arrival } : f);
+      if (arrival) break;
+    }
+  }
+  for (const [name, number, month] of ASTEROIDS[s.horizons] ?? []) {
+    const exact = month.length > 7; // a day: look only close to it (the probe's data may end soon after)
+    const start = Date.parse(exact ? month : month + '-15') / 86400000 + 2440587.5;
+    const f = pastOnes.find(p => p.name === name) ?? await fine(`${number};`, null, `500@${s.horizons}`, start, exact ? 5 : 16) // seen from the probe: Horizons takes few asteroids as centre;
+    const { xyz, jd0, step, body, ...event } = f;
+    out.push({ name, ...event }); // not among our bodies: only the day and the distance
+  }
+  return out.sort((a, b) => a.jd - b.jd);
+}
+
+/** Path relative to a body around a day; `search`: how many days around it the closest point may be. */
+async function fine(id, body, center, jd, search) {
+  const iso = d => new Date((d - 2440587.5) * 86400000).toISOString().slice(0, 16).replace('T', ' ');
+  const minutes = search > 2 ? 60 : 5;
+  const text = await get(horizonsUrl(id, center, iso(jd - search - 1), iso(jd + search + 1), `${minutes} m`), `hz_${id.replace(';', '')}_by_${center.slice(4)}_${Math.round(jd)}_${minutes}.txt`);
+  const rows = horizonsRows(text)?.map(r => r.slice(0, 5).map(Number));
+  if (!rows) throw new Error(`no path of ${id} at ${center}: ` + text.slice(0, 300).replace(/\s+/g, ' '));
+  const d = rows.map(r => Math.hypot(r[2], r[3], r[4]));
+  const k = d.indexOf(Math.min(...d));
+  if (k === 0 || k === rows.length - 1) throw new Error(`${id} is not closest to ${center} around ${iso(jd)}`);
+  if (minutes === 60) return fine(id, body, center, rows[k][0], 0);
+  const step = minutes / 1440, side = 144;
+  // The closest point itself: minute by minute, and between the minutes a parabola through the squared distances.
+  const m = horizonsRows(await get(horizonsUrl(id, center, iso(rows[k][0] - 0.005), iso(rows[k][0] + 0.006), '1 m'),
+    `hz_${id.replace(';', '')}_by_${center.slice(4)}_${Math.round(jd)}_1.txt`)).map(r => r.slice(0, 5).map(Number));
+  const d2 = m.map(r => r[2] ** 2 + r[3] ** 2 + r[4] ** 2);
+  const c = Math.min(m.length - 2, Math.max(1, d2.indexOf(Math.min(...d2))));
+  const u = (d2[c - 1] - d2[c + 1]) / (2 * (d2[c - 1] - 2 * d2[c] + d2[c + 1]));
+  const best = [Math.sqrt(d2[c] - ((d2[c - 1] - d2[c + 1]) * u) / 4), m[c][0] + u / 1440];
+  const part = rows.slice(Math.max(0, k - side), k + side + 1);
+  return { body, jd: +best[1].toFixed(5), km: Math.round(best[0]), jd0: part[0][0], step, xyz: part.flatMap(r => [Math.round(r[2]), Math.round(r[3]), Math.round(r[4])]) };
 }
 
 // ---------- Wikipedia (only for what is new: articles rarely move) ----------

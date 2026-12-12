@@ -1,5 +1,6 @@
 // HTML around the 3D view: list of bodies, search, info panel with Wikipedia, time controls, switches.
 import { About } from './about';
+import { EventList } from './eventlist';
 import { SkyPanel } from './skypanel';
 import { periodDays, planetRadius, semiMajorAxisAu, starPosKm, EARTH_RADIUS_KM } from './astro/exo';
 import { AU_KM, PC_LY, length, sub } from './astro/math';
@@ -34,10 +35,19 @@ export class Ui {
 
   readonly about: About;
   readonly sky: SkyPanel;
+  readonly events: EventList;
 
   constructor(private app: App) {
     this.about = new About(app.system);
     this.sky = new SkyPanel(app, $('side'));
+    this.events = new EventList(app, this.sky, days => {
+      app.days = days;
+      this.rateIndex = 0;
+      this.reverse = false;
+      app.paused = false;
+      this.applyRate();
+    });
+    $('events-open').addEventListener('click', () => this.events.open());
     app.onFocus(() => this.showInfo());
     $('lang').addEventListener('click', () => {
       setLang(lang === 'de' ? 'en' : 'de');
@@ -59,6 +69,7 @@ export class Ui {
     const more = el('button', { class: 'link-button' }, t('about.open'));
     more.addEventListener('click', () => this.about.open());
     $('credits').replaceChildren(t('credits') + ' ', more);
+    $('events-open').textContent = '📅 ' + t('event.open');
     this.renderSwitches();
     this.sky.render();
     this.renderTree();
@@ -321,6 +332,13 @@ export class Ui {
         box.append(el('p', { class: 'note' }, t(f.body.craft ? 'lagrange.craftNote' : 'lagrange.trojanNote', { point: bodyName(this.app.system.get(home)!) })));
         go(home, '→ ' + bodyName(this.app.system.get(home)!));
       }
+    }
+    const events = f.type === 'body' ? this.events.of(f.body.id) : [];
+    if (events.length) {
+      // Short-period comets come round dozens of times: those around the time shown.
+      const next = events.findIndex(e => e.days > this.app.days);
+      const from = Math.max(0, Math.min(events.length - 12, (next < 0 ? events.length : next) - 6));
+      box.append(el('h3', {}, t(`event.of.${events[0].kind}`)), ...events.slice(from, from + 12).map(e => this.events.button(e, true)));
     }
     box.append(this.wikiBox(this.wikiOf(f), f.type === 'body' && f.body.wikiOverview));
     if (f.type === 'body' && f.body.craft?.rover) box.append(this.picturesBox(f.body.wiki?.en, f.body.craft.rover.commons));

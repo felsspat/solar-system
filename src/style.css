@@ -89,27 +89,40 @@ a { color: var(--accent); }
 
 /* 'Sources and tests' window */
 .link-button { background: none; border: 0; padding: 0; color: #8fb8ff; font: inherit; cursor: pointer; text-decoration: underline; }
-#about { max-width: 860px; width: calc(100vw - 32px); max-height: calc(100vh - 48px); padding: 20px 56px 20px 28px; overflow: auto;
+.window { max-width: 860px; width: calc(100vw - 32px); max-height: calc(100vh - 48px); padding: 20px 56px 20px 28px; overflow: auto;
   background: rgba(14, 18, 28, 0.97); color: #dde3ec; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 12px; font-size: 14px; }
-#about::backdrop { background: rgba(0, 0, 0, 0.55); }
-#about h2 { margin: 0 0 6px; font-size: 22px; }
-#about h3 { margin: 22px 0 6px; font-size: 16px; color: #fff; border-bottom: 1px solid rgba(255, 255, 255, 0.12); padding-bottom: 4px; }
-#about h4 { margin: 14px 0 4px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--dim); }
-#about a { color: #8fb8ff; }
-#about .dim { color: var(--dim); font-size: 12px; }
-#about table { width: 100%; border-collapse: collapse; }
-#about td, #about th { padding: 5px 6px; vertical-align: top; border-top: 1px solid rgba(255, 255, 255, 0.06); text-align: left; }
-#about th { font-weight: 600; color: var(--dim); font-size: 12px; }
-#about .lic { width: 9em; white-space: nowrap; color: #ffd9a0; }
-#about .num { text-align: right; white-space: nowrap; }
-#about ul { padding-left: 20px; margin: 6px 0; }
-#about li { margin: 4px 0; }
-#about .close { position: sticky; top: 0; float: right; margin-right: -40px; font-size: 22px; line-height: 1; background: none; border: 0; color: #fff; cursor: pointer; }
+.window::backdrop { background: rgba(0, 0, 0, 0.55); }
+.window h2 { margin: 0 0 6px; font-size: 22px; }
+.window h3 { margin: 22px 0 6px; font-size: 16px; color: #fff; border-bottom: 1px solid rgba(255, 255, 255, 0.12); padding-bottom: 4px; }
+.window h4 { margin: 14px 0 4px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--dim); }
+.window a { color: #8fb8ff; }
+.window .dim { color: var(--dim); font-size: 12px; }
+.window table { width: 100%; border-collapse: collapse; }
+.window td, .window th { padding: 5px 6px; vertical-align: top; border-top: 1px solid rgba(255, 255, 255, 0.06); text-align: left; }
+.window th { font-weight: 600; color: var(--dim); font-size: 12px; }
+.window .lic { width: 9em; white-space: nowrap; color: #ffd9a0; }
+.window .num { text-align: right; white-space: nowrap; }
+.window ul { padding-left: 20px; margin: 6px 0; }
+.window li { margin: 4px 0; }
+.window .close { position: sticky; top: 0; float: right; margin-right: -40px; font-size: 22px; line-height: 1; background: none; border: 0; color: #fff; cursor: pointer; }
+
+/* Events */
+#events .head { position: sticky; top: -20px; background: #0e121c; padding: 12px 0 8px; margin-top: -12px; z-index: 1; }
+#events .filter { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+#events .message { color: #ffd9a0; }
+#events .message:not(:empty) { margin-top: 8px; }
+.event { display: flex; gap: 10px; width: 100%; text-align: left; background: none; border: 0; padding: 4px 6px; border-radius: 6px; cursor: pointer; }
+.event:hover { background: rgba(255,255,255,.08); }
+.event .when { color: var(--dim); flex: 0 0 8.5em; white-space: nowrap; }
+.event.next { background: rgba(140,196,255,.18); }
+#info .event { font-size: 13px; padding: 3px 0; }
+#info .event .when { flex-basis: 7em; }
 
 /* Sky from the ground */
 .sky-open { width: 100%; margin: 6px 0 4px; padding: 8px; border-radius: 8px; border: 1px solid rgba(143,184,255,0.35);
   background: rgba(60, 90, 150, 0.25); color: #dfe8ff; cursor: pointer; font: inherit; text-align: left; }
 body.sky-mode #search, body.sky-mode #results, body.sky-mode #tree { display: none; }
+#events-open { margin: 0; }
 #skypanel h3 { margin: 4px 0 8px; font-size: 15px; }
 #skypanel h4 { margin: 10px 0 4px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--dim); }
 #skypanel input[type=number] { width: 100%; box-sizing: border-box; background: rgba(255,255,255,0.06); color: inherit;
