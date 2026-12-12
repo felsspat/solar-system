@@ -316,6 +316,15 @@
         },
         {
           "what": {
+            "de": "Aktuelle Wolken der Erde: Infrarotmosaik von fünf Wettersatelliten (GMGSI), alle drei Stunden einmal für alle geholt",
+            "en": "Current clouds of the Earth: infrared mosaic of five weather satellites (GMGSI), fetched once for everyone every three hours"
+          },
+          "by": "NOAA NESDIS, Open Data Dissemination",
+          "license": "public-domain",
+          "url": "https://registry.opendata.aws/noaa-gmgsi"
+        },
+        {
+          "what": {
             "de": "Scharfe Bilder vom Boden rund um die Mars-Rover, 6 m pro Bildpunkt (Kamera CTX des Mars Reconnaissance Orbiter), eingefärbt nach der Marskarte",
             "en": "Sharp pictures of the ground around the Mars rovers, 6 m per pixel (camera CTX of the Mars Reconnaissance Orbiter), coloured after the map of Mars"
           },
@@ -522,8 +531,8 @@
   ],
   "planned": [
     {
-      "de": "Echtes Wetter auf der Erde: aktuelle Wolken, Blitze und die Bewegung der Atmosphäre. Dafür braucht es einen eigenen Server, der die Daten einmal holt und an alle verteilt – damit nicht jeder Besucher die Server der Wetterdienste belastet. Kommt später, sobald es einen solchen Server gibt.",
-      "en": "Real weather on Earth: current clouds, lightning and the motion of the atmosphere. This needs a server of our own that fetches the data once and hands it to everyone – so that visitors do not load the weather services' servers. Comes later, once there is such a server."
+      "de": "Mehr vom echten Wetter: wie die Wolken der letzten 24 Stunden ziehen, und Blitze. (Die aktuellen Wolken gibt es schon.)",
+      "en": "More of the real weather: how the clouds of the last 24 hours move, and lightning. (The current clouds are there already.)"
     },
     {
       "de": "Lichtverschmutzung je Ort aus einem Weltatlas statt einer Eingabe (Datenquelle mit passender Lizenz wird noch geklärt).",

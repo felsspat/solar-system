@@ -132,6 +132,14 @@ pictures of the article (REST `page/media-list`).
 - Pictures: `castShadow` in `view/bodies.ts` (shader on Earth and Moon). In the sky the covered Sun darkens the sky model.
 - `?event=solar-<day>` / `lunar-<day>` (day since J2000, rounded), `&from=space` from outside (e.g. `solar-10075`, 2 Aug 2027).
 
+## Real clouds
+
+- `scripts/build-clouds.mjs` → `public/data/clouds.{jpg,json}`, **not in git**: `pages.yml` makes them at every publishing and every
+  three hours (cron). NOAA GMGSI longwave infrared (bucket `noaa-gmgsi-pds`, NetCDF read with h5wasm, written with sharp). Cloud = how
+  much colder than the warmest of 8 days at the same hour (cold winter ground is no cloud); beyond 58–70° latitude the general map.
+  The page shows them only within a day of the picture (`realCloudsAt`), else `earth-clouds.jpg`; the info panel says which.
+- For local pictures run the script once (WSL). Checked: coastlines in the warmest picture lie on the day map.
+
 ## Camera flights
 
 - `src/astro/arc.ts`: from one rover (or near satellite) to another, or to the planet, the flight goes around the planet, never
@@ -207,8 +215,8 @@ Small things:
 
 ## Planned (visible on the page: `planned` in `src/data/sources.json`)
 
-- Real-time weather (clouds, lightning, motion of the atmosphere) through a **server of our own** – only later: no paid
-  server for now, and visitors must not load the providers' servers directly. Do not build it in the browser before.
+- Moving clouds (last 24 hours) and lightning. As with the clouds: a GitHub action fetches once for everyone, visitors never load the
+  providers' servers.
 - Everything on the page must work in German **and** English.
 
 ## Architecture

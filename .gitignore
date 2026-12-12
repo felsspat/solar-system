@@ -1,3 +1,5 @@
 node_modules
 dist
 .cache
+# Made anew for every publishing (scripts/build-clouds.mjs)
+public/data/clouds.*

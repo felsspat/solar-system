@@ -131,6 +131,16 @@ function main() {
       if (data) app.setBelt(new Belt(data, system.get('jupiter')!.orbit!));
     });
 
+  // The real clouds (scripts/build-clouds.mjs, made anew with the site every few hours). Without them, e.g. while developing,
+  // the general cloud map stays, and the info panel says which one it is: no message needed.
+  // Asked again every hour, for pages left open.
+  const loadClouds = () => fetch(`${import.meta.env.BASE_URL}data/clouds.json`, { cache: 'no-cache' })
+    .then(r => r.json())
+    .then((c: { time: string }) => app.setClouds(`${import.meta.env.BASE_URL}data/clouds.jpg?${encodeURIComponent(c.time)}`, daysFromDate(Date.parse(c.time))))
+    .catch(() => console.info('no current clouds'));
+  void loadClouds();
+  setInterval(loadClouds, 3600e3);
+
   // Rovers on Mars (scripts/build-rovers.mjs) with their driven paths.
   loadJson<RoversFile>(`${import.meta.env.BASE_URL}data/rovers.json`, 'rovers')
     .then(data => {

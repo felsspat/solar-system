@@ -433,6 +433,7 @@ export class Ui {
     if (b.radius == null) out.push(t('note.noSize'));
     else if (!b.texture && b.kind !== 'star') out.push(t('note.noTexture'));
     if (b.kind === 'moon') out.push(t(b.id === 'moon' ? 'note.moonTheory' : 'note.meanElements'));
+    if (b.id === 'earth') out.push(t('note.clouds'));
     if (RINGS[b.id]) out.push(t('note.rings'));
     if (b.comet) {
       if (b.comet.interstellar) out.push(t('comet.noteInterstellar'));
@@ -495,6 +496,10 @@ export class Ui {
           distRows(p);
         }
         return rows;
+      }
+      if (b.id === 'earth') {
+        const seen = app.cloudsShown;
+        rows.push([t('fact.clouds'), seen == null ? t('clouds.general') : t('clouds.real', { time: new Date(dateFromDays(seen)).toLocaleString(lang, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'UTC' }) })]);
       }
       if (b.number) rows.push([t('fact.number'), String(b.number)]);
       if (b.designation && b.designation !== b.name) rows.push([t(b.comet ? 'comet.designation' : 'fact.designation'), b.designation]);

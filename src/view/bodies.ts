@@ -165,8 +165,31 @@ export class BodyView {
       relative(other, origin, this.shadow.shadowBall.value).applyMatrix4(camera.matrixWorldInverse);
       this.shadow.shadowSun.value.copy(sunRel).applyMatrix4(camera.matrixWorldInverse);
     }
+    if (this.clouds && this.generalClouds) {
+      const cm = this.clouds.material as MeshStandardMaterial;
+      cm.alphaMap = this.realCloudsAt(system.days) ? this.realClouds! : this.generalClouds;
+    }
     const want = this.pixels > 300 ? 2 : this.pixels > 1.5 ? 1 : 0;
     if (want > this.mapLevel) this.loadMaps(want);
+  }
+
+  /** The real clouds (scripts/build-clouds.mjs): a map and the time it shows, days since J2000. */
+  setClouds(url: string, time: number) {
+    if (time === this.cloudsTime) return;
+    loadTexture(url, this.renderer, t => {
+      t.colorSpace = '';
+      this.realClouds?.dispose();
+      this.realClouds = t;
+      this.cloudsTime = time;
+    });
+  }
+  private generalClouds?: Texture;
+  private realClouds?: Texture;
+  cloudsTime = NaN;
+
+  /** The weather of one hour says nothing about another day: then the general cloud map. */
+  realCloudsAt(days: number): boolean {
+    return !!this.realClouds && Math.abs(days - this.cloudsTime) < 1;
   }
 
   private loadMaps(level: number) {
@@ -192,7 +215,8 @@ export class BodyView {
       loadTexture(`${TEXTURE_BASE}earth-clouds${suffix}.jpg`, this.renderer, t => {
         const cm = this.clouds!.material as MeshStandardMaterial;
         t.colorSpace = '';
-        cm.alphaMap = t;
+        this.generalClouds = t;
+        if (cm.alphaMap !== this.realClouds) cm.alphaMap = t;
         cm.needsUpdate = true;
         this.clouds!.visible = true;
       });

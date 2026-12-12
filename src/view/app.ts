@@ -813,6 +813,19 @@ export class App {
     }
   }
 
+  /** The real clouds on the Earth; time: when the satellites saw them, days since J2000. */
+  setClouds(url: string, time: number) {
+    this.earthView?.setClouds(url, time);
+  }
+  private get earthView() {
+    return this.bodyViews.find(v => v.body.id === 'earth');
+  }
+  /** Time of the real clouds if they are shown now, else null. */
+  get cloudsShown(): number | null {
+    const v = this.earthView;
+    return v?.realCloudsAt(this.days) ? v.cloudsTime : null;
+  }
+
   /** Driven paths of the rovers, drawn on Mars' turning sphere a little above the map. */
   setRoverTracks(rovers: RoverData[]) {
     const view = this.bodyViews.find(v => v.body.id === 'mars');

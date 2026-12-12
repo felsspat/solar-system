@@ -15,7 +15,9 @@
     "@types/node": "^26.6.12",
     "@types/three": "^0.187.0",
     "astronomy-engine": "^2.1.19",
+    "h5wasm": "^0.11.1",
     "playwright-core": "^1.66.0",
+    "sharp": "^0.35.6",
     "typescript": "^7.0.2",
     "vite": "^8.4.2",
     "vitest": "^5.1.2"

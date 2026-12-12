@@ -73,6 +73,8 @@
   (https://planetarymaps.usgs.gov/mosaic/, public domain). Mimas, Enceladus, Tethys, Dione, Rhea, Iapetus: NASA
   Photojournal PIA18434–PIA18439; Ceres: PIA20354 (NASA/JPL-Caltech). Reprojected to 4096 × 2048 by the sister
   project space-engine (`tools/make-moons.py`); regions no spacecraft has seen are filled from elsewhere on the body.
+- Current clouds (made when publishing, `scripts/build-clouds.mjs`): NOAA NESDIS Global Mosaic of Geostationary Satellite Imagery
+  (GMGSI), https://registry.opendata.aws/noaa-gmgsi, open to the public for any use (NOAA Open Data Dissemination).
 
 ## Spacecraft (`public/data/spacecraft.json`, `scripts/build-satellites.mjs`)
 
@@ -110,6 +112,6 @@
 
 ## Software
 
-- three.js (MIT), Vite (MIT), Vitest (MIT), TypeScript (Apache-2.0).
+- three.js (MIT), Vite (MIT), Vitest (MIT), h5wasm (BSD-style, NIST) and sharp (Apache-2.0) for building, TypeScript (Apache-2.0).
 - Astronomy Engine, Don Cross (MIT), https://github.com/cosinekitty/astronomy: independent reference in
   `tests/verify.test.ts` only, not shipped with the page.
