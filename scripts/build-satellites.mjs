@@ -11,18 +11,20 @@ import { csv, findArticles, get, horizonsRows, horizonsUrl, ROOT, wikiLink, writ
 // NORAD catalogue number, expected name start (checked), kind, Wikipedia title, display name last; standard magnitude (at 1000 km, half
 // lit). Only the ISS has one: −1.8 is the value observers commonly use; the others are left without (unknown).
 // Swift and TESS: CelesTrak has no current elements for them (404, December 2026), so they are left out.
+// Brightness (magnitude at 1000 km, half lit): Mike McCants' quicksat.mag (given fully lit, so + 1.4); Tiangong from its
+// brightest, −2.2 mag overhead (Wikipedia). null: not known.
 const EARTH = [
   [25544, 'ISS', 'station', 'International Space Station', -1.8, 'ISS'],
-  [48274, 'CSS', 'station', 'Tiangong space station', null, 'Tiangong'],
-  [20580, 'HST', 'telescope', 'Hubble Space Telescope', null, 'Hubble'],
-  [25867, 'CXO', 'telescope', 'Chandra X-ray Observatory', null, 'Chandra'],
-  [25989, 'XMM', 'telescope', 'XMM-Newton', null, 'XMM-Newton'],
-  [33053, 'FGRST', 'telescope', 'Fermi Gamma-ray Space Telescope', null, 'Fermi'],
+  [48274, 'CSS', 'station', 'Tiangong space station', -0.2, 'Tiangong'],
+  [20580, 'HST', 'telescope', 'Hubble Space Telescope', 2.9, 'Hubble'],
+  [25867, 'CXO', 'telescope', 'Chandra X-ray Observatory', 3.9, 'Chandra'],
+  [25989, 'XMM', 'telescope', 'XMM-Newton', 4.9, 'XMM-Newton'],
+  [33053, 'FGRST', 'telescope', 'Fermi Gamma-ray Space Telescope', 5.9, 'Fermi'],
   [38358, 'NUSTAR', 'telescope', 'NuSTAR', null, 'NuSTAR'],
   [49954, 'IXPE', 'telescope', 'Imaging X-ray Polarimetry Explorer', null, 'IXPE'],
   [57800, 'XRISM', 'telescope', 'XRISM', null, 'XRISM'],
-  [25994, 'TERRA', 'earth', 'Terra (satellite)', null, 'Terra'],
-  [27424, 'AQUA', 'earth', 'Aqua (satellite)', null, 'Aqua'],
+  [25994, 'TERRA', 'earth', 'Terra (satellite)', 3.4, 'Terra'],
+  [27424, 'AQUA', 'earth', 'Aqua (satellite)', 5.4, 'Aqua'],
   [39084, 'LANDSAT 8', 'earth', 'Landsat 8', null, 'Landsat 8'],
   [49260, 'LANDSAT 9', 'earth', 'Landsat 9', null, 'Landsat 9'],
   [40697, 'SENTINEL-2A', 'earth', 'Sentinel-2', null, 'Sentinel-2A'],
@@ -74,6 +76,8 @@ const PLANETS = {
   pluto: { code: 999, since: '2006-01-01', step: 5, stay: 1e6 },
 };
 const ASTEROIDS = {
+  // Arrokoth: Horizons' orbit of it is too rough (5500 km, half an hour late): time and distance as NASA published them.
+  '-98': [['Arrokoth', 486958, '2019-01-01', { jd: 2458484.73125, km: 3538 }]],
   '-49': [['Dinkinesh', 152830, '2023-11'], ['Donaldjohanson', 52246, '2025-04'], ['Eurybates', 3548, '2027-08'], ['Polymele', 15094, '2027-09'],
     ['Leucus', 11351, '2028-04'], ['Orus', 21900, '2028-11'], ['Patroclus', 617, '2033-03-03']],
 };
@@ -203,12 +207,12 @@ async function findFlybys(s) {
       if (arrival) break;
     }
   }
-  for (const [name, number, month] of ASTEROIDS[s.horizons] ?? []) {
+  for (const [name, number, month, published] of ASTEROIDS[s.horizons] ?? []) {
     const exact = month.length > 7; // a day: look only close to it (the probe's data may end soon after)
     const start = Date.parse(exact ? month : month + '-15') / 86400000 + 2440587.5;
     const f = pastOnes.find(p => p.name === name) ?? await fine(`${number};`, null, `500@${s.horizons}`, start, exact ? 5 : 16) // seen from the probe: Horizons takes few asteroids as centre;
     const { xyz, jd0, step, body, ...event } = f;
-    out.push({ name, ...event }); // not among our bodies: only the day and the distance
+    out.push({ name, ...event, ...published }); // not among our bodies: only the day and the distance
   }
   return out.sort((a, b) => a.jd - b.jd);
 }

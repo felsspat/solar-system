@@ -1,8 +1,10 @@
 // Every stop of the guided tours exists, has both languages, and what the texts say fits the data.
 import fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { type CometsFile, cometBodies } from '../src/astro/comets';
 import { solarEclipseAt } from '../src/astro/eclipses';
 import { AU_KM, length, sub } from '../src/astro/math';
+import { type RoversFile, roverBodies } from '../src/astro/rovers';
 import { moonInShadow } from '../src/astro/shadow';
 import { type SpacecraftFile, spacecraftBodies } from '../src/astro/spacecraft';
 import { SolarSystem } from '../src/astro/system';
@@ -15,11 +17,23 @@ import type { Tour } from '../src/tours';
 const read = (p: string) => JSON.parse(fs.readFileSync(new URL(p, import.meta.url), 'utf8'));
 const system = new SolarSystem((bodies as BodiesFile).bodies);
 system.add(spacecraftBodies(read('../public/data/spacecraft.json') as SpacecraftFile));
+system.add(cometBodies(read('../public/data/comets.json') as CometsFile));
+const rovers = read('../public/data/rovers.json') as RoversFile;
+system.add(roverBodies(rovers));
 const stars = (read('../public/data/stars.json') as StarsFile).stars;
 const day = (iso: string) => daysFromDate(Date.parse(iso));
 const gap = (a: string, b: string, iso: string) => {
   system.update(day(iso));
   return length(sub(system.pos[system.get(a)!.index], system.pos[system.get(b)!.index]));
+};
+
+/** Speed around the Sun, km/s. */
+const speed = (id: string, iso: string) => {
+  const at = (d: number) => {
+    system.update(d);
+    return [...system.pos[system.get(id)!.index]] as [number, number, number];
+  };
+  return length(sub(at(day(iso) + 0.05), at(day(iso) - 0.05))) / 8640;
 };
 
 describe('guided tours', () => {
@@ -50,6 +64,45 @@ describe('guided tours', () => {
     const lightDay = 299792.458 * 86400;
     expect(gap('sc-31', 'earth', '2026-11-08T00:00Z')).toBeLessThan(lightDay);
     expect(gap('sc-31', 'earth', '2026-11-22T00:00Z')).toBeGreaterThan(lightDay);
+  });
+
+  it('tell the truth about New Horizons', () => {
+    expect(gap('sc-98', 'jupiter', '2007-02-28T05:44Z') / 1e6).toBeCloseTo(2.3, 1);
+    expect(Math.abs(gap('sc-98', 'pluto', '2015-07-14T11:50Z') - 1188 - 12500)).toBeLessThan(100);
+    expect(gap('sc-98', 'earth', '2015-07-14T12:00Z') / 299792.458 / 3600).toBeCloseTo(4.4, 1);
+    expect(gap('sc-98', 'sun', '2026-12-12T00:00Z') / AU_KM).toBeGreaterThan(66);
+    expect(gap('sc-98', 'earth', '2026-12-12T00:00Z') / 299792.458 / 3600).toBeGreaterThan(9);
+    expect(speed('sc-31', '2026-12-12T00:00Z')).toBeGreaterThan(speed('sc-98', '2026-12-12T00:00Z') + 2);
+    expect(system.get('charon')!.radius! / system.get('pluto')!.radius!).toBeCloseTo(0.5, 1);
+  });
+
+  it('tell the truth about the comets', () => {
+    expect(speed('halley', '2023-12-09T00:00Z')).toBeCloseTo(0.9, 1);
+    expect(gap('halley', 'sun', '2023-12-09T00:00Z')).toBeGreaterThan(gap('neptune', 'sun', '2023-12-09T00:00Z'));
+    // 2061 on the Earth's side of the Sun, 1986 behind it.
+    expect(gap('halley', 'earth', '2061-07-28T17:00Z') / AU_KM).toBeLessThan(0.5);
+    expect(gap('halley', 'earth', '1986-02-09T11:00Z') / AU_KM).toBeGreaterThan(1.5);
+    expect(speed('oumuamua', '2017-09-09T12:00Z')).toBeCloseTo(87.3, 0);
+    expect(gap('atlas-3i', 'mars', '2025-10-03T04:20Z') / 1e6).toBeCloseTo(29, 0);
+    for (const id of ['oumuamua', 'borisov']) expect(speed('atlas-3i', '2026-12-12T00:00Z')).toBeGreaterThan(speed(id, '2026-12-12T00:00Z'));
+    const encke = system.get('encke')!.comet!.conicAt(day('2027-02-10T00:00Z'));
+    expect(Math.abs(encke.tp - day('2027-02-10T00:00Z'))).toBeLessThan(1);
+    expect(encke.q / AU_KM).toBeLessThan(0.387);
+  });
+
+  it('tell the truth about the rovers', () => {
+    const rover = (id: string) => rovers.rovers.find(r => r.id === id)!;
+    expect(rovers.rovers.filter(r => r.kind === 'rover')).toHaveLength(6);
+    expect(rover('rover-curiosity').distKm).toBeGreaterThan(38);
+    expect(rover('rover-perseverance').distKm).toBeGreaterThan(45);
+    expect(rover('rover-ingenuity')).toMatchObject({ flights: 72 });
+    expect(rover('rover-ingenuity').distKm).toBeCloseTo(18, 0);
+    // By day: the Sun stands high over every rover shown.
+    for (const s of (tours.tours as Tour[]).find(t => t.id === 'mars')!.stops.slice(1)) {
+      system.update(day(s.date!));
+      const at = system.pos[system.get(s.target!.slice(5))!.index], up = sub(at, system.pos[system.get('mars')!.index]);
+      expect(-(up[0] * at[0] + up[1] * at[1] + up[2] * at[2]) / length(up) / length(at), s.title.en).toBeGreaterThan(0.5);
+    }
   });
 
   it('tell the truth about the eclipses', () => {

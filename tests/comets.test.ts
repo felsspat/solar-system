@@ -85,6 +85,9 @@ describe('comets', () => {
     expect(Math.abs(mag('neowise', '2020-07-30T00:00:00Z') - 5)).toBeLessThan(1);
     expect(Math.abs(mag('hale-bopp', '1997-02-10T00:00:00Z') - 1)).toBeLessThan(1.2);
     expect(Math.abs(mag('hyakutake', '1996-04-10T00:00:00Z') - 2)).toBeLessThan(1.2);
+    expect(Math.abs(mag('hartley-2', '2023-10-12T00:00:00Z') - 8)).toBeLessThan(1);
+    expect(Math.abs(mag('olbers', '2024-04-12T00:00:00Z') - 9.2)).toBeLessThan(1.5);
+    expect(Math.abs(mag('atlas-3i', '2025-10-03T00:00:00Z') - 12)).toBeLessThan(2);
     expect(mag('halley', '2026-12-12T00:00:00Z')).toBeGreaterThan(20);
   });
 

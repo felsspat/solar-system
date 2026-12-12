@@ -2,6 +2,7 @@
 // The place stays in the browser (localStorage); nothing is sent anywhere.
 import { eclipticFromEquatorial, equatorialDirection } from './astro/math';
 import { altAz, daylight, nLFromMag, NATURAL_REFERENCE_MAG } from './astro/sky';
+import { Compass, mayHaveCompass } from './compass';
 import { fmt, lang, t } from './i18n';
 import type { App, SkyState } from './view/app';
 
@@ -36,9 +37,16 @@ export class SkyPanel {
   private list: HTMLElement;
   private state: SkyState;
   private message = '';
+  /** Button at the edge of the sky: the view follows the phone. */
+  private hold = el('div', { id: 'hold' });
+  private compass: Compass;
+  private holdState: 'off' | 'asking' | 'on' | 'denied' | 'none' = 'off';
 
-  constructor(private app: App, side: HTMLElement) {
+  /** toNow: sets the time shown to now. */
+  constructor(private app: App, side: HTMLElement, private toNow: () => void) {
     this.state = loadSkyState();
+    this.compass = new Compass(() => this.state.place, () => new Date().getFullYear() + new Date().getMonth() / 12);
+    document.body.append(this.hold);
     // A click on a name in the sky shows its info panel.
     app.onFocus(f => { if (app.sky && !(f.type === 'body' && f.body.id === 'earth')) document.body.classList.remove('sky-noinfo'); });
     this.box = el('div', { id: 'skypanel' });
@@ -57,6 +65,7 @@ export class SkyPanel {
   }
 
   close() {
+    this.holdEnd();
     document.body.classList.remove('sky-mode', 'sky-noinfo');
     this.app.leaveSky();
     this.render();
@@ -75,6 +84,7 @@ export class SkyPanel {
 
   render() {
     const s = this.state;
+    this.renderHold();
     if (!this.app.sky) {
       const open = el('button', { class: 'sky-open' }, '🔭 ' + t('sky.open'));
       open.addEventListener('click', () => this.open());
@@ -90,17 +100,7 @@ export class SkyPanel {
     const lon = num(s.place.lon, '0.01', v => { s.place.lon = ((v + 540) % 360) - 180; this.save(); });
     const height = num(s.place.height, '10', v => { s.place.height = Math.max(-400, Math.min(8800, v)); this.save(); });
     const locate = el('button', {}, '📍 ' + t('sky.locate'));
-    locate.addEventListener('click', () => {
-      if (!navigator.geolocation) return;
-      this.message = t('sky.locating');
-      this.render();
-      navigator.geolocation.getCurrentPosition(p => {
-        s.place = { lat: +p.coords.latitude.toFixed(3), lon: +p.coords.longitude.toFixed(3), height: Math.round(p.coords.altitude ?? s.place.height) };
-        this.message = '';
-        this.save();
-        this.render();
-      }, () => { this.message = t('sky.locateFailed'); this.render(); });
-    });
+    locate.addEventListener('click', () => this.locate());
 
     const select = el('select') as HTMLSelectElement;
     for (const [v, key] of PRESETS) select.append(el('option', { value: String(v) }, `${t(`sky.preset.${key}`)} (${fmt(v)})`));
@@ -136,6 +136,7 @@ export class SkyPanel {
 
   /** Refreshes the numbers (called by the UI tick). */
   update() {
+    if (this.holdState === 'on' && this.hold.dataset.north !== String(!!this.compass.look)) this.renderHold();
     const st = this.app.skyStats;
     if (!this.app.sky || !st) return;
     const n = st.now;
@@ -172,9 +173,61 @@ export class SkyPanel {
     );
   }
 
+  private locate() {
+    if (!navigator.geolocation) return;
+    const s = this.state;
+    this.message = t('sky.locating');
+    this.render();
+    navigator.geolocation.getCurrentPosition(p => {
+      s.place = { lat: +p.coords.latitude.toFixed(3), lon: +p.coords.longitude.toFixed(3), height: Math.round(p.coords.altitude ?? s.place.height) };
+      this.message = '';
+      this.save();
+      this.render();
+    }, () => { this.message = t('sky.locateFailed'); this.render(); });
+  }
+
+  // ---------- the phone held up to the sky ----------
+
+  private async holdStart() {
+    this.holdState = 'asking';
+    this.renderHold();
+    const answer = await this.compass.start();
+    if (!this.app.sky) return this.compass.stop();
+    this.holdState = answer === 'ok' ? 'on' : answer;
+    if (answer === 'ok') {
+      document.body.classList.remove('side-open');
+      this.app.follow(this.compass);
+      // What stands behind the phone: here and now.
+      this.toNow();
+      this.locate();
+    }
+    this.renderHold();
+  }
+
+  private holdEnd() {
+    if (this.app.following) this.app.follow(null);
+    this.compass.stop();
+    this.holdState = 'off';
+    this.renderHold();
+  }
+
+  private renderHold() {
+    const on = this.holdState === 'on';
+    this.hold.hidden = !this.app.sky || !mayHaveCompass();
+    const b = el('button', on ? { class: 'on' } : {}, '🧭 ' + t(on ? 'hold.stop' : 'hold.start')) as HTMLButtonElement;
+    b.disabled = this.holdState === 'asking';
+    b.addEventListener('click', () => (on ? this.holdEnd() : void this.holdStart()));
+    const text = on ? (this.message ? this.message + ' ' : '') + t(this.compass.look ? 'hold.hint' : 'hold.flat')
+      : this.holdState === 'denied' ? t('hold.denied') : this.holdState === 'none' ? t('hold.none') : '';
+    this.hold.replaceChildren(...(text ? [el('p', {}, text)] : []), b);
+    this.hold.dataset.north = String(!!this.compass.look);
+  }
+
   private lookAtConstellation(label: [number, number]) {
     const st = this.app.skyStats;
     if (!st) return;
+    if (this.app.following) this.holdEnd();
+    document.body.classList.remove('side-open');
     const { alt, az } = altAz(st.now.observer, eclipticFromEquatorial(equatorialDirection(label[0], label[1])));
     this.app.lookAt(alt, az);
   }

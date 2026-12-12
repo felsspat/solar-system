@@ -22,6 +22,7 @@
   };
   const f = q.get('turned') ? frame(844, 390) : frame(390, 844);
   const open = { menu: 'side-open', info: 'info-open' }[q.get('open')];
+  if (q.get('hold')) setInterval(() => { const h = f.contentDocument?.getElementById('hold'); if (h) h.hidden = false; }, 100); // shows the compass button
   if (open) f.onload = () => setTimeout(() => f.contentDocument.body.classList.add(open), 3000);
   if (touch) {
     const out = document.createElement('pre');
@@ -88,6 +89,53 @@
     await press($('#events .close'));
     await press($('#menu'));
     say('sky opens', await press($('#skypanel .sky-open')) && !!app.sky);
+
+    // The phone held up to the sky: made-up sensor data (a frame on a computer has no coarse pointer, so the button is shown by hand).
+    const hold = $('#hold'), middle = () => app.camera.getWorldDirection(app.camera.position.clone());
+    const E = w.DeviceOrientationEvent;
+    const feed = (type, init, heading) => {
+      const e = new E(type, init);
+      if (heading != null) Object.defineProperty(e, 'webkitCompassHeading', { value: heading });
+      w.dispatchEvent(e);
+    };
+    const toSky = () => { // where the middle of the screen looks
+      const o = app.skyStats.now.observer, v = middle(), e = [v.x, -v.z, v.y], dot = a => a[0] * e[0] + a[1] * e[1] + a[2] * e[2];
+      return { alt: Math.asin(dot(o.up)) * 57.29578, az: (Math.atan2(dot(o.east), dot(o.north)) * 57.29578 + 360) % 360 };
+    };
+    const held = async (type, init, heading) => {
+      for (let k = 0; k < 25; k++) { feed(type, init, heading); await wait(30); }
+      app.frame();
+      return toSky();
+    };
+    const near = (a, alt, az) => Math.abs(a.alt - alt) < 0.5 && Math.abs(a.az - az) < 0.5;
+    const text = a => `alt ${a.alt.toFixed(1)}°, az ${a.az.toFixed(1)}°`;
+    hold.hidden = false;
+    const ask = async (type, init, heading) => { $('#hold button').click(); await wait(50); feed(type, init, heading); await wait(500); };
+    await ask('deviceorientationabsolute', { alpha: 180, beta: 130, gamma: 0, absolute: true });
+    let a = await held('deviceorientationabsolute', { alpha: 180, beta: 130, gamma: 0, absolute: true });
+    const declination = a.az - 180; // Frankfurt 2026: about 4° east
+    say('Android: the view follows the phone', app.following && near(a, 40, 184) && declination > 3 && declination < 5, text(a));
+    hold.hidden = false;
+    say('the button lies free', top(195, $('#hold button').getBoundingClientRect().y + 20) === $('#hold button'));
+    send('pointerdown', 1, 200, 300);
+    for (let k = 1; k <= 10; k++) send('pointermove', 1, 200 + 5 * k, 300);
+    send('pointerup', 1, 250, 300);
+    await wait(600);
+    const b = await held('deviceorientationabsolute', { alpha: 180, beta: 130, gamma: 0, absolute: true });
+    say('dragging corrects the compass', Math.abs(b.alt - a.alt) < 0.1 && a.az - b.az > 2, text(b));
+    hold.hidden = false;
+    $('#hold button').click();
+    await wait(400);
+    say('it stops where it looked', !app.following && Math.abs(app.controls.pitch * 57.3 - b.alt) < 1);
+    // iPhone: alpha counts from anywhere; the heading is of the phone's top, good only while held like a map.
+    await ask('deviceorientation', { alpha: 70, beta: 100, gamma: 0 }, 5);
+    say('iPhone: upright at first, it waits for north', app.following && !!$('#hold p') && !$('#hold').dataset.north.includes('true'));
+    await held('deviceorientation', { alpha: 70, beta: 30, gamma: 0 }, 110); // the top points to 110°
+    a = await held('deviceorientation', { alpha: 70, beta: 120, gamma: 0 }, 290); // lifted to the sky: the heading flips, we do not
+    say('iPhone: the view follows the phone', near(a, 30, 110 + declination), text(a));
+    hold.hidden = false;
+    $('#hold button').click();
+    await wait(300);
 
     for (const id of ['sun', 'earth', 'saturn', 'jupiter']) {
       if (app.sky) { await press($('#menu')); $('.sky-back').click(); }

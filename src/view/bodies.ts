@@ -1,7 +1,7 @@
 // Spheres of the Sun, planets, moons and small bodies, with their real maps where they exist.
 import {
   AdditiveBlending, CanvasTexture, Color, DoubleSide, Group, LinearMipmapLinearFilter, Mesh, MeshBasicMaterial,
-  MeshStandardMaterial, RingGeometry, SphereGeometry, SRGBColorSpace, Sprite, SpriteMaterial, type Texture, TextureLoader,
+  MeshStandardMaterial, RingGeometry, SphereGeometry, RepeatWrapping, SRGBColorSpace, Sprite, SpriteMaterial, type Texture, TextureLoader,
   Vector3, type WebGLRenderer, type PerspectiveCamera,
 } from 'three';
 import type { V3 } from '../astro/math';
@@ -175,6 +175,10 @@ export class BodyView {
       const mapId = id === 'venus' ? 'venus-atmosphere' : id;
       loadTexture(`${TEXTURE_BASE}${mapId}${suffix}.jpg`, this.renderer, t => {
         this.material.map = t;
+        if (CENTRE_180.has(mapId)) {
+          t.wrapS = RepeatWrapping;
+          t.offset.x = 0.5;
+        }
         this.material.color.set(this.body.kind === 'star' ? new Color(1.15, 1.05, 0.95) : 0xffffff);
         this.material.needsUpdate = true;
       });
@@ -195,6 +199,12 @@ export class BodyView {
     }
   }
 }
+
+/**
+ * Maps with longitude 180° in the middle instead of 0°. From the USGS files themselves (centre of the projection); the maps of
+ * Saturn's moons and Ceres by craters of known place (Herschel, Odysseus, Occator). Triton, Charon, Vesta and Io have 0°.
+ */
+const CENTRE_180 = new Set(['europa', 'ganymede', 'callisto', 'mimas', 'enceladus', 'tethys', 'dione', 'rhea', 'titan', 'iapetus', 'pluto', 'ceres']);
 
 function loadTexture(url: string, renderer: WebGLRenderer, done: (t: Texture) => void) {
   // The largest maps (8192 px) take 170 MB each: too much for phones, and some cannot show them at all.

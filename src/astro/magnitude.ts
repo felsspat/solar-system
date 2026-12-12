@@ -29,3 +29,14 @@ export function apparentMagnitude(id: string, p: V3, from: V3): number | null {
   if (!f) return null;
   return f[0] + 5 * Math.log10((r / AU_KM) * (d / AU_KM)) + f[1](phase);
 }
+
+/** Magnitude at 1000 km, half lit, taken for a satellite whose brightness nobody lists: that of Aqua or Fermi. */
+export const USUAL_SATELLITE = 5.5;
+
+/** Magnitude of a sunlit satellite as a matte ball; std: at 1000 km, half lit. sunDir: unit vector to the Sun; km. */
+export function satelliteMagnitude(std: number, pos: V3, from: V3, sunDir: V3): number {
+  const toObs = sub(from, pos), d = length(toObs);
+  const phase = Math.acos(Math.max(-1, Math.min(1, dot(sunDir, toObs) / d)));
+  const lit = Math.sin(phase) + (Math.PI - phase) * Math.cos(phase); // half lit: 1
+  return std + 5 * Math.log10(d / 1000) - 2.5 * Math.log10(Math.max(1e-3, lit));
+}

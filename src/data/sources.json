@@ -154,6 +154,15 @@
         },
         {
           "what": {
+            "de": "Missweisung: wie weit der Kompass neben echtem Norden liegt (Handy an den Himmel halten)",
+            "en": "Magnetic declination: how far the compass is off true north (phone held up to the sky)"
+          },
+          "by": "World Magnetic Model 2025, NOAA NCEI / British Geological Survey",
+          "license": "public-domain",
+          "url": "https://www.ncei.noaa.gov/products/world-magnetic-model"
+        },
+        {
+          "what": {
             "de": "Helligkeit der Planeten",
             "en": "Brightness of the planets"
           },
@@ -259,6 +268,15 @@
           "by": "CelesTrak (T. S. Kelso), Daten der U.S. Space Force",
           "license": "facts",
           "url": "https://celestrak.org/NORAD/elements/"
+        },
+        {
+          "what": {
+            "de": "Helligkeit einiger Satelliten (welche man am Himmel mit bloßem Auge sieht)",
+            "en": "Brightness of some satellites (which ones the eye can see in the sky)"
+          },
+          "by": "Mike McCants: quicksat.mag",
+          "license": "facts",
+          "url": "https://www.mmccants.org/programs/index.html"
         },
         {
           "what": {
@@ -442,8 +460,8 @@
       "en": "Cloud of asteroids: only asteroids from about 10 km in size, the points are greatly enlarged (the real belt is almost empty). Around 2026 the places are good to about 2°; decades away a single asteroid can be more than 20° from its true place. The trojans swing around L4 and L5 in a simplified way."
     },
     {
-      "de": "Kometen: Länge und Helligkeit der Schweife sind geschätzt; die Helligkeit am Himmel folgt bei den großen Kometen einer beobachteten Helligkeit, sonst den Werten von JPL (oft zu schwach); Ausbrüche sind nicht enthalten. Außerhalb von 1980 bis 2070 ist der Ort nur grob.",
-      "en": "Comets: length and brightness of the tails are estimated; the brightness in the sky follows an observed magnitude for the great comets, else JPL's values (often too faint); outbursts are not included. Outside 1980 to 2070 the place is only rough."
+      "de": "Kometen: Länge und Helligkeit der Schweife sind geschätzt; die Helligkeit am Himmel folgt bei 16 Kometen einer beobachteten Helligkeit, sonst den Werten von JPL (oft zu schwach); Ausbrüche sind nicht enthalten. Außerhalb von 1980 bis 2070 ist der Ort nur grob.",
+      "en": "Comets: length and brightness of the tails are estimated; the brightness in the sky follows an observed magnitude for 16 comets, else JPL's values (often too faint); outbursts are not included. Outside 1980 to 2070 the place is only rough."
     },
     {
       "de": "Bei Exoplaneten sind Lage der Bahn und Ort auf der Bahn meist unbekannt und angenommen; das Infofenster sagt es.",
@@ -456,6 +474,10 @@
     {
       "de": "Vermutete Planeten wurden nie gesehen.",
       "en": "Proposed planets have never been seen."
+    },
+    {
+      "de": "Handy an den Himmel halten: Höhe und Neigung sind gut, die Himmelsrichtung ist nur so genau wie der Kompass im Handy, oft 5 bis 10° daneben, neben Metall mehr. Waagerechtes Ziehen gleicht das aus.",
+      "en": "Phone held up to the sky: height and tilt are good, the direction is only as exact as the phone's compass, often 5 to 10° off, more near metal. Dragging sideways makes up for it."
     },
     {
       "de": "Satelliten: Die Bahndaten altern. Nach etwa einer Woche stimmt der Ort einer niedrigen Bahn (ISS, Hubble) nur noch ungefähr, nach Wochen nicht mehr; die Daten werden einmal pro Woche erneuert. Mehr als ein Jahr vom Tag der Bahndaten entfernt zeigen wir Satelliten gar nicht. Raumsonden sind von 2020 bis 2035 enthalten (Voyager, New Horizons, Parker und BepiColombo ab ihrem Start), künftige Orte sind die geplante Bahn. Für Hera veröffentlicht JPL die Bahn nur einige Wochen im Voraus. Swift und TESS fehlen, weil CelesTrak für sie derzeit keine Bahndaten hat.",

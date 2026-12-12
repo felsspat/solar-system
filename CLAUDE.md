@@ -128,7 +128,7 @@ pictures of the article (REST `page/media-list`).
 ## Guided tours
 
 - `src/data/tours.json` (texts in both languages, stops with time, target, distance, direction) and `src/tours.ts`.
-  `?tour=voyager|light|eclipses&stop=<n>`. `rate` is an index into `RATES` in `ui.ts`: inserting a speed shifts it.
+  `?tour=voyager|light|eclipses|new-horizons|comets|mars&stop=<n>`. `rate` is an index into `RATES` in `ui.ts`: inserting a speed shifts it.
   Numbers in the texts are checked against the data in `tests/tours.test.ts`: extend it for new claims.
 
 ## Phone
@@ -171,6 +171,11 @@ pictures of the article (REST `page/media-list`).
   `app.enterSky/leaveSky`; `controls.free` (drag = view direction, wheel = field of view). Satellites lit by the Sun
   while the sky is dark are labelled (ISS with a magnitude estimate).
 - URL: `?sky=lat,lon,height&sqm=19.2&natural=1&look=az,alt,fov&date=…&paused=1`. Tests: `tests/sky.test.ts`.
+- Satellites are labelled only when the eye can see them (`satelliteMagnitude`, `stdMag` from McCants, else `USUAL_SATELLITE`).
+- **Phone held up to the sky:** `src/astro/compass.ts` (angles → direction; declination, World Magnetic Model 2025, valid to 2030:
+  then replace `wmm2025.json` and the test values), `src/compass.ts` (sensors), `app.follow`, button `#hold` in `skypanel.ts`.
+  iPhone: `alpha` counts from anywhere; north comes from `webkitCompassHeading`, read only while held like a map (it flips
+  when the top leans back). Tested with made-up sensor data only (`tools/touch-test.sh`); needs HTTPS.
 - **Open:** light-pollution atlas. Falchi 2016 (CC BY-NC 4.0) only through a request form (2.9 GB); Lorenz 2025 without
   a licence; VIIRS raw data (public domain) only with a free account at EOG/Colorado School of Mines.
 
@@ -179,14 +184,13 @@ pictures of the article (REST `page/media-list`).
 1. **Check the first scheduled refresh** (Monday 2026-12-14, 04:23 UTC). The manual run on 2026-12-12 fetched everything
    (CelesTrak accepts GitHub's servers), but the data were unchanged, so commit and publish from the workflow are still
    unproven. Good: a commit "Refresh satellite, probe and rover data" and the jobs `refresh` and `publish` successful.
-2. **Phone, on a real one:** layout, touch and speed are built and tested in a phone-sized frame only (see "Phone").
+2. **Phone:** the user reports (2026-12-12) that Saturn runs smoothly and the Voyager tour is great; the sky view, the menus and holding the phone up to the sky (compass, 2026-12-12) are not reported on yet.
 
 Small things:
-- `actions/checkout@v4` and `actions/setup-node@v4` in the workflows target the deprecated Node 20: update.
 - The user has not yet reported on fast time-lapse and clicking in the event list (I only see still pictures).
 - Tails hidden behind planets: built (depth test), never looked at in a picture.
-- The far telescopes and L1 probes are labelled in the sky from the ground although no eye can see them.
-- Comets without an entry in `SEEN` keep JPL's brightness, often too faint.
+- Comets without an entry in `SEEN` (9 of 25, all but Swift–Tuttle too faint for the eye anyway) keep JPL's brightness.
+- Pluto's south and other unseen regions are filled with ground from elsewhere on the body (`make-moons.py` in space-engine).
 
 ## Planned (visible on the page: `planned` in `src/data/sources.json`)
 
@@ -203,6 +207,7 @@ Small things:
 - `src/view/`: Three.js. **Floating origin**: the target is always at (0,0,0), everything is computed in f64 relative
   to it and only then becomes f32. Logarithmic depth buffer, the camera's near plane scales with the distance. Orbit
   lines are rebuilt every frame, starting exactly at the body (dense near the body, fading out behind).
+- Maps: 12 have longitude 180° in the middle (`CENTRE_180` in `view/bodies.ts`, read from the USGS files); a new map: check it.
 - Axes: ecliptic (x vernal equinox, z north) → three (x, z, −y). Sphere UV: map centre = longitude 0 on local +x.
 - Milky Way: map in galactic coordinates, **south up** (checked against the Magellanic Clouds).
 - Saturn's rings unlit (ice scatters strongly; lit as matte they would be almost black at the end of 2026, because after

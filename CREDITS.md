@@ -76,12 +76,15 @@
 
 - Satellite orbital elements (OMM mean elements): CelesTrak, T. S. Kelso, https://celestrak.org/NORAD/elements/ (data of
   the U.S. Space Force). Fetched once a week, one request per satellite, as CelesTrak's usage rules ask.
+- Magnetic declination (phone held up to the sky): World Magnetic Model 2025, NOAA NCEI and British Geological Survey, public
+  domain, https://www.ncei.noaa.gov/products/world-magnetic-model (`src/data/wmm2025.json`; test values in `tests/wmm2025-check.txt`).
+- Brightness of some satellites: Mike McCants, quicksat.mag, https://www.mmccants.org/programs/index.html; Tiangong: Wikipedia.
 - Space probes and Webb/Euclid/Roman: JPL Horizons, NASA/JPL Solar System Dynamics, https://ssd.jpl.nasa.gov/horizons/
   (state vectors every 2 days, Parker Solar Probe every 6 hours, Hera at Didymos every 2 hours, 2020–2035).
 - Cloud of asteroids (`public/data/belt.json`, `scripts/build-belt.mjs`): JPL Small-Body Database.
 - Comets and interstellar objects (`public/data/comets.json`, `scripts/build-comets.mjs`): JPL Horizons (osculating
   elements, one set per year 1980–2070) and the JPL Small-Body Database (sizes, brightness laws). Shape of the dust tails
-  after the model of M. L. Finson and R. F. Probstein (1968). Observed magnitudes of the great comets: from their Wikipedia articles.
+  after the model of M. L. Finson and R. F. Probstein (1968). Observed magnitudes of 16 comets: from their Wikipedia articles.
 - Didymos and Dimorphos (`src/data/bodies.json`): orbits, sizes and mass from the Hera trajectory in JPL Horizons;
   rotation of Didymos from the JPL Small-Body Database.
 - SGP4: satellite.js (MIT), https://github.com/shashwatak/satellite-js, after D. A. Vallado et al. (2006), "Revisiting

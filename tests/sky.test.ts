@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import bodies from '../src/data/bodies.json';
 import type { BodiesFile } from '../src/data/types';
 import { equatorialDirection, eclipticFromEquatorial } from '../src/astro/math';
-import { apparentMagnitude } from '../src/astro/magnitude';
+import { USUAL_SATELLITE, apparentMagnitude, satelliteMagnitude } from '../src/astro/magnitude';
 import { SkyModel, altAz, artificialFromSqm, magFromNL, nLFromMag, observer, skyNow, type Place } from '../src/astro/sky';
 import { SolarSystem } from '../src/astro/system';
 import { daysFromDate } from '../src/astro/time';
@@ -140,4 +140,14 @@ it('gives the planets the magnitudes Astronomy Engine gives (Saturn without ring
   }
   console.log('largest magnitude difference:', JSON.stringify(worst, (_, v) => typeof v === 'number' ? +v.toFixed(2) : v));
   for (const [id, d] of Object.entries(worst)) expect(d, id).toBeLessThan(id === 'moon' ? 0.6 : id === 'mercury' ? 0.5 : 0.25);
+});
+
+describe('satellites', () => {
+  it('are as bright as listed, and beyond the eye far out', () => {
+    const sun: [number, number, number] = [1, 0, 0], eye: [number, number, number] = [0, 0, 0];
+    expect(satelliteMagnitude(-1.8, [0, 0, 1000], eye, sun)).toBeCloseTo(-1.8, 5); // half lit at 1000 km
+    expect(satelliteMagnitude(-1.8, [-1000, 0, 0], eye, sun)).toBeCloseTo(-3.04, 2); // fully lit
+    expect(satelliteMagnitude(USUAL_SATELLITE, [0, 0, 1.5e6], eye, sun)).toBeGreaterThan(20); // at L2
+    expect(satelliteMagnitude(3.9, [0, 0, 36000], eye, sun)).toBeGreaterThan(8);
+  });
 });

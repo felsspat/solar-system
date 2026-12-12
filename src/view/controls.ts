@@ -16,6 +16,8 @@ export class OrbitCamera {
   private pinch = 0;
   /** Radians per dragged pixel. */
   turnRate = 0.005;
+  /** Factor for turning sideways; the sky view, seen from inside, turns the other way and faster high up. */
+  sideways = 1;
   /** Free: only smooths the values; the sky view places the camera itself. */
   free = false;
   /** Pixels moved since the pointer went down (tells a click from a drag). */
@@ -37,7 +39,7 @@ export class OrbitCamera {
       p.y = e.clientY;
       this.dragged += Math.abs(dx) + Math.abs(dy);
       if (this.pointers.size === 1) {
-        this.goalYaw -= dx * this.turnRate;
+        this.goalYaw -= dx * this.turnRate * this.sideways;
         this.goalPitch = Math.max(-1.55, Math.min(1.55, this.goalPitch + dy * this.turnRate));
       } else if (this.pointers.size === 2) {
         const [a, b] = [...this.pointers.values()];

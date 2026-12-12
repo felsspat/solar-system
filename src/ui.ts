@@ -41,7 +41,7 @@ export class Ui {
 
   constructor(private app: App) {
     this.about = new About(app.system);
-    this.sky = new SkyPanel(app, $('side'));
+    this.sky = new SkyPanel(app, $('side'), () => this.setTime(daysFromDate(Date.now())));
     this.events = new EventList(app, this.sky, days => this.setTime(days));
     this.tours = new Tours(app, this.sky, {
       find: key => parseKey(app, key), setTime: (days, rate) => this.setTime(days, rate), openEvents: () => this.events.open(),

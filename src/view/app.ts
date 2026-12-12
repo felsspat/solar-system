@@ -7,8 +7,10 @@ import { exoPosition, planetRadius, starPosKm } from '../astro/exo';
 import { AU_KM, LY_KM, PC_LY, type V3, add, cross, dot, eclipticFromEquatorial, equatorialDirection, length, normalize, scale, sub } from '../astro/math';
 import { lang as currentLang, t } from '../i18n';
 import type { Belt } from '../astro/belt';
-import { apparentMagnitude } from '../astro/magnitude';
+import { USUAL_SATELLITE, apparentMagnitude, satelliteMagnitude } from '../astro/magnitude';
 import { cometMagnitude } from '../astro/comets';
+import { type Look, altAzOf, turned } from '../astro/compass';
+import type { Compass } from '../compass';
 import { ellipse, elementsAt, pointOnEllipse, referencePlane } from '../astro/orbit';
 import { AT_LAGRANGE } from '../astro/lagrange';
 import { type SampledPath, turningAxes, turningPath } from '../astro/paths';
@@ -255,6 +257,28 @@ export class App {
 
   // ---------- the sky from the ground ----------
 
+  /** Set: the view follows the phone; dragging sideways then corrects the compass. */
+  private pointing: { compass: Compass; yaw: number } | null = null;
+
+  /** Follows the phone, or (null) goes back to dragging, looking where it looked last. */
+  follow(compass: Compass | null) {
+    const c = this.pointing;
+    if (c?.compass.look) {
+      const { alt, az } = altAzOf(this.corrected(c.compass.look, c.yaw).forward);
+      this.controls.setAngles(-az * Math.PI / 180, alt * Math.PI / 180);
+    }
+    this.pointing = compass && { compass, yaw: this.controls.yaw };
+    this.resize();
+  }
+
+  get following() {
+    return !!this.pointing;
+  }
+
+  private corrected(look: Look, yaw: number): Look {
+    return turned(look, (-(this.controls.yaw - yaw) * 180) / Math.PI);
+  }
+
   /** Stands on the Earth at a place and looks up (alt, az in degrees; fov in degrees). */
   enterSky(state: SkyState, look = { az: 180, alt: 30, fov: 70 }) {
     if (!this.sky) this.spaceFov = this.camera.fov;
@@ -284,10 +308,12 @@ export class App {
 
   leaveSky() {
     if (!this.sky) return;
+    this.pointing = null;
     this.sky = null;
     this.skyStats = null;
     this.controls.free = false;
     this.controls.turnRate = 0.005;
+    this.controls.sideways = 1;
     this.controls.maxDistance = 2e5 * LY_KM;
     this.camera.fov = this.spaceFov;
     this.camera.updateProjectionMatrix();
@@ -325,8 +351,19 @@ export class App {
       this.focalPx = window.innerHeight / (2 * Math.tan((fov * Math.PI) / 360));
     }
     this.camera.position.set(0, 0, 0);
-    this.camera.up.copy(toThree(o.up));
-    this.camera.lookAt(toThree(direction(o, alt, az)));
+    const held = this.pointing?.compass.look;
+    // What is under the finger stays under it.
+    const high = held ? Math.asin(held.forward[2]) : this.controls.pitch;
+    this.controls.sideways = -1 / Math.max(0.2, Math.cos(high));
+    if (held) {
+      const look = this.corrected(held, this.pointing!.yaw);
+      const at = (v: V3) => toThree(add(add(scale(o.east, v[0]), scale(o.north, v[1])), scale(o.up, v[2])));
+      this.camera.up.copy(at(look.up));
+      this.camera.lookAt(at(look.forward));
+    } else {
+      this.camera.up.copy(toThree(o.up));
+      this.camera.lookAt(toThree(direction(o, alt, az)));
+    }
     this.camera.near = 1e-3;
     this.camera.far = 1e21;
     this.camera.updateProjectionMatrix();
@@ -422,7 +459,7 @@ export class App {
       for (const b of this.system.get('earth')!.children) {
         if (b.kind !== 'spacecraft' || !this.system.known(b)) continue;
         const p = this.system.pos[b.index];
-        const { alt } = altAz(o, sub(p, o.pos));
+        const { alt, az } = altAz(o, sub(p, o.pos));
         if (alt < 3) continue;
         // In the Earth's shadow (a cylinder behind the Earth) a satellite is dark.
         const r = sub(p, earth);
@@ -432,16 +469,11 @@ export class App {
         const s = this.screen(p, { x: 0, y: 0 });
         if (!s) continue;
         const std = b.craft?.stdMag;
+        // Only what the eye can see: no telescopes at L2, no weather satellites 36 000 km up.
+        const m = satelliteMagnitude(std ?? USUAL_SATELLITE, p, o.pos, sunDir);
+        if (!sv || m > sv.limitAt(alt, az)) continue;
         let text = bodyName(b);
-        if (std != null) {
-          const d = length(sub(p, o.pos));
-          const toSun = sunDir, toObs = sub(o.pos, p);
-          const cos = (toSun[0] * toObs[0] + toSun[1] * toObs[1] + toSun[2] * toObs[2]) / length(toObs);
-          const phase = Math.acos(Math.max(-1, Math.min(1, cos)));
-          const f = (Math.sin(phase) + (Math.PI - phase) * Math.cos(phase)) / Math.PI;
-          const m = std + 5 * Math.log10(d / 1000) - 2.5 * Math.log10(Math.max(1e-3, f) / (1 / Math.PI));
-          text += ` (${m.toFixed(1).replace('.', currentLang === 'de' ? ',' : '.')} mag)`;
-        }
+        if (std != null) text += ` (${m.toFixed(1).replace('.', currentLang === 'de' ? ',' : '.')} mag)`;
         items.push({ x: s.x, y: s.y, text, color: '#7fe0ff', priority: 700, target: { type: 'body', body: b }, dot: true, disk: 0 });
       }
     }
@@ -549,7 +581,8 @@ export class App {
     this.renderer.setSize(w, h);
     this.camera.aspect = w / h;
     const { bottom, right } = this.covered;
-    if (bottom || right) this.camera.setViewOffset(w, h, right / 2, bottom / 2, w, h);
+    // Held up to the sky the middle of the screen is where the phone points.
+    if ((bottom || right) && !this.pointing) this.camera.setViewOffset(w, h, right / 2, bottom / 2, w, h);
     else this.camera.clearViewOffset();
     this.camera.updateProjectionMatrix();
     this.labels.resize(w, h, this.renderer.getPixelRatio());

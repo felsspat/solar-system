@@ -177,6 +177,16 @@ body.sky-noinfo #info { display: none; }
 .lpoints button { flex: 1; padding: 4px 0; cursor: pointer; color: #b9f0a0; background: rgba(255,255,255,.06); border: 1px solid rgba(185,240,160,.3); border-radius: 6px; }
 .lpoints button:hover { background: rgba(185,240,160,.15); }
 
+/* The sky follows the phone */
+#hold { position: fixed; z-index: 1; left: 50%; transform: translateX(-50%); bottom: calc(max(8px, env(safe-area-inset-bottom)) + 108px);
+  width: max-content; max-width: min(420px, calc(100vw - 24px)); text-align: center; pointer-events: none; }
+#hold p { margin: 0 0 8px; padding: 8px 12px; font-size: 13px; line-height: 1.4; background: var(--panel); border-radius: 10px; }
+#hold button { pointer-events: auto; min-height: 44px; padding: 8px 18px; font: inherit; color: inherit; cursor: pointer; border-radius: 22px;
+  border: 1px solid rgba(143,184,255,0.5); background: rgba(40, 66, 120, 0.85); }
+#hold button.on { background: rgba(12, 16, 24, 0.8); }
+body.touring #hold, body.info-open:not(.sky-noinfo) #hold, body:not(.sky-noinfo) #hold p { display: none; }
+body:not(.sky-noinfo) #hold { margin-bottom: 64px; }
+
 /* Phones: upright or sideways */
 @media (max-width: 800px), (max-height: 500px) {
   #menu { display: block; top: max(8px, env(safe-area-inset-top)); left: max(8px, env(safe-area-inset-left)); width: 44px; height: 44px; padding: 0; font-size: 20px; }
@@ -235,6 +245,7 @@ body.sky-noinfo #info { display: none; }
   #t-rate { padding: 0 6px; white-space: nowrap; }
   #info, #tour { left: auto; width: 320px; }
   #info { bottom: calc(max(8px, env(safe-area-inset-bottom)) + 62px); }
+  #hold { bottom: calc(max(8px, env(safe-area-inset-bottom)) + 66px); }
   body.info-open #info { max-height: calc(100dvh - 130px); }
   #tour { top: 60px; max-height: none; }
 }
