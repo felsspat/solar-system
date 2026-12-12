@@ -4,6 +4,7 @@
 import type { BodyData, WikiLink } from '../data/types';
 import { type Conic, GM_SUN, conicFromElements, conicFromState, conicPosition } from './conic';
 import { AU_KM, type V3, add, dot, length, normalize, scale, sub } from './math';
+import { type Nucleus, nucleus } from './nucleus';
 import { J2000_JD } from './time';
 
 export interface CometsFile {
@@ -23,6 +24,8 @@ export interface CometInfo {
   /** Total brightness law: m = m1 + k1 · log10(r), at 1 AU from the Earth. */
   m1: number | null;
   k1: number | null;
+  /** Shape and turning, where a probe has been. */
+  nucleus?: Nucleus;
   /** An observed magnitude; H (at 1 AU from Sun and Earth) follows from it when first needed. */
   seen?: { days: number; mag: number; H?: number };
 }
@@ -61,7 +64,7 @@ export function cometBodies(file: CometsFile): BodyData[] {
       return add(scale(conicPosition(conics[k], days), 1 - w), scale(conicPosition(conics[k + 1], days), w));
     };
     const info: CometInfo = {
-      interstellar: c.sets[1] > 1.05, position, m1: c.m1, k1: c.k1, seen: c.seen && { days: c.seen[0] - J2000_JD, mag: c.seen[1] },
+      nucleus: nucleus(c.id), interstellar: c.sets[1] > 1.05, position, m1: c.m1, k1: c.k1, seen: c.seen && { days: c.seen[0] - J2000_JD, mag: c.seen[1] },
       conicAt: days => conics[Math.min(n - 1, Math.max(0, Math.round((days - from) / c.step)))],
     };
     return {

@@ -2,10 +2,12 @@
 // where the probes met them.
 import fs from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { type CometsFile, cometBodies } from '../src/astro/comets';
 import { type MissionFile, type MissionHead, missionBodies } from '../src/astro/missions';
 import { type V3, dot, length, sub } from '../src/astro/math';
 import { SolarSystem } from '../src/astro/system';
 import { J2000_JD, daysFromDate } from '../src/astro/time';
+import { eclipticFromEquatorial } from '../src/astro/math';
 import bodies from '../src/data/bodies.json';
 import heads from '../src/data/missions.json';
 import type { BodiesFile } from '../src/data/types';
@@ -13,6 +15,7 @@ import type { BodiesFile } from '../src/data/types';
 const read = (p: string) => JSON.parse(fs.readFileSync(new URL(p, import.meta.url), 'utf8'));
 const check = read('./missions-check.json') as Record<string, [string, number, number, number, number][]>;
 const system = new SolarSystem((bodies as BodiesFile).bodies);
+system.add(cometBodies(read('../public/data/comets.json') as CometsFile));
 system.add(missionBodies(heads as MissionHead[], async f => read(`../public/data/missions/${f}.json`) as MissionFile));
 const at = (id: string, from: string): V3 => sub(system.pos[system.get(id)!.index], system.pos[system.get(from)!.index]);
 const day = (iso: string) => daysFromDate(Date.parse(iso));
@@ -30,6 +33,46 @@ describe('missions', () => {
       expect(off, `${h.name} at ${body}, ${jd}`).toBeLessThan(body === 'sun' ? 5000 : Math.max(15, r * 2e-4));
     }
     console.log('missions, largest difference as a share of the distance:', worst.toExponential(1));
+  });
+
+  it('are exact to some metres at the comet', () => {
+    const { path } = system.get('sc-226')!.craft!.flybys!.find(f => f.orbit)!;
+    for (const [body, jd, ...p] of check['sc-226']) if (body === 'churyumov-gerasimenko') {
+      expect(length(sub(path!.at(jd - J2000_JD)!, p as V3)), String(jd)).toBeLessThan(Math.max(0.05, length(p as V3) * 2e-4));
+    }
+  });
+
+  it('are with the comet, also when the clock jumps', () => {
+    for (const iso of ['2014-09-15T00:00Z', '2016-03-01T00:00Z', '2015-08-13T00:00Z']) {
+      system.update(day(iso));
+      expect(length(at('sc-226', 'churyumov-gerasimenko')), iso).toBeLessThan(500);
+    }
+  });
+
+  it('find the nucleus turned as measured, and its ground where Rosetta landed', () => {
+    const file = read('./nucleus-check.json') as { landing: { jd: number; place: V3 }; axes: number[][] };
+    const { nucleus } = system.get('churyumov-gerasimenko')!.comet!;
+    const off = (a: V3, b: V3) => (Math.acos(Math.min(1, dot(a, b) / length(a) / length(b))) * 180) / Math.PI;
+    for (const [d, ...v] of file.axes) {
+      const f = nucleus!.frame(d);
+      expect(off(f.x, eclipticFromEquatorial(v.slice(0, 3) as V3)), String(d)).toBeLessThan(0.7);
+      expect(off(f.z, eclipticFromEquatorial(v.slice(3) as V3)), String(d)).toBeLessThan(0.5);
+    }
+    const days = file.landing.jd - J2000_JD, f = nucleus!.frame(days);
+    const p = system.get('sc-226')!.craft!.flybys!.find(x => x.orbit)!.path!.at(days - 1e-6)!;
+    expect(length(sub([dot(p, f.x), dot(p, f.y), dot(p, f.z)], file.landing.place))).toBeLessThan(0.03);
+    expect(nucleus!.period(day('2014-09-01T00:00Z'))).toBeCloseTo(12.4, 1);
+  });
+
+  it('get their place as soon as the path is here, also with the clock stopped', async () => {
+    const s = new SolarSystem((bodies as BodiesFile).bodies);
+    s.add(missionBodies(heads as MissionHead[], async f => read(`../public/data/missions/${f}.json`) as MissionFile));
+    const juno = s.get('sc-61')!, days = day('2017-01-01T00:00Z');
+    s.update(days);
+    expect(s.known(juno)).toBe(false);
+    await juno.craft!.mission!.load();
+    s.update(days);
+    expect(s.known(juno)).toBe(true);
   });
 
   it('are unknown before and after', () => {

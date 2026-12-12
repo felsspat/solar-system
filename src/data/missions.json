@@ -101,5 +101,60 @@
     "km": 8282
    }
   ]
+ },
+ {
+  "id": "sc-226",
+  "file": "rosetta",
+  "name": "Rosetta",
+  "kind": "probe",
+  "horizons": "-226",
+  "from": 2453066.8958333335,
+  "to": 2457661.945138889,
+  "ended": true,
+  "show": "2014-09-15T00:00",
+  "tour": "rosetta",
+  "wiki": {
+   "en": "Rosetta (spacecraft)",
+   "de": "Rosetta (Raumsonde)"
+  },
+  "passes": [
+   {
+    "body": "earth",
+    "jd": 2453434.42361,
+    "km": 8334
+   },
+   {
+    "body": "mars",
+    "jd": 2454156.57361,
+    "km": 3667
+   },
+   {
+    "body": "earth",
+    "jd": 2454418.37361,
+    "km": 11682
+   },
+   {
+    "name": "Šteins",
+    "jd": 2454715.27662,
+    "km": 803
+   },
+   {
+    "body": "earth",
+    "jd": 2455148.82361,
+    "km": 8875
+   },
+   {
+    "name": "Lutetia",
+    "jd": 2455388.15622,
+    "km": 3168
+   },
+   {
+    "body": "churyumov-gerasimenko",
+    "jd": 2456875.87917,
+    "km": 100,
+    "arrival": true,
+    "orbit": true
+   }
+  ]
  }
 ]

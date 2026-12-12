@@ -141,6 +141,7 @@ export class SolarSystem {
   frame(b: Body): Frame {
     const d = this.days;
     if (b.pole) return poleFrame(b.pole, d, b.id === 'moon' ? moonWobble(d) : undefined);
+    if (b.comet?.nucleus) return b.comet.nucleus.frame(d);
     const el = this.ellipses[b.index];
     if (b.locked && el) {
       const z = orbitNormal(el);

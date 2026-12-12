@@ -4,6 +4,8 @@ import {
   MeshStandardMaterial, RedFormat, RingGeometry, SphereGeometry, RepeatWrapping, SRGBColorSpace, Sprite, SpriteMaterial, type Texture, TextureLoader,
   Vector3, type WebGLRenderer, type PerspectiveCamera,
 } from 'three';
+import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { daysFromDate } from '../astro/time';
 import type { V3 } from '../astro/math';
 import { MOON_KM, SHADOW_KM, SUN_KM } from '../astro/shadow';
@@ -68,6 +70,26 @@ export class BodyView {
   readonly sun?: SunView;
   private shadow?: ShadowUniforms;
   private nightUniform?: { value: Vector3 };
+  /** The measured shape of a comet's nucleus: 0 not asked for, 1 asked for. */
+  private shape = 0;
+  private async loadShape(model: string) {
+    this.shape = 1;
+    const draco = new DRACOLoader().setDecoderPath(`${import.meta.env.BASE_URL}draco/`);
+    try {
+      const gltf = await new GLTFLoader().setDRACOLoader(draco).loadAsync(`${import.meta.env.BASE_URL}models/${model}.glb`);
+      gltf.scene.traverse(o => {
+        if (!(o instanceof Mesh)) return;
+        this.mesh.geometry = o.geometry; // with how much sky every place sees as its colour
+        this.mesh.scale.setScalar(1);
+        this.material.vertexColors = true;
+        this.material.needsUpdate = true;
+      });
+    } catch (e) {
+      console.warn('shape', model, e); // stays a ball
+    } finally {
+      draco.dispose();
+    }
+  }
   /** 0: none, 1: small map, 2: large map. */
   private mapLevel = 0;
   /** Screen radius in pixels, last frame. */
@@ -173,6 +195,8 @@ export class BodyView {
     this.group.visible = this.pixels > 0.2 || this.body.kind === 'star';
     if (!this.group.visible) return;
     frameQuaternion(system.frame(this.body), this.spin.quaternion);
+    const nucleus = this.body.comet?.nucleus;
+    if (nucleus && !this.shape && this.pixels > 2) void this.loadShape(nucleus.model);
     if (this.glow) {
       // Glare of fixed apparent size, growing a bit as you come closer; never smaller than the disk.
       const s = Math.max(0.05, Math.min(1.2, this.pixels * 6 / focalPx));

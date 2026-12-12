@@ -1,5 +1,5 @@
 // How spacecraft lie in space. Stations: along the way they fly, underside to the Earth, as they really do. Voyager: dish to the
-// Earth, also Cassini and Juno (which spins); Webb: shield to the Sun; Hubble: cells to the Sun; Orion: engine to the Sun, as it does while
+// Earth, also Cassini and Juno (which spins); Webb: shield to the Sun; Hubble: cells to the Sun; Rosetta: cameras to the comet; Orion: engine to the Sun, as it does while
 // coasting; how those are turned around that axis is assumed.
 import { type V3, cross, dot, length, normalize, scale, sub } from './math';
 import { SUN_KM, cover, EARTH_KM } from './shadow';
@@ -17,6 +17,12 @@ const along = (z: V3, near: V3): Attitude => {
 export function flying(rel: V3, velocity: V3): Attitude {
   const up = normalize(rel), forward = normalize(sub(velocity, scale(up, dot(velocity, up))));
   return [forward, up, cross(forward, up)];
+}
+
+/** Rosetta: cameras (−y) to what it looks at (up: away from that), its wings' length (z) at right angles to the Sun. */
+export function facing(up: V3, toSun: V3): Attitude {
+  const y = normalize(up), s = cross(y, normalize(toSun)), z = normalize(length(s) > 1e-3 ? s : cross(y, [0, 0, 1]));
+  return [cross(y, z), y, z];
 }
 
 /** Solar wings of a station: turned around the truss (z) and around their length (x). sun: direction in the model's axes. */

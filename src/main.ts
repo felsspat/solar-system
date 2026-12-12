@@ -52,7 +52,12 @@ function main() {
   const system = new SolarSystem([...(bodies as BodiesFile).bodies, ...(hypothetical.bodies as BodyData[]),
     ...lagrangeBodies((bodies as BodiesFile).bodies)]);
   const app = new App(system, document.getElementById('view')!, document.getElementById('labels') as HTMLCanvasElement);
-  system.add(missionBodies(missions as MissionHead[], f => loadJson<MissionFile>(`${import.meta.env.BASE_URL}data/missions/${f}.json`, 'mission')));
+  let cometsIn: (ok: boolean) => void;
+  const cometsHere = new Promise<boolean>(r => { cometsIn = r; });
+  system.add(missionBodies(missions as MissionHead[], async f => {
+    if (f === 'rosetta' && !await cometsHere) return null; // its place is counted from the comet
+    return loadJson<MissionFile>(`${import.meta.env.BASE_URL}data/missions/${f}.json`, 'mission');
+  }));
   const ui = new Ui(app);
 
   const fromHash = parseHash(app);
@@ -146,9 +151,10 @@ function main() {
   // Comets and interstellar visitors (scripts/build-comets.mjs).
   loadJson<CometsFile>(`${import.meta.env.BASE_URL}data/comets.json`, 'comets')
     .then(data => {
-      if (!data) return;
+      if (!data) return cometsIn(false);
       system.add(cometBodies(data));
       app.addComets();
+      cometsIn(true);
       openEvent();
       ui.renderTree();
       const t = parseHash(app);

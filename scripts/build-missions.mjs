@@ -1,13 +1,13 @@
-// Missions that went into orbit around a planet, or to the Moon and back: Cassini, Juno, Artemis II. → src/data/missions.json (what they
+// Missions that went into orbit around a planet, or to the Moon and back: Cassini, Juno, Artemis II; or around a comet: Rosetta. → src/data/missions.json (what they
 // are), public/data/missions/<name>.json (paths) and tests/missions-check.json (places from Horizons between the samples, for the tests).
-//   node scripts/build-missions.mjs [--fresh]       (once by hand; the two finished ones never change)
+//   node scripts/build-missions.mjs [--fresh]       (once by hand; the finished ones never change)
 // Their orbits are far too quick for equal steps over many years. So from a dense table (10 minutes) only as many places are kept, each
 // with its velocity, as the cubic curve through them (Hermite) needs to stay within `tolerance` of the table.
 import fs from 'node:fs';
 import path from 'node:path';
 import { findArticles, get, horizonsRows, horizonsUrl, ROOT, wikiLink } from './lib.mjs';
 
-const CODE = { venus: 299, earth: 399, moon: 301, jupiter: 599, saturn: 699 };
+const CODE = { venus: 299, earth: 399, moon: 301, mars: 499, jupiter: 599, saturn: 699, 'churyumov-gerasimenko': 1000012 };
 const MISSIONS = [
   { file: 'cassini', id: '-82', name: 'Cassini', kind: 'probe', wiki: 'Cassini–Huygens', show: '2004-07-01T02:48', from: '1997-10-15 10:00', to: '2017-09-15 10:31', ended: true,
     passes: [['venus', '1998-04-26'], ['venus', '1999-06-24'], ['earth', '1999-08-18'], ['jupiter', '2000-12-30']], orbit: ['saturn', '2004-05-10'], arrived: '2004-07-01' },
@@ -15,6 +15,10 @@ const MISSIONS = [
     passes: [['earth', '2013-10-09']], orbit: ['jupiter', '2016-05-20'], arrived: '2016-07-05' },
   { file: 'artemis-2', id: '-1024', name: 'Artemis II', kind: 'crewed', wiki: 'Artemis II', show: '2026-04-06T23:01', from: '2026-04-02 02:05', to: '2026-04-10 23:51', ended: true,
     passes: [], orbit: ['earth', null], moon: '2026-04-06' },
+  // Its path at the comet (km away, at walking speed) in units of a metre. The asteroids are not among our bodies: ESA's numbers (from their centres).
+  { file: 'rosetta', id: '-226', name: 'Rosetta', kind: 'probe', wiki: 'Rosetta (spacecraft)', show: '2014-09-15T00:00', from: '2004-03-02 09:30', to: '2016-09-30 10:41', ended: true,
+    passes: [['earth', '2005-03-04'], ['mars', '2007-02-25'], ['earth', '2007-11-13'], ['earth', '2009-11-13']], orbit: ['churyumov-gerasimenko', '2014-05-20 00:01'], arrived: '2014-08-06', at: [2456875.87917, 100], unit: 0.001,
+    others: [{ name: 'Šteins', jd: 2454715.27662, km: 803 }, { name: 'Lutetia', jd: 2455388.15622, km: 3168 }] },
 ];
 const DAY = 86400, jdOf = s => Date.parse(s.replace(' ', 'T') + (s.length > 10 ? 'Z' : 'T00:00Z')) / 864e5 + 2440587.5;
 const iso = jd => new Date(Math.round((jd - 2440587.5) * 1440) * 6e4).toISOString().slice(0, 16).replace('T', ' ');
@@ -65,10 +69,11 @@ function thin(rows, tolerance, longest) {
   return kept;
 }
 
-/** minutes since jd0, then places (km) and velocities (0.1 m/s), each as differences from the one before: small numbers. */
-function pack(kept) {
-  const jd0 = kept[0][0], cols = [kept.map(r => Math.round((r[0] - jd0) * 1440)), ...[1, 2, 3].map(c => kept.map(r => Math.round(r[c]))), ...[4, 5, 6].map(c => kept.map(r => Math.round(r[c] * 1e4)))];
-  return { jd0, cols: cols.map(c => c.map((v, k) => (k ? v - c[k - 1] : v))) };
+/** minutes since jd0, then places (km) and velocities (0.1 m/s), each as differences from the one before: small numbers.
+ *  unit: for slow paths close by, 0.001 makes it metres and 0.1 mm/s. */
+function pack(kept, unit = 1) {
+  const jd0 = kept[0][0], cols = [kept.map(r => Math.round((r[0] - jd0) * 1440)), ...[1, 2, 3].map(c => kept.map(r => Math.round(r[c] / unit))), ...[4, 5, 6].map(c => kept.map(r => Math.round((r[c] * 1e4) / unit)))];
+  return { jd0, ...(unit === 1 ? {} : { unit }), cols: cols.map(c => c.map((v, k) => (k ? v - c[k - 1] : v))) };
 }
 
 const closest = rows => rows.reduce((a, b) => (Math.hypot(b[1], b[2], b[3]) < Math.hypot(a[1], a[2], a[3]) ? b : a));
@@ -79,7 +84,7 @@ fs.mkdirSync(path.join(ROOT, 'public/data/missions'), { recursive: true });
 for (const m of MISSIONS) {
   const from = jdOf(m.from), to = jdOf(m.to), legs = [], [home, since] = m.orbit, start = since ? jdOf(since) : from;
   const points = (check[`sc${m.id}`] = []);
-  const test = (rows, body, n) => { for (let k = 1; k <= n; k++) { const r = rows[Math.floor((rows.length * k) / (n + 1))]; points.push([body, +r[0].toFixed(6), ...r.slice(1, 4).map(Math.round)]); } };
+  const test = (rows, body, n) => { for (let k = 1; k <= n; k++) { const r = rows[Math.floor((rows.length * k) / (n + 1))]; points.push([body, +r[0].toFixed(6), ...r.slice(1, 4).map(v => (m.unit && body === home ? +v.toFixed(3) : Math.round(v)))]); } };
   let way = null, last = to;
   if (since) {
     const rows = await table(m.id, '500@10', from, start + 60, 240);
@@ -95,11 +100,11 @@ for (const m of MISSIONS) {
   }
   {
     const rows = await table(m.id, `500@${CODE[home]}`, start, to, since ? 10 : 2);
-    const kept = thin(rows, near, 4);
+    const kept = thin(rows, m.unit ? r => Math.max(0.02, r * 1e-4) : near, 4);
     test(rows, home, 200);
     if (since) {
       const c = closest((await table(m.id, `500@${CODE[home]}`, jdOf(m.arrived) - 1, jdOf(m.arrived) + 2, 1)));
-      legs.push({ body: home, jd: +c[0].toFixed(5), km: Math.round(Math.hypot(c[1], c[2], c[3])), arrival: true, orbit: true, path: pack(kept) });
+      legs.push({ body: home, jd: m.at?.[0] ?? +c[0].toFixed(5), km: m.at?.[1] ?? Math.round(Math.hypot(c[1], c[2], c[3])), arrival: true, orbit: true, path: pack(kept, m.unit) });
     } else legs.push({ body: home, jd: start, km: 0, orbit: true, whole: true, path: pack(kept) });
     last = rows[rows.length - 1][0];
     console.log(m.name, home, rows.length, '→', kept.length);
@@ -108,12 +113,14 @@ for (const m of MISSIONS) {
     const c = closest(await table(m.id, '500@301', jdOf(m.moon), jdOf(m.moon) + 2, 1));
     legs.push({ body: 'moon', jd: +c[0].toFixed(5), km: Math.round(Math.hypot(c[1], c[2], c[3])) });
   }
+  legs.push(...(m.others ?? []));
+  if (m.others) legs.sort((a, b) => a.jd - b.jd);
   const hit = wiki.get(m);
   const file = path.join(ROOT, `public/data/missions/${m.file}.json`);
   fs.writeFileSync(file, JSON.stringify({ id: `sc${m.id}`, ...(way ? { way: pack(way) } : {}), legs: legs.map(l => l.path ?? null) }) + '\n');
   heads.push({ id: `sc${m.id}`, file: m.file, name: m.name, kind: m.kind, horizons: m.id, from, to: last, ended: m.ended, show: m.show, tour: m.file, wiki: hit && wikiLink(hit),
     passes: legs.map(({ path, ...l }) => l) });
-  console.log(m.name, 'way', way?.length, fs.statSync(file).size, legs.map(l => `${l.body} ${iso(l.jd)} ${l.km}`).join('; '));
+  console.log(m.name, 'way', way?.length, fs.statSync(file).size, legs.map(l => `${l.body ?? l.name} ${iso(l.jd)} ${l.km}`).join('; '));
 }
 fs.writeFileSync(path.join(ROOT, 'src/data/missions.json'), JSON.stringify(heads, null, 1) + '\n');
 fs.writeFileSync(path.join(ROOT, 'tests/missions-check.json'), '{\n' + Object.entries(check).map(([id, rows]) => `"${id}": [\n${rows.map(r => JSON.stringify(r)).join(',\n')}\n]`).join(',\n') + '\n}\n');

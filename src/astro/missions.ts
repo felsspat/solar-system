@@ -1,4 +1,4 @@
-// Missions that stayed at a planet or went to the Moon (Cassini, Juno, Artemis II): what they are comes with the page
+// Missions that stayed at a planet or went to the Moon (Cassini, Juno, Artemis II), or around a comet (Rosetta): what they are comes with the page
 // (src/data/missions.json), their paths only when needed (public/data/missions/, scripts/build-missions.mjs). Positions and velocities
 // at uneven times, dense where the path bends; between them a cubic curve that fits both (Hermite).
 import type { BodyData, WikiLink } from '../data/types';
@@ -11,6 +11,8 @@ import { J2000_JD, daysFromDate } from './time';
 /** cols: minutes since jd0; x, y, z in km; their velocities in 0.1 m/s; each the difference from the value before. */
 export interface PackedWay {
   jd0: number;
+  /** For slow paths close by: places in so many km, velocities in so many 0.1 m/s. */
+  unit?: number;
   cols: number[][];
 }
 export interface MissionFile {
@@ -33,7 +35,7 @@ export interface MissionHead {
   show?: string;
   tour: string;
   wiki?: WikiLink;
-  passes: { body: string; jd: number; km: number; arrival?: boolean; orbit?: boolean; whole?: boolean }[];
+  passes: { body?: string; /** Not one of our bodies. */ name?: string; jd: number; km: number; arrival?: boolean; orbit?: boolean; whole?: boolean }[];
 }
 
 /** Part of a mission's CraftInfo: whether its path is here yet, and how to get it. */
@@ -53,7 +55,7 @@ const DRAWN = 5;
 const ARRIVE = 20, PASS = 0.15;
 
 export function mission(p: PackedWay): SampledPath {
-  const sum = (c: number[]) => { let v = 0; return Float64Array.from(c, x => (v += x)); };
+  const sum = (c: number[], k: number) => { let v = 0; const f = k ? p.unit ?? 1 : 1; return Float64Array.from(c, x => (v += x) * f); };
   const [minutes, x, y, z, vx, vy, vz] = p.cols.map(sum);
   const t = minutes.map(m => p.jd0 - J2000_JD + m / 1440), n = t.length;
   const place = [x, y, z], speed = [vx, vy, vz];
@@ -85,7 +87,9 @@ export function mission(p: PackedWay): SampledPath {
 export function missionBodies(heads: MissionHead[], fetchFile: (file: string) => Promise<MissionFile | null>): BodyData[] {
   return heads.map(head => {
     const from = head.from - J2000_JD, to = head.to - J2000_JD;
-    const flybys = head.passes.map((p): Flyby => ({ body: p.body, days: p.jd - J2000_JD, km: p.km, arrival: p.arrival, orbit: p.orbit, whole: p.whole }));
+    const flybys = head.passes.map((p): Flyby => ({ body: p.body, name: p.name, days: p.jd - J2000_JD, km: p.km, arrival: p.arrival, orbit: p.orbit, whole: p.whole }));
+    /** Asked for a place before the path was here: with the clock stopped it would not ask again. */
+    let asked: SolarSystem | null = null;
     let way: SampledPath | null = null, loading: Promise<boolean> | null = null;
     const info: Mission = {
       ready: false, failed: false, ended: !!head.ended, show: head.show ? daysFromDate(Date.parse(head.show + 'Z')) : undefined, tour: head.tour,
@@ -97,6 +101,7 @@ export function missionBodies(heads: MissionHead[], fetchFile: (file: string) =>
         }
         if (f.way) craft.path = way = mission(f.way);
         f.legs.forEach((l, k) => { if (l) flybys[k].path = mission(l); });
+        if (asked) asked.days = NaN;
         return (info.ready = true);
       }),
     };
@@ -104,13 +109,15 @@ export function missionBodies(heads: MissionHead[], fetchFile: (file: string) =>
     const track = (days: number, system: SolarSystem): V3 | null => {
       if (!(days >= from && days <= to)) return null;
       if (!info.ready) {
+        asked = system;
         if (!info.failed) void info.load(); // not again and again by itself
         return null;
       }
       const far = way?.at(days) ?? null;
       const f = flybys.find(f => f.path && days >= f.path.from && days <= f.path.to);
-      if (!f) return far;
-      const here = add(system.place(system.get(f.body!)!), f.path!.at(days)!);
+      const centre = f && system.get(f.body!); // comets come after the start
+      if (!f || !centre) return far;
+      const here = add(centre.comet ? centre.comet.position(days) /* may come after us in this update */ : system.place(centre), f.path!.at(days)!);
       if (!far) return here;
       const u = Math.min(1, (days - f.path!.from) / (f.orbit ? ARRIVE : PASS), f.orbit ? 1 : (f.path!.to - days) / PASS), w = u * u * (3 - 2 * u);
       return add(scale(far, 1 - w), scale(here, w));

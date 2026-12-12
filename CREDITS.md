@@ -82,9 +82,14 @@
 
 ## 3D models (`public/models/`, `scripts/build-models.py`)
 
-- ISS (D, IGOAL), Hubble (A), James Webb (B), Voyager (B), Cassini–Huygens (A), Juno (A): **NASA 3D Resources**, https://github.com/nasa/NASA-3D-Resources, "free and
+- ISS (D, IGOAL), Hubble (A), James Webb (B), Voyager (B), Cassini–Huygens (A), Juno (A), Rosetta: **NASA 3D Resources**, https://github.com/nasa/NASA-3D-Resources, "free and
   without copyright"; reduced, the ISS mirrored back (the file is the wrong way round). No endorsement by NASA is implied.
-- Tiangong: built for this page from published sizes.
+- Tiangong, Orion: built for this page from published sizes.
+- Nucleus of comet 67P/Churyumov–Gerasimenko (`67p.glb`) and its rotation (`src/data/nuclei.json`), made by `scripts/build-nucleus.py`:
+  SPICE kernels of ESA's Rosetta mission, https://naif.jpl.nasa.gov/pub/naif/ROSETTA/ (ESA SPICE Service and NAIF/JPL). Shape model from
+  pictures of the OSIRIS cameras, stereophotoclinometry by LAM and PSI: L. Jorda et al. (2016), "The global shape, density and rotation of
+  Comet 67P/Churyumov-Gerasimenko from preperihelion Rosetta/OSIRIS observations", Icarus 277, 257,
+  https://doi.org/10.1016/j.icarus.2016.05.002. Credit: ESA/Rosetta/MPS for OSIRIS Team MPS/UPD/LAM/IAA/SSO/INTA/UPM/DASP/IDA.
 - Decoder for the compressed models (`public/draco/`): Draco, Google, Apache-2.0 (as shipped with three.js).
 
 ## Spacecraft (`public/data/spacecraft.json`, `scripts/build-satellites.mjs`)
@@ -96,7 +101,7 @@
 - Brightness of some satellites: Mike McCants, quicksat.mag, https://www.mmccants.org/programs/index.html; Tiangong: Wikipedia.
 - Space probes and Webb/Euclid/Roman: JPL Horizons, NASA/JPL Solar System Dynamics, https://ssd.jpl.nasa.gov/horizons/
   (state vectors every 2 days, Parker Solar Probe every 6 hours, Hera at Didymos every 2 hours, 2020–2035).
-- Cassini, Juno, Artemis II (`public/data/missions/`, `scripts/build-missions.mjs`): JPL Horizons.
+- Cassini, Juno, Artemis II, Rosetta (`public/data/missions/`, `scripts/build-missions.mjs`): JPL Horizons.
 - Places of the moons (`scripts/fit-moons.mjs`): mean orbits of JPL's table fitted to JPL Horizons, 2000–2031.
 - Cloud of asteroids (`public/data/belt.json`, `scripts/build-belt.mjs`): JPL Small-Body Database.
 - Comets and interstellar objects (`public/data/comets.json`, `scripts/build-comets.mjs`): JPL Horizons (osculating

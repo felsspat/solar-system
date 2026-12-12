@@ -506,6 +506,91 @@
       ]
     },
     {
+      "id": "rosetta",
+      "icon": "🦆",
+      "title": { "de": "Rosetta: zwei Jahre bei einem Kometen", "en": "Rosetta: two years with a comet" },
+      "intro": { "de": "Zehn Jahre Anflug, die erste Landung auf einem Kometen und ein Ende auf seiner Oberfläche.", "en": "Ten years on the way, the first landing on a comet and an end on its surface." },
+      "stops": [
+        {
+          "title": { "de": "Zehn Jahre Anlauf", "en": "Ten years to get there" },
+          "date": "2009-11-13T07:45Z",
+          "target": "body=sc-226",
+          "dist": 2000000000,
+          "from": "above",
+          "text": {
+            "de": "Am 2. März 2004 startet die europäische Sonde Rosetta. Ihr Ziel ist der Komet Tschurjumow-Gerassimenko. Um so schnell zu werden wie er, holt sie dreimal an der Erde und einmal am Mars Schwung. Hier fliegt sie zum letzten Mal an der Erde vorbei, in rund 2500 km Höhe. Auf dem letzten Stück ist die Sonne so fern, dass Rosetta 31 Monate lang abgeschaltet schläft.",
+            "en": "On 2 March 2004 the European probe Rosetta is launched. Its goal is comet Churyumov–Gerasimenko. To become as fast as the comet it gathers speed three times at the Earth and once at Mars. Here it passes the Earth for the last time, at a height of about 2,500 km. On the last stretch the Sun is so far away that Rosetta sleeps, switched off, for 31 months."
+          }
+        },
+        {
+          "title": { "de": "Ein Komet wie eine Badeente", "en": "A comet like a rubber duck" },
+          "date": "2014-08-06T09:06Z",
+          "target": "body=churyumov-gerasimenko",
+          "dist": 13,
+          "yaw": 40,
+          "pitch": 20,
+          "text": {
+            "de": "6. August 2014: Rosetta ist da, 100 km vor dem Ziel. Schon beim Anflug staunen alle: Der Kern ist keine Kartoffel, sondern sieht aus wie eine Badeente, mit Kopf, Hals und Körper. Wahrscheinlich sind hier vor Milliarden Jahren zwei Kometen sanft zusammengestoßen und aneinander haften geblieben. Er ist etwa 5 km lang und dreht sich einmal in 12,4 Stunden.",
+            "en": "6 August 2014: Rosetta is there, 100 km from its goal. Everyone was amazed already during the approach: the nucleus is no potato, it looks like a rubber duck, with head, neck and body. Most likely two comets bumped gently into each other here billions of years ago and stuck together. It is about 5 km long and turns once in 12.4 hours."
+          }
+        },
+        {
+          "title": { "de": "Kreise im Schritttempo", "en": "Circling slower than a walk" },
+          "date": "2014-09-16T00:00Z",
+          "until": "2014-10-25T00:00Z",
+          "rate": 4,
+          "target": "body=churyumov-gerasimenko",
+          "dist": 110,
+          "yaw": 50,
+          "pitch": 35,
+          "text": {
+            "de": "Der Komet zieht so schwach, dass Rosetta ihn in 30 km Abstand mit nur 16 Zentimetern pro Sekunde umkreist, viel langsamer als ein Fußgänger. Eine Runde dauert etwa zwei Wochen. Im Oktober kommt sie bis auf 10 km an die Mitte heran und sucht einen Landeplatz.",
+            "en": "The comet pulls so weakly that Rosetta circles it at 30 km with only 16 centimetres per second, much slower than someone walking. One round takes about two weeks. In October it comes to within 10 km of the centre and looks for a place to land."
+          }
+        },
+        {
+          "title": { "de": "Philae landet, dreimal", "en": "Philae lands, three times" },
+          "date": "2014-11-12T08:35Z",
+          "until": "2014-11-12T15:34Z",
+          "rate": 2,
+          "target": "body=churyumov-gerasimenko",
+          "dist": 75,
+          "yaw": 40,
+          "pitch": 25,
+          "text": {
+            "de": "12. November 2014: Gut 22 km vor dem Kometen lässt Rosetta das Landegerät Philae los. Sieben Stunden lang fällt es. Es trifft genau, aber die Harpunen zünden nicht: Philae prallt ab, fliegt fast zwei Stunden lang in hohem Bogen weiter, setzt noch einmal auf und bleibt im Schatten einer Klippe liegen. Gut zwei Tage lang sendet es Daten, dann ist die Batterie leer. Philaes Weg haben wir nicht in den Daten, die Linie ist Rosettas.",
+            "en": "12 November 2014: a good 22 km from the comet Rosetta lets go of the lander Philae. It falls for seven hours. It hits the right spot, but the harpoons do not fire: Philae bounces, flies on in a high arc for almost two hours, touches down again and comes to rest in the shadow of a cliff. It sends data for a good two days, then its battery is empty. Philae's path is not in our data; the line is Rosetta's."
+          }
+        },
+        {
+          "title": { "de": "Der Komet wacht auf", "en": "The comet wakes up" },
+          "date": "2015-06-15T00:00Z",
+          "until": "2015-10-01T00:00Z",
+          "rate": 5,
+          "target": "body=churyumov-gerasimenko",
+          "dist": 45000000,
+          "text": {
+            "de": "Je näher die Sonne kommt, desto mehr Eis wird zu Gas und reißt Staub mit. Am 13. August 2015 ist der Komet der Sonne am nächsten, mit 186 Millionen km etwas weiter weg als die Erde. Vor lauter Staub verirren sich Rosettas Sternkameras, sie muss auf Hunderte Kilometer Abstand gehen. Das ausströmende Gas schiebt den Kern an: Danach dreht er sich 21 Minuten schneller als vorher.",
+            "en": "The closer the Sun, the more ice turns to gas and carries dust along. On 13 August 2015 the comet is closest to the Sun, at 186 million km a little farther than the Earth. There is so much dust that Rosetta's star cameras lose their way, and it has to keep hundreds of kilometres away. The gas streaming off pushes the nucleus round: afterwards one turn takes 21 minutes less than before."
+          }
+        },
+        {
+          "title": { "de": "Landung zum Schluss", "en": "A landing to finish" },
+          "date": "2016-09-30T08:40Z",
+          "until": "2016-09-30T10:39Z",
+          "rate": 2,
+          "target": "body=churyumov-gerasimenko",
+          "dist": 14,
+          "yaw": 25,
+          "pitch": 20,
+          "text": {
+            "de": "Der Komet entfernt sich wieder von der Sonne, der Strom wird knapp. Darum lassen die Forscher Rosetta am 30. September 2016 selbst auf ihm aufsetzen, so schnell wie ein gemütlicher Spaziergang. Bis zuletzt schickt sie Bilder. Um 10:39 Uhr UTC ist Schluss. In unserer Rechnung, mit der vermessenen Form, Drehung und Bahn, trifft sie in dieser Minute genau auf die Oberfläche.",
+            "en": "The comet is moving away from the Sun again, and power is running short. So on 30 September 2016 the researchers let Rosetta itself touch down on it, as slowly as a gentle stroll. It sends pictures to the very last. At 10:39 UTC it is over. In our computation, with the measured shape, rotation and path, it meets the surface in exactly that minute."
+          }
+        }
+      ]
+    },
+    {
       "id": "artemis-2",
       "icon": "🧑‍🚀",
       "title": {"de": "Artemis II: Menschen am Mond", "en": "Artemis II: people at the Moon"},

@@ -214,7 +214,7 @@
     // 3D models of spacecraft, loaded by their button.
     if (touch === 'models' || touch === '1') {
       app.paused = false;
-      for (const id of touch === '1' ? ['sat-25544'] : ['sat-25544', 'sat-48274', 'sat-20580', 'sc-170', 'sc-31', 'sc-82', 'sc-61', 'sc-1024']) {
+      for (const id of touch === '1' ? ['sat-25544'] : ['sat-25544', 'sat-48274', 'sat-20580', 'sc-170', 'sc-31', 'sc-82', 'sc-61', 'sc-1024', 'sc-226']) {
         app.setFocus({ type: 'body', body: app.system.get(id) });
         await wait(4500);
         const button = $('#info .clouds'), t0 = performance.now();
@@ -231,7 +231,8 @@
         await wait(400);
         button.click();
         await wait(4600);
-        say('back to the whole orbit', !app.modelShown && app.controls.distance > 1000, `${app.controls.distance.toExponential(1)} km`);
+        say('back to the whole orbit', !app.modelShown && app.controls.distance > 100, // Rosetta: 30 km from its comet
+          `${app.controls.distance.toExponential(1)} km`);
       }
       if (touch === 'models') {
         console.log('RESULT\n' + out.textContent + 'done');

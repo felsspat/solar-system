@@ -28,6 +28,7 @@ import { MilkyWay } from './background';
 import { BodyView, TEXTURE_BASE, sharpNeeded } from './bodies';
 import { BeltView } from './belt';
 import { CometOrbit, CometTail } from './comets';
+import { LagrangeLines } from './lagrange';
 import { relative, toThree } from './convert';
 import { CRAFT_MODELS, ModelView, bestSide, modelDistance } from './models';
 import { OrbitCamera, anglesOf } from './controls';
@@ -77,7 +78,7 @@ const PLAY_S = 18, REST_S = 2.5;
 /** Seconds for a flare of about two hours. */
 const FLARE_S = 26;
 /** A mission around a planet: so many days of its path back and ahead (all of it would be a ball of yarn). */
-const ORBITS_SHOWN = [150, 40];
+const ORBITS_SHOWN = [150, 40], AT_COMET = [30, 10];
 /** Nearer than this (km) a spacecraft is shown as its model. */
 const MODEL_NEAR = 5;
 const PLANET_IDS = ['mercury', 'venus', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune'];
@@ -256,11 +257,13 @@ export class App {
     for (const { body, orbit, tail } of this.comets) {
       const pos = this.system.pos[body.index];
       const shown = this.bodyShown(body);
-      tail.update(this.days, pos, this.origin, this.focalPx * this.renderer.getPixelRatio(), shown);
+      // Right at the nucleus the picture would be nothing but haze: there it fades.
+      const near = Math.min(1, Math.max(0, Math.log10(this.distanceFromCamera(pos) / 100) / 3));
+      tail.update(this.days, pos, this.origin, this.focalPx * this.renderer.getPixelRatio(), shown && near > 0, near);
       orbit.line.visible = false;
       // Unchosen: only a hint, and only when looking at the planets' region or farther.
       const strength = body === chosen ? 0.8 : 0.12 * this.zoomFit(4 * AU_KM);
-      if (shown && this.settings.orbits && strength > 0.01) orbit.update(body.comet!.conicAt(this.days), pos, this.origin, strength);
+      if (shown && this.settings.orbits && strength > 0.01 && this.distanceFromCamera(pos) > 5000 /* it would run through the nucleus */) orbit.update(body.comet!.conicAt(this.days), pos, this.origin, strength);
     }
   }
 
@@ -613,6 +616,13 @@ export class App {
       if (instant) this.controls.setAngles(yaw, pitch);
       else this.controls.turnTo(yaw, pitch);
     }
+    if (t.type === 'body' && (t.body.lagrange?.point ?? 0) >= 3 && !view.from) {
+      // Down on the plane of the five points, or their lines would lie on one another; from outside, the others behind it.
+      const out = sub(this.system.pos[t.body.index], this.system.pos[this.system.get(t.body.lagrange!.of)!.parentBody!.index]);
+      const yaw = Math.atan2(out[1], out[0]);
+      if (instant) this.controls.setAngles(yaw, 1.0);
+      else this.controls.turnTo(yaw, 1.0);
+    }
     if (view.from) {
       const yaw = Math.atan2(view.from[1], view.from[0]), pitch = Math.asin(view.from[2] / length(view.from));
       if (instant) this.controls.setAngles(yaw, pitch);
@@ -755,6 +765,7 @@ export class App {
     if (this.sky) {
       for (const c of this.comets) c.orbit.line.visible = false;
       if (this.belt) this.belt.points.visible = false;
+      if (this.lagrangeLines) this.lagrangeLines.lines.visible = false;
       this.skyFrame(dt);
       return;
     }
@@ -1086,6 +1097,12 @@ export class App {
     this.setFocus(this.focus, instant, { dist: modelDistance(v.model), from: bestSide(b, v.model, this.system) });
     return true;
   }
+  /** Flies close to a comet's nucleus, to its day side. */
+  showNucleus(b: Body) {
+    const sun = normalize(scale(this.system.pos[b.index], -1));
+    this.setFocus({ type: 'body', body: b }, false, { dist: 14, from: normalize(add(sun, scale(normalize(cross([0, 0, 1], sun)), 0.8))) });
+  }
+
   /** The chosen spacecraft is looked at as a model now. */
   get modelShown(): boolean {
     return this.focus.type === 'body' && !!this.models.get(this.focus.body)?.group.visible;
@@ -1112,7 +1129,21 @@ export class App {
     return line;
   }
 
+  /** Between the points of the pair, while one of them is chosen. */
+  private lagrangeLines?: LagrangeLines;
+  private updateLagrangeLines() {
+    const of = this.focus.type === 'body' && this.settings.orbits ? this.focus.body.lagrange?.of : undefined;
+    if (!of) {
+      if (this.lagrangeLines) this.lagrangeLines.lines.visible = false;
+      return;
+    }
+    if (!this.lagrangeLines) this.scene.add((this.lagrangeLines = new LagrangeLines(KIND_LABEL_COLOR.lagrange)).lines);
+    const small = this.system.get(of)!, place = (b: Body) => this.system.pos[b.index];
+    this.lagrangeLines.update([place(small.parentBody!), ...[1, 2, 3, 4, 5].map(k => place(this.system.get(`${of}-l${k}`)!)), place(small)], this.origin);
+  }
+
   private updatePaths() {
+    this.updateLagrangeLines();
     for (const l of this.paths.values()) l.hide();
     if (!this.settings.orbits) return;
     const { pos, rel } = this.system;
@@ -1146,8 +1177,8 @@ export class App {
     const { near, centre } = b.craft!;
     const fly = flybyNow(b, this.days);
     if (fly) {
-      const planet = this.system.get(fly.body!)!, long = fly.orbit && !fly.whole;
-      this.pathLine(b.id + '-fly', fly.path!.xyz.length / 3).update(fly.path!, long ? this.days - ORBITS_SHOWN[0] : fly.path!.from, long ? this.days + ORBITS_SHOWN[1] : fly.path!.to, this.days, pos[b.index], pos[planet.index], this.origin);
+      const planet = this.system.get(fly.body!)!, long = fly.orbit && !fly.whole, [back, ahead] = planet.comet ? AT_COMET : ORBITS_SHOWN;
+      this.pathLine(b.id + '-fly', fly.path!.xyz.length / 3).update(fly.path!, long ? this.days - back : fly.path!.from, long ? this.days + ahead : fly.path!.to, this.days, pos[b.index], pos[planet.index], this.origin);
       // Close up only that one: the coarse path around the Sun misses the planet.
       if (this.controls.distance < 5e7) return;
     }

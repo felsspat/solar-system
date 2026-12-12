@@ -1,17 +1,18 @@
 """3D models of spacecraft → public/models/<name>.glb (Draco, WebP). Once by hand; the result is in git.
 
 NASA 3D Resources (github.com/nasa/NASA-3D-Resources, "free and without copyright"): ISS (D, IGOAL), Hubble (A), James Webb (B),
-Voyager (B), Cassini–Huygens (A), Juno (A); loaded once into .cache/models. Tiangong and Orion are built here from their published sizes
-(no free models were found).
+Voyager (B), Cassini–Huygens (A), Juno (A), Rosetta; loaded once into .cache/models. Tiangong and Orion are built here from their published sizes
+(no free models were found). The nucleus of comet 67P: shape from scripts/build-nucleus.py, in km, axes as three.js wants them after export.
 
-Run from the project's folder:  blender -b --factory-startup -P scripts/build-models.py -- [iss hubble webb voyager tiangong cassini juno orion]
+Run from the project's folder:  blender -b --factory-startup -P scripts/build-models.py -- [iss hubble webb voyager tiangong cassini juno orion rosetta nucleus]
 
 Every model in metres, in axes the page turns into place (src/view/models.ts). Here in Blender:
   stations: +X the way they fly, +Z away from the Earth, +Y to port (left).
   hubble:   +Z the way it looks.   webb: −Z towards the Sun, −Y the way it looks.   voyager, cassini, juno: +Z the way the dish points.
+  rosetta: −Z the way the cameras look, wings along Y with the cells towards +Z.
   orion: +Z the way the capsule's tip points (away from the Sun while coasting).
 Solar wings are nodes of their own: `alpha_*` turn around the truss (Y), in them `beta_<where the cells look: pY, mY, pZ>_*` around
-their length (X). `until_<date>`: shown only before that day (Huygens).
+their length (X). `until_<date>`: shown only before that day (Huygens, Philae; `_<hhmm>` UTC may follow).
 """
 import math
 import os
@@ -24,6 +25,7 @@ import bmesh
 import bpy
 import numpy as np
 from mathutils import Matrix, Vector
+from mathutils.bvhtree import BVHTree
 
 ROOT = os.getcwd()
 CACHE, OUT = os.path.join(ROOT, '.cache', 'models'), os.path.join(ROOT, 'public', 'models')
@@ -35,6 +37,7 @@ FILES = {
     'voyager-b': 'Voyager Probe (B)/Voyager Probe (B).glb',
     'cassini-a': 'Cassini-Huygens (A)/Cassini-Huygens (A).glb',
     'juno-a': 'Juno (A)/Juno (A).glb',
+    'rosetta': 'Rosetta/Rosetta.glb',
 }
 
 
@@ -296,6 +299,56 @@ def juno():
     export('juno')
 
 
+def rosetta():
+    """In metres already. The file: wings along X, cells towards −Y, cameras +Y, dish up: turned so that the cameras look down."""
+    objects = without_root(load('rosetta'))
+    settle(objects, Matrix(((0, 0, 1, 0), (1, 0, 0, 0), (0, -1, 0, 0), (0, 0, 0, 1))))
+    for m in list(bpy.data.materials):
+        plain(m, lambda i: 1024)
+    wings = [o for o in objects if o.name.startswith('panels')]
+    lander = [o for o in objects if o.name.startswith('lander') or o.name == 'vents.004']
+    join([o for o in objects if o not in wings and o not in lander], 'body')
+    join(lander, 'until_2014-11-12_0835')  # Philae, set free then
+    axis = middle(wings[0])
+    alpha = node('alpha_wings', (axis.x, 0, axis.z))
+    for k, o in enumerate(wings):
+        hang(o, alpha)
+        o.name = f'wing_{k}'
+    export('rosetta')
+
+
+def nucleus():
+    """67P as measured; how much sky every point sees (ambient occlusion) as its brightness: the waist between the two halves lies deep."""
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    bpy.ops.wm.obj_import(filepath=os.path.join(CACHE, '67p.obj'), forward_axis='Y', up_axis='Z')
+    o = bpy.context.selected_objects[0]
+    o.name = '67p'
+    o.data.shade_smooth()
+    o.data.materials.clear()
+    m = bpy.data.materials.new('nucleus')
+    o.data.materials.append(m)
+    tree = BVHTree.FromObject(o, bpy.context.evaluated_depsgraph_get())
+    rng = np.random.default_rng(1)
+    dirs = rng.normal(size=(160, 3))
+    dirs /= np.linalg.norm(dirs, axis=1)[:, None]
+    seen = []
+    for v in o.data.vertices:
+        n = np.array(v.normal)
+        d = dirs * np.sign(dirs @ n)[:, None]
+        w = d @ n
+        free = [tree.ray_cast(v.co + v.normal * 0.01, Vector(x))[0] is None for x in d]
+        seen.append(float((w * free).sum() / w.sum()))
+    layer = o.data.color_attributes.new('Color', 'FLOAT_COLOR', 'POINT')
+    for k, s in enumerate(seen):
+        layer.data[k].color = (s, s, s, 1)
+    nodes = m.node_tree.nodes
+    c = nodes.new('ShaderNodeVertexColor')
+    c.layer_name = 'Color'
+    m.node_tree.links.new(c.outputs['Color'], next(n for n in nodes if n.type == 'BSDF_PRINCIPLED').inputs['Base Color'])
+    print('MODEL 67p: sky seen', round(min(seen), 2), 'to', round(max(seen), 2))
+    export('67p')
+
+
 # ---------- built from published sizes ----------
 def kit():
     """Tools and materials for models of our own."""
@@ -511,6 +564,6 @@ def orion():
 
 
 wanted = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
-for f in (iss, hubble, webb, voyager, tiangong, cassini, juno, orion):
+for f in (iss, hubble, webb, voyager, tiangong, cassini, juno, orion, rosetta, nucleus):
     if not wanted or f.__name__ in wanted:
         f()

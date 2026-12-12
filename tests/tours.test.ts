@@ -81,6 +81,21 @@ describe('guided tours', () => {
     expect(system.get('charon')!.radius! / system.get('pluto')!.radius!).toBeCloseTo(0.5, 1);
   });
 
+  it('tell the truth about Rosetta', () => {
+    const comet = 'churyumov-gerasimenko', { nucleus } = system.get(comet)!.comet!;
+    expect(gap('sc-226', 'earth', '2009-11-13T07:45Z') - 6378).toBeCloseTo(2500, -2);
+    expect(gap('sc-226', comet, '2014-08-06T09:06Z')).toBeCloseTo(105, -1);
+    expect(gap('sc-226', comet, '2014-11-12T08:35Z')).toBeCloseTo(22.5, 0);
+    const days = Array.from({ length: 40 }, (_, k) => day('2014-09-16T00:00Z') + k);
+    const far = days.map(d => { system.update(d); return length(sub(system.pos[system.get('sc-226')!.index], system.pos[system.get(comet)!.index])); });
+    expect(far[0]).toBeCloseTo(29, -1);
+    expect(Math.min(...far)).toBeLessThan(10.5);
+    expect(gap(comet, 'sun', '2015-08-13T00:00Z') / 1e6).toBeCloseTo(186, 0);
+    expect(gap('sc-226', comet, '2015-08-13T00:00Z')).toBeGreaterThan(200);
+    expect((nucleus!.period(day('2014-09-01T00:00Z')) - nucleus!.period(day('2016-09-01T00:00Z'))) * 60).toBeCloseTo(21, 0);
+    expect(gap('sc-226', comet, '2016-09-30T10:39Z')).toBeLessThan(2.1);
+  });
+
   it('tell the truth about Cassini, Juno and Artemis II', () => {
     const closest = (id: string, at: string, iso: string) => Math.min(...Array.from({ length: 241 }, (_, k) => gap(id, at, new Date(Date.parse(iso) + (k - 120) * 60e3).toISOString())));
     expect(Math.round((closest('sc-82', 'saturn', '2004-07-01T02:40Z') - 60268) / 1000)).toBe(20);

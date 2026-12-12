@@ -40,6 +40,7 @@ export function targetPosition(t: Target, system: SolarSystem, days: number): V3
 
 /** Radius in km (for the closest the camera may come); small default when unknown. */
 export function targetRadius(t: Target): number {
+  if (t.type === 'body' && t.body.comet?.nucleus) return 2.7; // not a ball: its farthest point
   if (t.type === 'body') return t.body.radiusEq ?? t.body.radius ?? 1;
   if (t.type === 'star') return (t.star.radius ?? 1) * SUN_RADIUS_KM;
   return planetRadius(t.planet)?.km ?? 6000;
@@ -54,9 +55,9 @@ export function arrivalDistance(t: Target, system: SolarSystem, days: number): n
   if (t.type === 'body' && t.body.kind === 'star') return 40 * AU_KM;
   // Spacecraft: near the Earth the Earth in view; far out a wide look around.
   if (t.type === 'body' && t.body.lagrange) {
-    // Far enough to see the point with its planet (L3–L5 are far from it: show the arc of the orbit).
+    // Far enough to see the point with its planet (L3–L5 are far from it: the lines between all five).
     const d = length(sub(system.pos[t.body.index], system.pos[system.get(t.body.lagrange.of)!.index]));
-    return d * (t.body.lagrange.point <= 2 ? 3 : 1.3);
+    return d * (t.body.lagrange.point <= 2 ? 3 : 3.4);
   }
   // At a small body: its path there (tens of km) in view.
   if (t.type === 'body' && t.body.craft?.near?.at(days)) return Math.max(5, length(system.rel[t.body.index]) * 4);

@@ -445,6 +445,17 @@ export class Ui {
     if (f.type === 'body' && f.body.id === 'earth' && this.app.cloudHours.length > 1) box.append(this.cloudButton());
     if (f.type === 'body' && f.body.id === 'earth' && this.app.aurora) box.append(this.auroraButton());
     if (f.type === 'body' && CRAFT_MODELS[f.body.id]) box.append(this.modelButton(f.body));
+    if (f.type === 'body' && f.body.comet?.nucleus) {
+      const b = f.body, near = el('button', { class: 'item clouds' }, t('comet.showNucleus', { mb: fmt(b.comet!.nucleus!.mb) }));
+      let close = false;
+      near.addEventListener('click', () => (close ? this.app.setFocus({ type: 'body', body: b }) : this.app.showNucleus(b)));
+      this.cloudTick = () => {
+        const now = this.app.controls.distance < 1000;
+        if (now !== close) near.textContent = now ? t('comet.showTail') : t('comet.showNucleus', { mb: fmt(b.comet!.nucleus!.mb) });
+        close = now;
+      };
+      box.append(near);
+    }
     const tour = f.type === 'body' && TOURS.find(x => x.id === f.body.craft?.mission?.tour);
     if (tour) {
       const go = el('button', { class: 'item clouds' }, `▶ ${t('craft.tour', { n: String(tour.stops.length) })}`);
@@ -550,7 +561,7 @@ export class Ui {
       const own = ['earth', 'jupiter', 'moon'].includes(of); // texts of their own
       const key = own ? `${of}.l${point}` : point >= 4 && massShare(small) > MU_STABLE ? 'unstable' : `l${point}`;
       const names = { primary: bodyName(small.parentBody!), body: bodyName(small) };
-      return [t('lagrange.note.general', names), t(`lagrange.note.${key}`, names)];
+      return [t('lagrange.note.general', names), t(`lagrange.note.${key}`, names), t('lagrange.noteLines', names)];
     }
     if (b.kind === 'hypothetical') return [t('hypo.note'), ...(b.assumed ?? []).map(a => t(`hypo.assumed.${a}`))];
     if (b.craft?.rover) {
@@ -561,7 +572,7 @@ export class Ui {
     if (b.craft?.epoch) return [t('craft.noteSgp4')];
     if (b.craft?.mission) {
       const m = b.craft.mission;
-      return [t(m.ended ? 'craft.noteEnded' : 'craft.noteRunning', { from: dateText(b.craft.from!), to: dateText(b.craft.to!) }), t(b.craft.path ? 'craft.noteMission' : 'craft.noteMoonTrip')];
+      return [t(m.ended ? 'craft.noteEnded' : 'craft.noteRunning', { from: dateText(b.craft.from!), to: dateText(b.craft.to!) }), t(b.id === 'sc-226' ? 'craft.noteComet' : b.craft.path ? 'craft.noteMission' : 'craft.noteMoonTrip')];
     }
     if (b.craft) {
       const source = t('craft.noteHorizons', { from: dateText(b.craft.from!), to: dateText(b.craft.to!) });
@@ -569,13 +580,14 @@ export class Ui {
       return b.id === 'sc-91' ? [t('craft.noteHera'), source, t('craft.noteNear', { name: bodyName(b.parentBody!), from: dateText(b.craft.near!.from) })] : [line, source];
     }
     if (b.radius == null) out.push(t('note.noSize'));
-    else if (!b.texture && b.kind !== 'star') out.push(t('note.noTexture'));
+    else if (!b.texture && b.kind !== 'star' && !b.comet?.nucleus) out.push(t('note.noTexture'));
     if (b.kind === 'moon') out.push(t(b.id === 'moon' ? 'note.moonTheory' : 'note.meanElements'));
     if (b.id === 'earth') out.push(t('note.clouds'));
     if (b.id === 'earth' && this.app.aurora) out.push(t('note.aurora'));
     if (b.id === 'sun') out.push(t('note.sun'), t('note.sunFlares'));
     if (RINGS[b.id]) out.push(t('note.rings'));
     if (b.comet) {
+      if (b.comet.nucleus) out.push(t('comet.noteNucleus'), t(b.comet.nucleus.measured(this.app.days) ? 'comet.noteTurn' : 'comet.noteTurnAssumed'));
       if (b.comet.interstellar) out.push(t('comet.noteInterstellar'));
       out.push(t('comet.noteOrbit'));
       if (b.comet.m1 != null) out.push(t('comet.noteTail'));
@@ -723,8 +735,10 @@ export class Ui {
           const fly = b.craft.mission && flybyNow(b, app.days);
           if (fly) {
             const planet = app.system.get(fly.body!)!, { path } = fly, d = Math.min(path!.to - 1e-4, Math.max(path!.from + 1e-4, app.days));
-            rows.push([t('craft.over', { name: bodyName(planet) }), fmtDistance(length(sub(p, app.system.pos[planet.index])) - (planet.radiusEq ?? planet.radius ?? 0))]);
-            rows.push([t('craft.speed', { name: bodyName(planet) }), `${fmt(length(sub(path!.at(d + 1e-4)!, path!.at(d - 1e-4)!)) / 17.28, 3)} km/s`]);
+            const off = length(sub(p, app.system.pos[planet.index]));
+            rows.push(planet.comet ? [t('craft.distCentre', { name: bodyName(planet) }), fmtDistance(off)] : [t('craft.over', { name: bodyName(planet) }), fmtDistance(off - (planet.radiusEq ?? planet.radius ?? 0))]);
+            const speed = length(sub(path!.at(d + 1e-4)!, path!.at(d - 1e-4)!)) / 17.28;
+            rows.push([t('craft.speed', { name: bodyName(planet) }), speed < 0.1 ? `${fmt(speed * 1000, 2)} m/s` : `${fmt(speed, 3)} km/s`]);
           }
           distRows(p);
         }
@@ -778,6 +792,7 @@ export class Ui {
       }
       if (b.pole) rows.push([t('fact.rotation'), fmtDuration(360 / Math.abs(b.pole.wd)) + (b.pole.wd < 0 ? ` (${t('fact.retrograde')})` : '')]);
       else if (b.locked) rows.push([t('fact.rotation'), t('fact.locked')]);
+      else if (b.comet?.nucleus) rows.push([t('fact.rotation'), `${fmt(b.comet.nucleus.period(app.days), 4)} h`]);
       else if (b.rotationHours) rows.push([t('fact.rotation'), fmtDuration(b.rotationHours / 24)]);
       // Where a proposed planet is now is unknown: no distances.
       if (b.kind !== 'star' && b.kind !== 'hypothetical') distRows(app.system.pos[b.index]);

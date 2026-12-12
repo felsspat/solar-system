@@ -106,19 +106,20 @@ pictures of the article (REST `page/media-list`).
 - `src/astro/lagrange.ts`: five points (kind `lagrange`, id `<body>-l1` … `-l5`) for every body whose mass and parent's mass
   are known. Shown for the chosen body always (also when one of its points, or what is there, is chosen); the switch
   `lagrange` (off by default) shows those of all planets with the Sun. Earth, Jupiter and the Moon have texts of their own.
+  A chosen point draws the lines between all five (`src/view/lagrange.ts`).
   Checked: Webb, Hektor, Saturn's trojan moons (`tests/lagrange.test.ts`).
 
 ## 3D models of spacecraft
 
-- `blender -b --factory-startup -P scripts/build-models.py -- [iss hubble webb voyager tiangong cassini juno orion]` (Windows Blender, once by hand) →
+- `blender -b --factory-startup -P scripts/build-models.py -- [iss hubble webb voyager tiangong cassini juno orion rosetta nucleus]` (Windows Blender, once by hand) →
   `public/models/*.glb` (Draco; decoder in `public/draco/`). Metres; axes and node names (`alpha_*`, `beta_*` = solar wings): see its head.
   Lessons: NASA's ISS file is mirrored ("JAPAN" backwards); weld points before simplifying, and simplify only small parts (hulls and
-  radiators warp). Tiangong and Orion are our own, built in the script. `until_<date>` nodes disappear on that day (Huygens).
+  radiators warp). Tiangong and Orion are our own, built in the script. `until_<date>` nodes disappear on that day (Huygens, Philae).
 - `src/astro/attitude.ts` (pure, tested): stations underside down, wings to the Sun, Earth's shadow; Webb, Voyager, Hubble, Cassini, Juno (spins), Orion by axis, the
   turn around it is assumed (the info panel says so). `src/view/models.ts`: table `CRAFT_MODELS`, loaded on the button or within 5 km.
 - `?model=1#body=sat-25544`; pictures of the ISS need `BUDGET=60000 tools/screenshot.sh …`. `tools/touch-test.sh models` tries them all.
 
-## Missions (Cassini, Juno, Artemis II)
+## Missions (Cassini, Juno, Artemis II, Rosetta)
 
 - `node scripts/build-missions.mjs` (once by hand) → `src/data/missions.json` (what they are, in the page), `public/data/missions/*.json` (paths, loaded only
   when chosen or when the clock is within their time), `tests/missions-check.json`. Uneven samples with velocities, Hermite between them (`src/astro/missions.ts`):
@@ -126,6 +127,11 @@ pictures of the article (REST `page/media-list`).
 - A finished mission chosen at another time moves the clock to its `show` time (`app.onJump`, with a message). Each has a tour (`tour` = its id in
   `tours.json`), started by the button in the info panel; `app.pathOf` draws its path during the tour also when a planet is in the middle.
 - Juno's predicted path ends in September 2028; run the script again now and then.
+
+- **Rosetta** is counted from the comet (its file waits for `comets.json`), in metres (`unit`). The nucleus: `scripts/build-nucleus.py` (WSL, venv
+  `~/.venvs/spice` with spiceypy, `python3 -I`; once by hand) → `src/data/nuclei.json` (axis, angles every 4 days 2014–2016, read by `src/astro/nucleus.ts`),
+  `.cache/models/67p.obj` → `build-models.py -- nucleus` → `public/models/67p.glb` (km), which replaces the ball in `BodyView`. Check: at 10:39 UTC
+  on 30 Sep 2016 Rosetta is about 10 m above the surface. The orientation files must be those Horizons' path is merged from (117_02, 180_01, 257_03).
 
 ## Places of the moons
 
@@ -238,7 +244,7 @@ pictures of the article (REST `page/media-list`).
 ## Guided tours
 
 - `src/data/tours.json` (texts in both languages, stops with time, target, distance, direction) and `src/tours.ts`.
-  `?tour=voyager|light|eclipses|new-horizons|comets|mars|cassini|juno|artemis-2&stop=<n>`. `rate` is an index into `RATES` in `ui.ts`: inserting a speed shifts it.
+  `?tour=voyager|light|eclipses|new-horizons|comets|mars|cassini|juno|rosetta|artemis-2&stop=<n>`. `rate` is an index into `RATES` in `ui.ts`: inserting a speed shifts it.
   Numbers in the texts are checked against the data in `tests/tours.test.ts`: extend it for new claims.
 
 ## Phone
