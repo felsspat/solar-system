@@ -1,17 +1,20 @@
 <!doctype html>
-<html lang="de">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>Sonnensystem in 3D, im echten Maßstab · Solar system, true to scale</title>
-  <meta name="description" content="Das Sonnensystem in 3D mit echten Größen und Abständen: Planeten, Monde, Raumsonden, Finsternisse, Sternenhimmel. · Explore the solar system in 3D with real sizes and distances. Free, no sign-up." />
+  <title>Solar system in 3D, true to scale · Sonnensystem im echten Maßstab</title>
+  <meta name="description" content="Explore the solar system in 3D with real sizes and distances: planets, moons, space probes, eclipses, the night sky. Free, no sign-up. · Das Sonnensystem in 3D mit echten Größen und Abständen." />
   <!-- Google Search Console: must stay, else the site counts as no longer confirmed. -->
   <meta name="google-site-verification" content="MlxHioNloJRx0UotB8KgXw-UqKGnsg_fXKIbwYXzlqs" />
   <link rel="canonical" href="https://felsspat.github.io/solar-system/" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <meta name="theme-color" content="#05070c" />
   <link rel="icon" href="./icon.svg" type="image/svg+xml" />
   <meta property="og:type" content="website" />
-  <meta property="og:title" content="Sonnensystem in 3D, im echten Maßstab · Solar system, true to scale" />
-  <meta property="og:description" content="Das Sonnensystem in 3D mit echten Größen und Abständen: Planeten, Monde, Raumsonden, Finsternisse, Sternenhimmel. · Explore the solar system in 3D with real sizes and distances. Free, no sign-up." />
+  <meta property="og:title" content="Solar system in 3D, true to scale · Sonnensystem im echten Maßstab" />
+  <meta property="og:description" content="Explore the solar system in 3D with real sizes and distances: planets, moons, space probes, eclipses, the night sky. Free, no sign-up. · Das Sonnensystem in 3D mit echten Größen und Abständen." />
   <meta property="og:url" content="https://felsspat.github.io/solar-system/" />
   <meta property="og:image" content="https://felsspat.github.io/solar-system/pictures/saturn.jpg" />
   <meta name="twitter:card" content="summary_large_image" />
@@ -24,8 +27,8 @@
 </head>
 <body>
   <noscript>
-    <p>Das Sonnensystem in 3D braucht JavaScript. <a href="./de/">Was es hier zu sehen gibt</a></p>
-    <p lang="en">The solar system in 3D needs JavaScript. <a href="./en/">What there is to see here</a></p>
+    <p>The solar system in 3D needs JavaScript. <a href="./en/">What there is to see here</a></p>
+    <p lang="de">Das Sonnensystem in 3D braucht JavaScript. <a href="./de/">Was es hier zu sehen gibt</a></p>
   </noscript>
   <div id="view"></div>
   <canvas id="labels"></canvas>
@@ -33,6 +36,7 @@
   <aside id="side">
     <button id="tours-open" class="sky-open"></button>
     <button id="events-open" class="sky-open"></button>
+    <button id="compare-open" class="sky-open"></button>
     <input id="search" type="search" autocomplete="off" />
     <div id="results"></div>
     <nav id="tree"></nav>
@@ -55,7 +59,11 @@
     <div id="help"></div>
     <div id="credits"></div>
   </footer>
-  <button id="lang"></button>
+  <div id="corner">
+    <button id="share"></button>
+    <button id="guide"></button>
+    <button id="lang"></button>
+  </div>
   <script type="module" src="./src/main.ts"></script>
 </body>
 </html>

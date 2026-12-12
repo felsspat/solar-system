@@ -66,6 +66,13 @@ export class OrbitCamera {
     }, { passive: false });
   }
 
+  /** Turns by angles (the keyboard). */
+  turnBy(yaw: number, pitch: number) {
+    // From the ground one turns the head by a share of what is in view.
+    const k = this.free ? Math.min(1, this.distance / 60) : 1, [y, p] = this.goalAngles;
+    this.turnTo(y + (this.free ? -1 : 1) * yaw * k, p + pitch * k);
+  }
+
   zoomBy(f: number) {
     this.goalDistance = Math.max(this.minDistance, Math.min(this.maxDistance, this.goalDistance * f));
   }

@@ -1,0 +1,51 @@
+// When the space stations can be seen from the user's place: a list in their info panel, in the sky's panel and on the page about the ISS.
+import { USUAL_SATELLITE } from './astro/magnitude';
+import { type Pass, visiblePasses } from './astro/passes';
+import type { Place } from './astro/sky';
+import { type Body, SolarSystem } from './astro/system';
+import { dateFromDays, daysFromDate } from './astro/time';
+import { el } from './dom';
+import { fmt, lang, t } from './i18n';
+
+const DAYS = 7;
+let small: SolarSystem | null = null;
+const known = new Map<string, Pass[]>();
+
+/** Passes of the next week from now (kept for an hour). */
+export function nextPasses(system: SolarSystem, sat: Body, place: Place): Pass[] {
+  const now = daysFromDate(Date.now()), key = [sat.id, place.lat, place.lon, Math.floor(now * 24)].join();
+  if (!known.has(key)) {
+    small ??= new SolarSystem(system.bodies.filter(b => ['sun', 'earth', 'moon'].includes(b.id)));
+    known.set(key, visiblePasses(small, sat, sat.craft!.stdMag ?? USUAL_SATELLITE, place, now, DAYS));
+  }
+  return known.get(key)!;
+}
+
+/** Eight points of the compass, in words of the page's language. */
+export const compassPoint = (az: number) => t(`compass8.${Math.round((((az % 360) + 360) % 360) / 45) % 8}`);
+const clock = (days: number) => new Date(dateFromDays(days)).toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' });
+
+/** Where to look first: between the place where it appears and its highest point. */
+export function firstLook(p: Pass) {
+  const turn = ((p.top.az - p.start.az + 540) % 360) - 180;
+  return { az: (p.start.az + turn / 2 + 360) % 360, alt: Math.max(20, p.top.alt * 0.5), fov: 95 };
+}
+
+/** go: shows the pass in the sky. */
+export function passList(system: SolarSystem, sat: Body, place: Place, go: (p: Pass) => void, most = 6): HTMLElement[] {
+  const list = nextPasses(system, sat, place);
+  const out: HTMLElement[] = [el('p', { class: 'note' }, t('pass.place', { lat: fmt(place.lat), lon: fmt(place.lon) }))];
+  if (!list.length) return [...out, el('p', {}, t('pass.none'))];
+  for (const p of list.slice(0, most)) {
+    const from = compassPoint(p.start.az), to = compassPoint(p.end.az), alt = fmt(Math.round(p.top.alt));
+    const day = new Date(dateFromDays(p.start.days)).toLocaleDateString(lang, { weekday: 'short', day: 'numeric', month: 'short' });
+    const b = el('button', { class: 'event pass' }, el('span', { class: 'when' }, day),
+      el('span', {}, el('b', {}, `${clock(p.start.days)}–${clock(p.end.days)}`), ' ',
+        from === to ? t('pass.in', { from, alt }) : t('pass.way', { from, to, alt }), ', ',
+        el('span', { class: 'extra' }, t(p.mag < -2.5 ? 'pass.veryBright' : p.mag < 0 ? 'pass.bright' : 'pass.faint'))));
+    b.addEventListener('click', () => go(p));
+    out.push(b);
+  }
+  out.push(el('p', { class: 'note' }, t('pass.note')));
+  return out;
+}

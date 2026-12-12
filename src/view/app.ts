@@ -19,6 +19,7 @@ import { type RoverData, surfacePoint } from '../astro/rovers';
 import { type Place, type SkyNow, altAz, artificialFromSqm, direction, observer, skyNow } from '../astro/sky';
 import { PER_REVOLUTION, curve } from '../astro/spacecraft';
 import type { Body, Frame, SolarSystem } from '../astro/system';
+import type { Aurora } from '../astro/aurora';
 import { AFTER, type Flare, type SunActivity, onSun } from '../astro/sun';
 import { J2000_JD, daysFromDate } from '../astro/time';
 import type { ExoplanetData, StarData } from '../data/types';
@@ -110,6 +111,9 @@ const groundHeight = (look: V3, planet: Body) => {
   return r > planet.radiusEq! * 0.98 && r < planet.radiusEq! * 1.001 ? r : planet.radiusEq!;
 };
 
+export const DEFAULT_SETTINGS: Settings = { orbits: true, labels: true, moons: true, small: true, stars: true, milkyWay: true, hypothetical: true,
+  constellations: true, spacecraft: true, comets: true, belt: true, lagrange: false };
+
 export class App {
   readonly renderer: WebGLRenderer;
   readonly scene = new Scene();
@@ -173,7 +177,7 @@ export class App {
     container.appendChild(this.renderer.domElement);
     this.controls = new OrbitCamera(this.camera, this.renderer.domElement);
     this.labels = new Labels(labelCanvas);
-    this.settings = { orbits: true, labels: true, moons: true, small: true, stars: true, milkyWay: true, hypothetical: true, constellations: true, spacecraft: true, comets: true, belt: true, lagrange: false,
+    this.settings = { ...DEFAULT_SETTINGS,
       ...JSON.parse(localStorage.getItem('settings') ?? '{}') };
 
     this.scene.add(this.sunLight, new AmbientLight(0xffffff, 0.015));
@@ -718,9 +722,12 @@ export class App {
     this.resize();
   }
 
+  /** Nothing is drawn (another window has its own picture). */
+  resting = false;
+
   start() {
     const loop = () => {
-      this.frame();
+      if (!this.resting) this.frame();
       requestAnimationFrame(loop);
     };
     requestAnimationFrame(loop);
@@ -904,6 +911,27 @@ export class App {
   private get sunView() {
     return this.bodyViews.find(v => v.sun)?.sun;
   }
+  /** The polar lights expected now; null: not loaded. */
+  aurora: Aurora | null = null;
+  setAurora(a: Aurora) {
+    this.aurora = a;
+    this.earthView?.setAurora(a);
+  }
+  /** Looks down at a slant on where they are likeliest among the dark places, so that the curtains stand up. */
+  showAurora() {
+    const a = this.aurora;
+    if (!a) return;
+    this.stopPlay(true);
+    if (!a.covers(this.days)) this.days = daysFromDate(Date.now());
+    this.system.update(this.days);
+    const earth = this.system.get('earth')!, f = this.system.frame(earth), sun = normalize(scale(this.system.pos[earth.index], -1));
+    const s: V3 = [dot(sun, f.x), dot(sun, f.y), dot(sun, f.z)];
+    const dark = (lat: number, lon: number) => dot(onSun(lat, lon), s) < -0.2;
+    const [north, south] = [a.best(1, dark), a.best(-1, dark)], top = !north || (south && south.chance > north.chance) ? south : north;
+    const [x, y, z] = onSun((top?.lat ?? 65) * 0.62, top?.lon ?? 0);
+    this.setFocus({ type: 'body', body: earth }, false, { dist: 2.5 * earth.radiusEq!, from: add(add(scale(f.x, x), scale(f.y, y)), scale(f.z, z)) });
+  }
+
   /** Goes to a flare and plays it over and over, seen from the side: it then stands at the edge of the disk. at: where to start, 0 … 1. */
   playFlare(f: Flare, at = 0, instant = false) {
     const sun = this.system.get('sun')!, before = this.play?.of === 'sun' ? this.play : { before: this.days, at: Date.now() };

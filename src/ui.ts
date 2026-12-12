@@ -1,6 +1,13 @@
 // HTML around the 3D view: list of bodies, search, info panel with Wikipedia, time controls, switches.
 import { RINGS } from './view/rings';
 import { About } from './about';
+import { Compare } from './compare';
+import { el } from './dom';
+import { announce, nameControls, setupKeys } from './keys';
+import { passList } from './passlist';
+import { share, viewLink } from './share';
+import { filmWindow, videoBox } from './videos';
+import { type Entry, Welcome } from './welcome';
 import { EventList } from './eventlist';
 import { SkyPanel } from './skypanel';
 import { Tours } from './tours';
@@ -22,15 +29,8 @@ const EARTH_MASS = 5.9722e24;
 const RATES = [1 / 86400, 60 / 86400, 600 / 86400, 1 / 24, 1, 7, 30.4375, 365.25, 3652.5];
 const RATE_KEYS = ['', 'unit.minute', 'unit.tenMinutes', 'unit.hour', 'unit.day', 'unit.week', 'unit.month', 'unit.year', 'unit.decade'];
 
-const el = <K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Record<string, string> = {}, ...kids: (Node | string)[]) => {
-  const e = document.createElement(tag);
-  for (const [k, v] of Object.entries(attrs)) {
-    if (k === 'class') e.className = v;
-    else e.setAttribute(k, v);
-  }
-  e.append(...kids);
-  return e;
-};
+/** Stations bright enough to look out for. */
+const ISS = 'sat-25544', PASSES = [ISS, 'sat-48274'];
 const $ = (id: string) => document.getElementById(id)!;
 
 export class Ui {
@@ -42,11 +42,32 @@ export class Ui {
   readonly sky: SkyPanel;
   readonly events: EventList;
   readonly tours: Tours;
+  readonly compare: Compare;
+  readonly welcome: Welcome;
 
   constructor(private app: App) {
     this.about = new About(app.system);
-    this.sky = new SkyPanel(app, $('side'), () => this.setTime(daysFromDate(Date.now())));
+    this.sky = new SkyPanel(app, $('side'), () => this.setTime(daysFromDate(Date.now())), days => this.setTime(days));
     this.events = new EventList(app, this.sky, days => this.setTime(days));
+    filmWindow.changed = on => { app.resting = on; };
+    this.compare = new Compare(app.system, on => { app.resting = on; });
+    $('compare-open').addEventListener('click', () => {
+      document.body.classList.remove('side-open');
+      const b = app.focus.type === 'body' && app.focus.body.radius && app.focus.body.id !== 'earth' ? app.focus.body.id : 'jupiter';
+      this.compare.open('earth', b);
+    });
+    this.welcome = new Welcome(this.entries());
+    $('guide').addEventListener('click', () => this.welcome.open());
+    $('share').addEventListener('click', () => void share(viewLink(app, location.origin + location.pathname, this.tours.running), app));
+    setupKeys(app, {
+      play: () => $('t-play').click(), faster: () => this.step(1), slower: () => this.step(-1), now: () => this.setTime(daysFromDate(Date.now())),
+      help: () => this.welcome.open(), touring: () => !!this.tours.running,
+      back: () => {
+        const open = document.body.classList;
+        if (open.contains('side-open') || open.contains('info-open')) open.remove('side-open', 'info-open');
+        else if (app.sky) this.sky.close();
+      },
+    });
     this.tours = new Tours(app, this.sky, {
       find: key => parseKey(app, key), setTime: (days, rate) => this.setTime(days, rate), openEvents: () => this.events.open(),
     });
@@ -58,9 +79,16 @@ export class Ui {
       document.body.classList.remove('side-open');
       this.events.open();
     });
-    app.onFocus(() => this.showInfo());
+    app.onFocus(f => {
+      this.showInfo();
+      announce(t('a11y.chosen', { name: targetName(f), kind: this.kindLine(f) }));
+    });
     $('lang').addEventListener('click', () => {
-      setLang(lang === 'de' ? 'en' : 'de');
+      setLang(lang === 'de' ? 'en' : 'de', true);
+      // The language of the link that led here no longer counts, also after loading anew.
+      const url = new URL(location.href);
+      url.searchParams.delete('lang');
+      history.replaceState(history.state, '', url);
       this.renderAll();
     });
     $('menu').addEventListener('click', () => document.body.classList.toggle('side-open'));
@@ -90,6 +118,46 @@ export class Ui {
     setInterval(() => this.tick(), 250);
   }
 
+  /** What the first window offers. */
+  private entries(): Entry[] {
+    const { app } = this, body = (id: string) => ({ type: 'body', body: app.system.get(id)! }) as const;
+    const space = () => { if (app.sky) this.sky.close(); };
+    return [
+      { icon: '🌍', key: 'earth', go: () => {
+        space();
+        app.setFocus(body('earth'));
+        document.querySelector<HTMLButtonElement>('#info .item.clouds:not(.second)')?.click();
+      } },
+      { icon: '☀️', key: 'sun', go: () => {
+        space();
+        if (app.sun?.best) app.playFlare(app.sun.best);
+        else app.setFocus(body('sun'), false, { dist: 3e6 });
+      } },
+      { icon: '🚀', key: 'tour', go: () => this.tours.start('voyager') },
+      { icon: '🔭', key: 'sky', go: () => this.sky.open() },
+      { icon: '🛰️', key: 'iss', go: () => {
+        space();
+        if (app.system.get(ISS)) app.setFocus(body(ISS));
+        document.body.classList.add('info-open');
+      } },
+      { icon: '⚖️', key: 'compare', go: () => this.compare.open() },
+    ];
+  }
+
+  private auroraButton() {
+    const b = el('button', { class: 'item clouds second' }, t('aurora.show'));
+    b.addEventListener('click', () => this.app.showAurora());
+    return b;
+  }
+
+  /** When a station can be seen from the user's place. */
+  private passBox(b: Body): HTMLElement[] {
+    const where = el('button', { class: 'item' }, '📍 ' + t('pass.locate')), other = el('button', { class: 'item' }, '✏️ ' + t('pass.other'));
+    where.addEventListener('click', () => this.sky.locate(() => this.showInfo()));
+    other.addEventListener('click', () => this.sky.open());
+    return [el('h3', {}, t('pass.title')), ...passList(this.app.system, b, this.sky.place, p => this.sky.showPass(b, p)), where, other];
+  }
+
   /** Jumps to a time; from there forwards at one of the speeds (0: real time). */
   private setTime(days: number, rateIndex = 0) {
     this.app.days = days;
@@ -115,6 +183,13 @@ export class Ui {
     $('menu').setAttribute('aria-label', t('menu'));
     $('events-open').textContent = '📅 ' + t('event.open');
     $('tours-open').textContent = '🧭 ' + t('tour.title');
+    $('compare-open').textContent = '⚖️ ' + t('compare.title');
+    for (const [id, icon, key] of [['share', '🔗', 'share.button'], ['guide', '?', 'welcome.button']]) {
+      $(id).textContent = icon;
+      $(id).title = t(key);
+      $(id).setAttribute('aria-label', t(key));
+    }
+    nameControls();
     this.tours.render();
     this.renderSwitches();
     this.sky.render();
@@ -262,6 +337,7 @@ export class Ui {
         for (const p of s.planets ?? []) consider({ type: 'exo', star: s, planet: p }, [p.name], p.name, t('kind.exoplanet'), 1);
       }
       hits.sort((a, b) => b.score - a.score || a.label.localeCompare(b.label));
+      announce(t('a11y.hits', { n: String(Math.min(14, hits.length)) }));
       if (!hits.length) out.append(el('div', { class: 'none' }, t('noResults')));
       for (const h of hits.slice(0, 14)) {
         const b = el('button', { class: 'item' }, h.label, el('span', { class: 'extra' }, h.extra));
@@ -277,6 +353,14 @@ export class Ui {
     input.addEventListener('keydown', e => {
       if (e.key === 'Enter') (out.querySelector('button') as HTMLButtonElement | null)?.click();
       if (e.key === 'Escape') { input.value = ''; out.replaceChildren(); }
+      if (e.key === 'ArrowDown') { e.preventDefault(); out.querySelector('button')?.focus(); }
+    });
+    // Arrows go through the hits.
+    out.addEventListener('keydown', e => {
+      if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+      e.preventDefault();
+      const all = [...out.querySelectorAll('button')], to = all.indexOf(e.target as HTMLButtonElement) + (e.key === 'ArrowDown' ? 1 : -1);
+      (to < 0 ? input : all[Math.min(all.length - 1, to)]).focus();
     });
   }
 
@@ -338,15 +422,24 @@ export class Ui {
     const f = this.app.focus;
     const box = $('info');
     box.replaceChildren();
-    box.append(el('h2', {}, targetName(f)), el('div', { class: 'kind' }, this.kindLine(f)));
+    // On phones the name opens the rest: also with the keyboard.
+    const name = el('h2', window.matchMedia('(max-width: 800px), (max-height: 500px)').matches ? { tabindex: '0', role: 'button' } : {}, targetName(f));
+    name.addEventListener('keydown', e => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      e.preventDefault();
+      name.click();
+    });
+    box.append(name, el('div', { class: 'kind' }, this.kindLine(f)));
     this.cloudTick = null;
     // What one can do here comes first, not below the figures.
     if (f.type === 'body' && f.body.id === 'earth' && this.app.cloudHours.length > 1) box.append(this.cloudButton());
+    if (f.type === 'body' && f.body.id === 'earth' && this.app.aurora) box.append(this.auroraButton());
     if (f.type === 'body' && CRAFT_MODELS[f.body.id]) box.append(this.modelButton(f.body));
     if (f.type === 'body' && f.body.id === 'sun' && this.app.sun?.best) box.append(this.flareButton(this.app.sun.best));
     this.factsBox = el('table', { class: 'facts' });
     box.append(this.factsBox);
     this.updateFacts();
+    if (f.type === 'body' && PASSES.includes(f.body.id)) box.append(...this.passBox(f.body));
     for (const n of this.notes(f)) box.append(el('p', { class: 'note' }, n));
     if (f.type === 'star' && f.star.planets?.length) {
       const list = el('div', { class: 'planets' }, el('h3', {}, `${t('fact.planets')} (${f.star.planets.length})`));
@@ -394,6 +487,7 @@ export class Ui {
         go(home, '→ ' + bodyName(this.app.system.get(home)!));
       }
     }
+    box.append(...videoBox(f.type === 'body' ? f.body.id : f.type === 'exo' || f.star.planets?.length ? 'exoplanets' : ''));
     if (f.type === 'body' && f.body.id === 'sun') box.append(...this.flareList());
     const events = f.type === 'body' ? this.events.of(f.body.id) : [];
     if (events.length) {
@@ -458,6 +552,7 @@ export class Ui {
     else if (!b.texture && b.kind !== 'star') out.push(t('note.noTexture'));
     if (b.kind === 'moon') out.push(t(b.id === 'moon' ? 'note.moonTheory' : 'note.meanElements'));
     if (b.id === 'earth') out.push(t('note.clouds'));
+    if (b.id === 'earth' && this.app.aurora) out.push(t('note.aurora'));
     if (b.id === 'sun') out.push(t('note.sun'), t('note.sunFlares'));
     if (RINGS[b.id]) out.push(t('note.rings'));
     if (b.comet) {
@@ -612,6 +707,10 @@ export class Ui {
       if (b.id === 'earth') {
         const seen = app.cloudsShown;
         rows.push([t('fact.clouds'), seen == null ? t('clouds.general') : t('clouds.real', { time: new Date(dateFromDays(seen)).toLocaleString(lang, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'UTC' }) })]);
+      }
+      if (b.id === 'earth' && app.aurora) {
+        const { aurora } = app;
+        rows.push([t('fact.aurora'), !aurora.covers(app.days) ? t('aurora.unknown') : aurora.kp == null ? t('aurora.now') : t('aurora.kp', { kp: fmt(aurora.kp) })]);
       }
       if (b.id === 'sun' && app.sun) {
         const groups = app.sun.groups(app.days), on = app.sun.flaresAt(app.days).map(f => f.name.replace('.', lang === 'de' ? ',' : '.'));

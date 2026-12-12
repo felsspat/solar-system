@@ -11,6 +11,8 @@ import type { Body, SolarSystem } from '../astro/system';
 import { frameQuaternion, relative } from './convert';
 import { thinRings } from './rings';
 import { SunView } from './sun';
+import type { Aurora } from '../astro/aurora';
+import { AuroraView } from './aurora';
 
 export const TEXTURE_BASE = `${import.meta.env.BASE_URL}textures/`;
 
@@ -195,6 +197,10 @@ export class BodyView {
       this.cloudBlend.nextClouds.value = h ? h.b.map : cm.alphaMap;
       this.cloudBlend.cloudShare.value = h ? h.share : 0;
     }
+    if (this.aurora) {
+      const toSun = sunRel.clone().sub(this.group.position).normalize().applyQuaternion(this.spin.quaternion.clone().invert());
+      this.aurora.view.update(this.pixels > 25 && this.aurora.data.covers(system.days), toSun);
+    }
     const want = sharpNeeded(this.pixels, this.renderer.getPixelRatio()) ? 2 : this.pixels > 1.5 ? 1 : 0;
     if (want > this.mapLevel) this.loadMaps(want);
     if (this.clouds && this.mapLevel > 0) {
@@ -202,6 +208,15 @@ export class BodyView {
       const today = this.cloudsSeen(system.days) != null || (this.cloudsAwaited && Math.abs(system.days - daysFromDate(Date.now())) < 1);
       if (want === 2 && this.cloudLevel === 1 && !today) this.loadGeneralClouds(2);
     }
+  }
+
+  private aurora: { data: Aurora; view: AuroraView } | null = null;
+  /** The polar lights (scripts/build-aurora.mjs). */
+  setAurora(data: Aurora) {
+    this.aurora?.view.group.removeFromParent();
+    this.aurora?.view.dispose();
+    this.aurora = { data, view: new AuroraView(data, this.body.radiusEq!) };
+    this.spin.add(this.aurora.view.group);
   }
 
   /** The real clouds (scripts/build-clouds.mjs): a map and the time it shows, days since J2000. */
@@ -352,7 +367,7 @@ export class BodyView {
  * Maps with longitude 180° in the middle instead of 0°. From the USGS files themselves (centre of the projection); the maps of
  * Saturn's moons and Ceres by craters of known place (Herschel, Odysseus, Occator). Triton, Charon, Vesta and Io have 0°.
  */
-const CENTRE_180 = new Set(['europa', 'ganymede', 'callisto', 'mimas', 'enceladus', 'tethys', 'dione', 'rhea', 'titan', 'iapetus', 'pluto', 'ceres']);
+export const CENTRE_180 = new Set(['europa', 'ganymede', 'callisto', 'mimas', 'enceladus', 'tethys', 'dione', 'rhea', 'titan', 'iapetus', 'pluto', 'ceres']);
 
 /** The small maps are 1024 px around the body, so in the middle of its disk they are sharp up to a radius of 1024 / 2π px. */
 export const sharpNeeded = (radiusPx: number, pixelRatio: number) => radiusPx * pixelRatio > 1024 / (2 * Math.PI);

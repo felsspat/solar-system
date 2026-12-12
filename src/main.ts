@@ -6,13 +6,18 @@ import { SolarSystem } from './astro/system';
 import bodies from './data/bodies.json';
 import hypothetical from './data/hypothetical.json';
 import type { BodiesFile, BodyData, StarsFile } from './data/types';
+import { unpackCraft, unpackStars } from './data/pack';
 import { catchAll, checkWebGl, loadJson } from './errors';
 import { type CometsFile, cometBodies } from './astro/comets';
 import { Belt, type BeltFile } from './astro/belt';
 import { lagrangeBodies } from './astro/lagrange';
 import { lang, setLang } from './i18n';
+import { Aurora, type AuroraFile } from './astro/aurora';
+import { installable } from './install';
 import { parseHash, Ui } from './ui';
 import { SunActivity, type SunFile } from './astro/sun';
+import { sub } from './astro/math';
+import { altAz, observer } from './astro/sky';
 import { daysFromDate } from './astro/time';
 import { App, type Settings } from './view/app';
 import { loadSkyState } from './skypanel';
@@ -39,6 +44,7 @@ catchAll();
 if (checkWebGl()) main();
 
 function main() {
+  const plain = !location.search && !location.hash;
   // Real bodies plus the proposed planets (shown apart, with their papers).
   // Lagrange points last: their place comes from the planets' orbits, computed before them.
   const system = new SolarSystem([...(bodies as BodiesFile).bodies, ...(hypothetical.bodies as BodyData[]),
@@ -63,7 +69,15 @@ function main() {
       if (Number.isFinite(lat) && Number.isFinite(lon)) state.place = { lat, lon, height: Number.isFinite(height) ? height : 0 };
       if (skyQuery.has('sqm')) state.sqm = +skyQuery.get('sqm')!;
       state.natural = skyQuery.get('natural') === '1';
-      const [az, alt, fov] = (skyQuery.get('look') ?? '180,30,70').split(',').map(Number);
+      const look = skyQuery.get('look') ?? '180,30,70';
+      let [az, alt, fov] = look.split(',').map(Number);
+      if (look === 'sun') {
+        // Wherever it is then, near enough to see an eclipse.
+        system.update(app.days);
+        const o = observer(system, state.place);
+        ({ az, alt } = altAz(o, sub([0, 0, 0], o.pos)));
+        fov = 3;
+      }
       ui.sky.open(state, { az, alt, fov });
     });
   const about = new URLSearchParams(location.search).get('about');
@@ -85,21 +99,26 @@ function main() {
 
   // Stars and exoplanets (2–3 MB) come after the first picture.
   loadJson<StarsFile>(`${import.meta.env.BASE_URL}data/stars.json`, 'stars')
-    .then(data => {
-      if (!data) return;
+    .then(packed => {
+      if (!packed) return;
+      const data = unpackStars(packed as never) as unknown as StarsFile;
       app.setStars(data.stars);
       ui.renderTree();
       if (!fromHash) {
         // Only stars and exoplanets needed this file; other late targets focus themselves when they load.
         const t = parseHash(app);
-        if (t && t.type !== 'body') app.setFocus(t, true);
+        if (t && t.type !== 'body') {
+          app.setFocus(t, true);
+          applyQuery(app);
+        }
       }
     });
 
   // Satellites and probes (built once by scripts/build-satellites.mjs; the page asks no one else).
   loadJson<SpacecraftFile>(`${import.meta.env.BASE_URL}data/spacecraft.json`, 'spacecraft')
-    .then(data => {
-      if (!data) return;
+    .then(packed => {
+      if (!packed) return;
+      const data = unpackCraft(packed as never) as unknown as SpacecraftFile;
       system.add(spacecraftBodies(data));
       openEvent();
       app.spacecraftFetched = data.fetched;
@@ -168,6 +187,26 @@ function main() {
     .catch(() => console.info('no reports about the Sun'));
   void loadSun();
   setInterval(loadSun, 3600e3);
+
+  // The polar lights (scripts/build-aurora.mjs).
+  const loadAurora = () => fetch(`${import.meta.env.BASE_URL}data/aurora.json`, { cache: 'no-cache' })
+    .then(r => r.json())
+    .then((file: AuroraFile) => {
+      const first = !app.aurora;
+      app.setAurora(new Aurora(file));
+      if (!first) return;
+      if (new URLSearchParams(location.search).has('aurora')) app.showAurora();
+      if (app.focus.type === 'body' && app.focus.body.id === 'earth') ui.showInfo();
+    })
+    .catch(() => console.info('no polar lights'));
+  void loadAurora();
+  setInterval(loadAurora, 3600e3);
+
+  // ?compare=earth,jupiter: two bodies side by side. Someone who comes without any address is welcomed.
+  const pair = new URLSearchParams(location.search).get('compare');
+  if (pair) ui.compare.open(...(pair.split(',').slice(0, 2) as [string, string]));
+  ui.welcome.first(plain);
+  void installable(document.getElementById('side')!);
 
   // Rovers on Mars (scripts/build-rovers.mjs) with their driven paths.
   loadJson<RoversFile>(`${import.meta.env.BASE_URL}data/rovers.json`, 'rovers')

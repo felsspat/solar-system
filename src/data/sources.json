@@ -343,6 +343,15 @@
         },
         {
           "what": {
+            "de": "Polarlichter: wo sie für die nächste Stunde erwartet werden (Modell OVATION) und Kp-Index; ihr Aussehen ist gezeichnet",
+            "en": "Polar lights: where they are expected for the next hour (OVATION model) and Kp index; their look is drawn"
+          },
+          "by": "NOAA Space Weather Prediction Center",
+          "license": "public-domain",
+          "url": "https://www.swpc.noaa.gov/products/aurora-30-minute-forecast"
+        },
+        {
+          "what": {
             "de": "Scharfe Bilder vom Boden rund um die Mars-Rover, 6 m pro Bildpunkt (Kamera CTX des Mars Reconnaissance Orbiter), eingefärbt nach der Marskarte",
             "en": "Sharp pictures of the ground around the Mars rovers, 6 m per pixel (camera CTX of the Mars Reconnaissance Orbiter), coloured after the map of Mars"
           },
@@ -543,8 +552,8 @@
       "en": "Phone held up to the sky: height and tilt are good, the direction is only as exact as the phone's compass, often 5 to 10° off, more near metal. Dragging sideways makes up for it."
     },
     {
-      "de": "Satelliten: Die Bahndaten altern. Nach etwa einer Woche stimmt der Ort einer niedrigen Bahn (ISS, Hubble) nur noch ungefähr, nach Wochen nicht mehr; die Daten werden einmal pro Woche erneuert. Mehr als ein Jahr vom Tag der Bahndaten entfernt zeigen wir Satelliten gar nicht. Raumsonden sind von 2020 bis 2035 enthalten (Voyager, New Horizons, Parker und BepiColombo ab ihrem Start), künftige Orte sind die geplante Bahn. Für Hera veröffentlicht JPL die Bahn nur einige Wochen im Voraus. Swift und TESS fehlen, weil CelesTrak für sie derzeit keine Bahndaten hat.",
-      "en": "Satellites: orbit data age. After about a week the position of a low orbit (ISS, Hubble) is only rough, after weeks it is wrong; the data are renewed once a week. More than a year from the day of the orbit data we do not show satellites at all. Space probes are included from 2020 to 2035 (Voyager, New Horizons, Parker and BepiColombo from their launch); future positions are the planned path. For Hera JPL publishes the path only some weeks ahead. Swift and TESS are missing because CelesTrak currently has no orbit data for them."
+      "de": "Satelliten: Die Bahndaten altern. Nach etwa einer Woche stimmt der Ort einer niedrigen Bahn (ISS, Hubble) nur noch ungefähr, nach Wochen nicht mehr; die Daten werden einmal pro Woche erneuert. Mehr als ein Jahr vom Tag der Bahndaten entfernt zeigen wir Satelliten gar nicht. Raumsonden sind von 2020 bis 2035 enthalten (Voyager, New Horizons, Parker und BepiColombo ab ihrem Start), künftige Orte sind die geplante Bahn. Für Hera veröffentlicht JPL die Bahn nur einige Wochen im Voraus. Swift und TESS fehlen, weil CelesTrak für sie derzeit keine Bahndaten hat. Überflüge der ISS sind deshalb für die ersten Tage nach einer Erneuerung am genauesten. Ihre Helligkeit ist geschätzt.",
+      "en": "Satellites: orbit data age. After about a week the position of a low orbit (ISS, Hubble) is only rough, after weeks it is wrong; the data are renewed once a week. More than a year from the day of the orbit data we do not show satellites at all. Space probes are included from 2020 to 2035 (Voyager, New Horizons, Parker and BepiColombo from their launch); future positions are the planned path. For Hera JPL publishes the path only some weeks ahead. Swift and TESS are missing because CelesTrak currently has no orbit data for them. Passes of the ISS are therefore most exact in the first days after a renewal. Their brightness is an estimate."
     }
   ],
   "planned": [

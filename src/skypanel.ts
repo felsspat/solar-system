@@ -2,8 +2,13 @@
 // The place stays in the browser (localStorage); nothing is sent anywhere.
 import { eclipticFromEquatorial, equatorialDirection } from './astro/math';
 import { altAz, daylight, nLFromMag, NATURAL_REFERENCE_MAG } from './astro/sky';
+import type { Pass } from './astro/passes';
+import type { Body } from './astro/system';
 import { Compass, mayHaveCompass } from './compass';
+import { el, say } from './dom';
 import { fmt, lang, t } from './i18n';
+import { compassPoint, firstLook, passList } from './passlist';
+import { bodyName } from './targets';
 import type { App, SkyState } from './view/app';
 
 /** Zenith sky brightness (mag/arcsec²) on a clear moonless night, roughly, for kinds of places. */
@@ -11,16 +16,6 @@ export const PRESETS: [number, string][] = [
   [22.0, 'natural'], [21.7, 'remote'], [21.3, 'rural'], [20.8, 'ruralGlow'], [20.0, 'village'], [19.2, 'suburb'],
   [18.3, 'city'], [17.5, 'centre'],
 ];
-
-const el = <K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Record<string, string> = {}, ...kids: (Node | string)[]) => {
-  const e = document.createElement(tag);
-  for (const [k, v] of Object.entries(attrs)) {
-    if (k === 'class') e.className = v;
-    else e.setAttribute(k, v);
-  }
-  e.append(...kids);
-  return e;
-};
 
 export function loadSkyState(): SkyState {
   const d: SkyState = { place: { lat: 50.11, lon: 8.68, height: 110 }, sqm: 20.0, natural: false };
@@ -42,8 +37,8 @@ export class SkyPanel {
   private compass: Compass;
   private holdState: 'off' | 'asking' | 'on' | 'denied' | 'none' = 'off';
 
-  /** toNow: sets the time shown to now. */
-  constructor(private app: App, side: HTMLElement, private toNow: () => void) {
+  /** toNow: sets the time shown to now; jump: to another time. */
+  constructor(private app: App, side: HTMLElement, private toNow: () => void, private jump: (days: number) => void) {
     this.state = loadSkyState();
     this.compass = new Compass(() => this.state.place, () => new Date().getFullYear() + new Date().getMonth() / 12);
     document.body.append(this.hold);
@@ -79,6 +74,7 @@ export class SkyPanel {
 
   private save() {
     localStorage.setItem('sky', JSON.stringify(this.state));
+    this.box.querySelector('.passes')?.replaceWith(this.passes());
     if (this.app.sky) this.app.updateSky({ ...this.state });
   }
 
@@ -127,11 +123,31 @@ export class SkyPanel {
       el('label', { class: 'sky-row' }, t('sky.sqm'), sqm,
         el('span', { class: 'extra' }, ratio > 0.01 ? t('sky.ratio', { x: fmt(ratio * 100, 2) }) : t('sky.noArtificial'))),
       el('label', { class: 'sky-check' }, natural, t('sky.natural')),
-      this.stats, this.list,
+      this.stats, this.passes(), this.list,
       el('p', { class: 'note' }, t('sky.note')),
       back,
     );
     this.update();
+  }
+
+  private passesOpen = false;
+  /** When the ISS can be seen: worked out only when someone opens it. */
+  private passes(): HTMLElement | string {
+    const iss = this.app.system.get('sat-25544');
+    if (!iss) return '';
+    const d = el('details', { class: 'passes' }, el('summary', {}, '🛰️ ' + t('pass.iss'))) as HTMLDetailsElement;
+    const fill = () => {
+      if (d.open && d.children.length < 2) d.append(...passList(this.app.system, iss, this.state.place, p => {
+        document.body.classList.remove('side-open');
+        this.showPass(iss, p);
+      }));
+    };
+    d.addEventListener('toggle', () => {
+      this.passesOpen = d.open;
+      fill();
+    });
+    d.open = this.passesOpen;
+    return d;
   }
 
   /** Refreshes the numbers (called by the UI tick). */
@@ -173,7 +189,18 @@ export class SkyPanel {
     );
   }
 
-  private locate() {
+  get place() {
+    return this.state.place;
+  }
+
+  /** A satellite's pass: the sky where it comes up, half a minute before. */
+  showPass(b: Body, p: Pass) {
+    this.jump(p.start.days - 0.5 / 1440);
+    this.open(undefined, firstLook(p));
+    say(t('pass.watch', { name: bodyName(b), from: compassPoint(p.start.az) }), 8);
+  }
+
+  locate(then?: () => void) {
     if (!navigator.geolocation) return;
     const s = this.state;
     this.message = t('sky.locating');
@@ -183,7 +210,12 @@ export class SkyPanel {
       this.message = '';
       this.save();
       this.render();
-    }, () => { this.message = t('sky.locateFailed'); this.render(); });
+      then?.();
+    }, () => {
+      this.message = t('sky.locateFailed');
+      this.render();
+      if (then) say(this.message);
+    });
   }
 
   // ---------- the phone held up to the sky ----------

@@ -78,6 +78,11 @@ export class Tours {
     });
   }
 
+  /** The tour and stop (from 1) shown now. */
+  get running(): { id: string; stop: number } | null {
+    return this.tour && { id: this.tour.id, stop: this.index + 1 };
+  }
+
   /** The list of tours. */
   choose() {
     const close = el('button', { class: 'close', 'aria-label': t('about.close') }, '×');

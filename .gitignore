@@ -5,3 +5,4 @@ dist
 public/data/clouds.*
 public/data/clouds/
 public/data/sun.json
+public/data/aurora.json

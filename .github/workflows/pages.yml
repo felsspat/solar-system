@@ -50,6 +50,9 @@ jobs:
       # Spots and flares of the Sun, two small files from NOAA.
       - run: node scripts/build-sun.mjs
         continue-on-error: true
+      # Where polar lights are expected, one file from NOAA.
+      - run: node scripts/build-aurora.mjs
+        continue-on-error: true
       # Type check + Vite build into dist/ (base './', so it works under /solar-system/)
       - run: npm run build
       - uses: actions/upload-pages-artifact@v5

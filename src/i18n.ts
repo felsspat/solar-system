@@ -9,18 +9,20 @@ const TEXTS: Record<Lang, Record<string, string>> = { de, en };
 
 export let lang: Lang = pickLanguage();
 
+/** English, unless the browser is set to German, a link asks for a language, or someone has chosen one with the button. */
 function pickLanguage(): Lang {
   // ?lang=de: links from the describing pages (public/de, public/en).
   const asked = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('lang') : null;
   if (asked === 'de' || asked === 'en') return asked;
-  const stored = typeof localStorage !== 'undefined' ? localStorage.getItem('lang') : null;
+  const stored = typeof localStorage !== 'undefined' ? localStorage.getItem('language') : null;
   if (stored === 'de' || stored === 'en') return stored;
   return typeof navigator !== 'undefined' && navigator.language?.startsWith('de') ? 'de' : 'en';
 }
 
-export function setLang(l: Lang) {
+/** keep: chosen by the user, remembered for the next visit. */
+export function setLang(l: Lang, keep = false) {
   lang = l;
-  localStorage.setItem('lang', l);
+  if (keep) localStorage.setItem('language', l);
   document.documentElement.lang = l;
 }
 

@@ -181,6 +181,37 @@ pictures of the article (REST `page/media-list`).
   is MIT (`LICENSE`, the user's choice), maps and data keep their own licences.
 - `robots.txt` counts only at the root of felsspat.github.io, which is not this repository: the sitemap is entered in Google Search Console.
 
+- Topic pages (eclipse of 2027, ISS now, Voyager 1 now): `node scripts/build-topics.mjs` writes `de/<name>/` and `en/<name>/` **in the root**
+  (not `public/`), because Vite builds them with `src/topic.ts` (live values, no Three.js). A test notices when they are old and checks the
+  eclipse's times. New topic → `TOPICS` there, `sitemap.xml`, links in `public/{de,en}/index.html`, a picture 1200×630.
+
+## Smaller data, installable, keyboard
+
+- `src/data/pack.ts`: `stars.json` and `spacecraft.json` are packed only in `dist/` (plugin in `vite.config.ts`), lossless; git, scripts and
+  tests keep the plain form, the app unpacks both. 763 → 613 KB and 1085 → 209 KB gzipped.
+- `public/sw.js` (only registered in the build): pages and data newest first, kept copy without a connection; `assets/` from the copy; maps from
+  the copy, renewed behind the scenes. Try it with `dist/` served below `/solar-system/`. Change of its rules → raise `KEEP`.
+- `src/keys.ts`: keys, names for screen readers, `announce()`. `src/welcome.ts`: window at the first visit without query or hash, later "?".
+  New buttons with only a symbol need an `aria-label`.
+- `src/share.ts` `viewLink`: link to the view; a place in the sky is rounded to 0.1°. New state worth sharing → there and in `applyQuery`.
+
+## Passes, polar lights, sizes
+
+- `src/astro/passes.ts`: when a satellite is seen (10° up, Sun below −6°, not in the shadow), `src/passlist.ts` shows them (info panel, sky
+  panel, topic page). Times shift with the age of the orbit data (weekly).
+- `scripts/build-aurora.mjs` → `public/data/aurora.json` (**not in git**, made by `pages.yml`): NOAA's OVATION grid, 1°. `src/view/aurora.ts`
+  draws shells; the curtains are made up, brighter than real. Shown within 6 hours of its time. `?aurora=1`.
+- `src/compare.ts`: two bodies side by side with a renderer of its own, the main picture rests (`app.resting`). `?compare=earth,jupiter`.
+- `?sky=…&look=sun` looks at the Sun.
+
+## Films
+
+- `src/data/videos.json` (by hand): German ARTE, English PBS (NOVA, News, Space Time, Terra), official channels only; `for`: ids of bodies and
+  spacecraft, `exoplanets` for stars with planets. They play in a window of ours (`youtube-nocookie.com`), but
+  only after a warning, for each film anew (the user's wish); before that nothing may be loaded from YouTube, not even a preview picture.
+- ARTE takes films down: `until` is the day from the film's description, after it the link is gone by itself. Now and then
+  `node scripts/check-videos.mjs`. As of 2026-12-12 ARTE had nothing on Saturn, Voyager, Uranus or Neptune.
+
 ## Camera flights
 
 - `src/astro/arc.ts`: from one rover (or near satellite) to another, or to the planet, the flight goes around the planet, never
@@ -260,7 +291,8 @@ Small things:
 
 - Lightning. As with the clouds: a GitHub action fetches once for everyone, visitors never load the
   providers' servers.
-- Everything on the page must work in German **and** English.
+- Everything on the page must work in German **and** English. English is the default, German only when the browser is set to German; only the
+  button stores a choice (`setLang(l, true)`), `?lang=` does not.
 
 ## Architecture
 
