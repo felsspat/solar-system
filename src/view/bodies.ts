@@ -1,7 +1,7 @@
 // Spheres of the Sun, planets, moons and small bodies, with their real maps where they exist.
 import {
   AdditiveBlending, CanvasTexture, Color, DoubleSide, Group, LinearMipmapLinearFilter, Mesh, MeshBasicMaterial,
-  MeshStandardMaterial, RingGeometry, SphereGeometry, RepeatWrapping, SRGBColorSpace, Sprite, SpriteMaterial, type Texture, TextureLoader,
+  MeshStandardMaterial, RedFormat, RingGeometry, SphereGeometry, RepeatWrapping, SRGBColorSpace, Sprite, SpriteMaterial, type Texture, TextureLoader,
   Vector3, type WebGLRenderer, type PerspectiveCamera,
 } from 'three';
 import type { V3 } from '../astro/math';
@@ -113,6 +113,17 @@ export class BodyView {
     };
     const clouds = new Mesh(sphere, new MeshStandardMaterial({ color: 0xffffff, transparent: true, roughness: 1, metalness: 0,
       depthWrite: false }));
+    // Two cloud maps, one fading into the other; glow: some light of their own, so that they can be followed through the night.
+    const own = clouds.material as MeshStandardMaterial;
+    own.onBeforeCompile = shader => {
+      Object.assign(shader.uniforms, this.cloudBlend);
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', '#include <common>\nuniform sampler2D nextClouds;\nuniform float cloudShare;\nuniform float cloudGlow;')
+        .replace('#include <alphamap_fragment>', `#ifdef USE_ALPHAMAP
+          diffuseColor.a *= mix(texture2D(alphaMap, vAlphaMapUv).r, texture2D(nextClouds, vAlphaMapUv).r, cloudShare);
+        #endif`)
+        .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += vec3(0.75, 0.85, 1.0) * cloudGlow;');
+    };
     clouds.scale.set(r * 1.003, (this.body.radiusPolar ?? r) * 1.003, r * 1.003);
     clouds.visible = false;
     this.clouds = clouds;
@@ -167,7 +178,10 @@ export class BodyView {
     }
     if (this.clouds && this.generalClouds) {
       const cm = this.clouds.material as MeshStandardMaterial;
-      cm.alphaMap = this.realCloudsAt(system.days) ? this.realClouds! : this.generalClouds;
+      const h = this.hourAt(system.days);
+      cm.alphaMap = h ? h.a.map : this.realCloudsAt(system.days) ? this.realClouds! : this.generalClouds;
+      this.cloudBlend.nextClouds.value = h ? h.b.map : cm.alphaMap;
+      this.cloudBlend.cloudShare.value = h ? h.share : 0;
     }
     const want = this.pixels > 300 ? 2 : this.pixels > 1.5 ? 1 : 0;
     if (want > this.mapLevel) this.loadMaps(want);
@@ -183,9 +197,58 @@ export class BodyView {
       this.cloudsTime = time;
     });
   }
+  /** The clouds of the last hours, oldest first (loaded on request). */
+  private hours: { time: number; map: Texture }[] = [];
+  private hoursOf = '';
+  private cloudBlend = { nextClouds: { value: null as Texture | null }, cloudShare: { value: 0 }, cloudGlow: { value: 0 } };
+
+  /** Loads them all, done(n) after each; false if one is missing. */
+  async loadCloudHours(list: { url: string; time: number }[], done: (n: number) => void): Promise<boolean> {
+    const key = list.map(x => x.url).join();
+    if (this.hoursOf === key) return true;
+    const maps: Texture[] = [];
+    try {
+      for (let k = 0; k < list.length; k += 5) {
+        maps.push(...await Promise.all(list.slice(k, k + 5).map(x => loader.loadAsync(x.url))));
+        done(maps.length);
+      }
+    } catch {
+      for (const m of maps) m.dispose();
+      return false;
+    }
+    for (const m of maps) {
+      m.format = RedFormat; // a quarter of the memory
+      m.minFilter = LinearMipmapLinearFilter;
+      this.renderer.initTexture(m);
+    }
+    for (const x of this.hours) x.map.dispose();
+    this.hours = list.map((x, k) => ({ time: x.time, map: maps[k] }));
+    this.hoursOf = key;
+    return true;
+  }
+
+  /** Clouds lit a little on the night side (while they are played). */
+  set cloudGlow(on: boolean) {
+    this.cloudBlend.cloudGlow.value = on ? 0.09 : 0;
+  }
+
+  /** The two pictures around a time and how far it is from the first to the second, if they are loaded. */
+  private hourAt(days: number) {
+    const h = this.hours, n = h.length;
+    if (n < 2 || days < h[0].time || days >= h[n - 1].time) return null;
+    const k = h.findIndex(x => x.time > days);
+    return { a: h[k - 1], b: h[k], share: (days - h[k - 1].time) / (h[k].time - h[k - 1].time) };
+  }
+
+  /** Time of the real clouds shown at a time, null: the general map. */
+  cloudsSeen(days: number): number | null {
+    const h = this.hourAt(days);
+    return h ? (h.share < 0.5 ? h.a.time : h.b.time) : this.realCloudsAt(days) ? this.cloudsTime : null;
+  }
+
   private generalClouds?: Texture;
   private realClouds?: Texture;
-  cloudsTime = NaN;
+  private cloudsTime = NaN;
 
   /** The weather of one hour says nothing about another day: then the general cloud map. */
   realCloudsAt(days: number): boolean {
@@ -216,7 +279,7 @@ export class BodyView {
         const cm = this.clouds!.material as MeshStandardMaterial;
         t.colorSpace = '';
         this.generalClouds = t;
-        if (cm.alphaMap !== this.realClouds) cm.alphaMap = t;
+        cm.alphaMap ??= t;
         cm.needsUpdate = true;
         this.clouds!.visible = true;
       });

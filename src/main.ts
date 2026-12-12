@@ -136,7 +136,15 @@ function main() {
   // Asked again every hour, for pages left open.
   const loadClouds = () => fetch(`${import.meta.env.BASE_URL}data/clouds.json`, { cache: 'no-cache' })
     .then(r => r.json())
-    .then((c: { time: string }) => app.setClouds(`${import.meta.env.BASE_URL}data/clouds.jpg?${encodeURIComponent(c.time)}`, daysFromDate(Date.parse(c.time))))
+    .then((c: { time: string; frames?: string[] }) => {
+      const data = `${import.meta.env.BASE_URL}data/`, days = (s: string) => daysFromDate(Date.parse(s));
+      app.setClouds(`${data}clouds.jpg?${encodeURIComponent(c.time)}`, days(c.time));
+      // 2026-12-12T15:00:00.000Z → clouds/2026-12-12-15.jpg; loaded only when someone wants to see them move.
+      const known = app.cloudHours.length > 1;
+      if (!app.cloudsPlaying) app.cloudHours = (c.frames ?? []).map(s => ({ url: `${data}clouds/${s.slice(0, 13).replace('T', '-')}.jpg`, time: days(s) }));
+      if (!known && new URLSearchParams(location.search).has('clouds')) void app.playClouds(() => {}).then(() => ui.showInfo());
+      if (!known && app.cloudHours.length > 1 && app.focus.type === 'body' && app.focus.body.id === 'earth') ui.showInfo();
+    })
     .catch(() => console.info('no current clouds'));
   void loadClouds();
   setInterval(loadClouds, 3600e3);

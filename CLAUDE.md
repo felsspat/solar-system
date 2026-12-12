@@ -85,6 +85,7 @@ pictures of the article (REST `page/media-list`).
   weekly refresh extends it. Outside the data NaN → `system.known(b)` false.
   `src/astro/paths.ts`: the chosen probe shows its whole path around the Sun; those at Sun–Earth L2 show it in the frame
   that turns with the Earth (else no loop is seen). Tests: `tests/paths.test.ts`.
+  A chosen Earth satellite shows its last revolution (`craft.revolution`, SGP4 in its own axes, which do not turn with the Earth).
   Added after start with `system.add` (positions NaN until the next `update`). Tests: `tests/spacecraft.test.ts`.
 - `src/astro/rovers.ts`: rovers are `spacecraft` with `craft.rover`, parent `mars`; place = planetocentric lat/east
   lon on Mars' ellipsoid in its IAU frame, unknown before landing. Paths are `Line`s inside the Mars `BodyView.spin`
@@ -138,6 +139,10 @@ pictures of the article (REST `page/media-list`).
   three hours (cron). NOAA GMGSI longwave infrared (bucket `noaa-gmgsi-pds`, NetCDF read with h5wasm, written with sharp). Cloud = how
   much colder than the warmest of 8 days at the same hour (cold winter ground is no cloud); beyond 58–70° latitude the general map.
   The page shows them only within a day of the picture (`realCloudsAt`), else `earth-clouds.jpg`; the info panel says which.
+- Moving clouds: `public/data/clouds/<hour>.jpg`, one an hour for 24 hours (2048 px, 8 MB), loaded only on the button in the Earth's
+  panel. `playClouds` in `app.ts` sets the clock itself (18 s a day, over and over); the view turns with the Earth, the clouds glow a
+  little at night. Any other change of time, speed or target ends it.
+  `?clouds=1#body=earth` starts it.
 - For local pictures run the script once (WSL). Checked: coastlines in the warmest picture lie on the day map.
 
 ## Camera flights
@@ -145,6 +150,8 @@ pictures of the article (REST `page/media-list`).
 - `src/astro/arc.ts`: from one rover (or near satellite) to another, or to the planet, the flight goes around the planet, never
   through it (`planetBetween` in `app.ts`). At a rover the view turns with the planet (`turnWithGround`), also when the time jumps.
   `tools/touch-test.sh` measures the camera's height in every frame of the Mars tour.
+- Every flight arrives at the day side (`litYaw`): the user took the black night side for the inside of the planet. `pushOut` keeps the
+  camera out of what it leaves, reaches, and the planet that belongs to. `tools/touch-test.sh flights`: 400 flights, frame by frame.
 
 ## Guided tours
 
@@ -215,7 +222,7 @@ Small things:
 
 ## Planned (visible on the page: `planned` in `src/data/sources.json`)
 
-- Moving clouds (last 24 hours) and lightning. As with the clouds: a GitHub action fetches once for everyone, visitors never load the
+- Lightning. As with the clouds: a GitHub action fetches once for everyone, visitors never load the
   providers' servers.
 - Everything on the page must work in German **and** English.
 

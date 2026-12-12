@@ -300,7 +300,7 @@ export class Ui {
     if (document.activeElement !== dateInput && valid && date.getUTCFullYear() > 0 && date.getUTCFullYear() < 10000) {
       dateInput.value = date.toISOString().slice(0, 16);
     }
-    const rateText = this.rateIndex === 0 ? t('time.rate.realtime') : t('time.rate.perSecond', { amount: t(RATE_KEYS[this.rateIndex]) });
+    const rateText = app.cloudsPlaying ? t('clouds.rate') : this.rateIndex === 0 ? t('time.rate.realtime') : t('time.rate.perSecond', { amount: t(RATE_KEYS[this.rateIndex]) });
     $('t-rate').textContent = rateText + (this.reverse ? ` (${t('time.reversed')})` : '');
     $('t-play').textContent = app.paused ? '▶' : '⏸';
     $('t-play').title = app.paused ? t('time.play') : t('time.pause');
@@ -322,6 +322,7 @@ export class Ui {
     const box = $('info');
     box.replaceChildren();
     box.append(el('h2', {}, targetName(f)), el('div', { class: 'kind' }, this.kindLine(f)));
+    this.cloudTick = null;
     this.factsBox = el('table', { class: 'facts' });
     box.append(this.factsBox);
     this.updateFacts();
@@ -340,6 +341,7 @@ export class Ui {
       b.addEventListener('click', () => this.app.setFocus({ type: 'star', star: f.star }));
       box.append(b);
     }
+    if (f.type === 'body' && f.body.id === 'earth' && this.app.cloudHours.length > 1) box.append(this.cloudButton());
     if (f.type === 'body' && f.body.papers) box.append(this.paperBox(f.body));
     // Who is at a Lagrange point, and from a spacecraft there: why.
     if (f.type === 'body') {
@@ -443,7 +445,38 @@ export class Ui {
     return out;
   }
 
+  /** Plays the clouds of the last 24 hours; the pictures (8 MB) are loaded only now. */
+  private cloudButton() {
+    const app = this.app, b = el('button', { class: 'item clouds' });
+    const name = () => { b.textContent = t(app.cloudsPlaying ? 'clouds.stop' : 'clouds.play'); };
+    let loading = false;
+    name();
+    b.addEventListener('click', async () => {
+      if (loading) return;
+      if (app.cloudsPlaying) {
+        app.stopClouds(true);
+        return name();
+      }
+      loading = true;
+      const all = String(app.cloudHours.length), say = (n: number) => { b.textContent = t('clouds.loading', { n: String(n), all }); };
+      say(0);
+      const ok = await app.playClouds(say);
+      loading = false;
+      if (ok) name();
+      else b.textContent = t('clouds.failed');
+    });
+    // It can also end by itself (another time, another body).
+    let was = false;
+    this.cloudTick = () => {
+      if (was !== app.cloudsPlaying && !loading) name();
+      was = app.cloudsPlaying;
+    };
+    return b;
+  }
+  private cloudTick: (() => void) | null = null;
+
   private updateFacts() {
+    this.cloudTick?.();
     const box = this.factsBox;
     if (!box) return;
     const rows = this.facts(this.app.focus);

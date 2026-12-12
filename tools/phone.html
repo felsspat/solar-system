@@ -34,6 +34,84 @@
     while (!w.app?.stars.length) await wait(200);
     await wait(1500);
     const app = w.app, canvas = app.renderer.domElement;
+    // Flights between all planets and some moons, from many sides, frame by frame (made-up clock): never inside any of them.
+    if (touch === 'flights') {
+      const ids = ['sun', 'mercury', 'venus', 'earth', 'moon', 'mars', 'jupiter', 'io', 'saturn', 'neptune', 'pluto'];
+      const all = ids.map(id => app.system.get(id)), bad = [];
+      let count = 0;
+      app.paused = true;
+      // Nothing drawn, and a clock of our own: thousands of flights in seconds.
+      let clock = w.performance.now();
+      const render = app.renderer.render;
+      w.performance.now = () => clock;
+      app.renderer.render = () => {};
+      app.labels.draw = () => {};
+      const inside = () => {
+        const c = app.camera.position, o = app.origin;
+        let worst = [Infinity, ''];
+        for (const b of all) {
+          const p = app.system.pos[b.index], r = b.radiusEq ?? b.radius;
+          const d = Math.hypot(o[0] + c.x - p[0], o[1] - c.z - p[1], o[2] + c.y - p[2]) / r;
+          if (d < worst[0]) worst = [d, b.id];
+        }
+        return worst;
+      };
+      let tag = '', zoom = 1;
+      const dark = [];
+      const fly = (from, to, yaw, pitch, cut) => {
+        app.setFocus({ type: 'body', body: from }, true);
+        app.controls.setAngles(yaw, pitch);
+        const step = () => { clock += 40; app.frame(); };
+        step();
+        app.controls.setDistance(app.controls.distance * zoom);
+        step();
+        app.setFocus({ type: 'body', body: to });
+        let worst = [Infinity, ''], at = 0, n = 0;
+        for (; n < 400 && (n < 3 || app.flight); n++) {
+          step();
+          if (cut && n === cut) app.setFocus({ type: 'body', body: from }); // changed one's mind on the way
+          const x = inside();
+          if (x[0] < worst[0]) { worst = x; at = n; }
+        }
+        for (let k = 0; k < 30; k++) step();
+        const end = inside();
+        count++;
+        const p = app.system.pos[to.index], c = app.controls.direction; // (turned back or in a fast time-lapse: no matter)
+        if (to.id !== 'sun' && !cut && (app.paused || app.rate <= 1) && -(p[0] * c[0] + p[1] * c[1] + p[2] * c[2]) / Math.hypot(...p) < 0.15) dark.push(`${tag}${from.id}→${to.id} ${yaw}/${pitch}`);
+        if (worst[0] < 1.005 || end[0] < 1.005) bad.push(`${tag}${from.id}→${to.id} ${yaw}/${pitch}${cut ? ' back' : ''}: ${worst[0].toFixed(2)} R of ${worst[1]} at frame ${at}/${n}, end ${end[0].toFixed(2)} ${end[1]}`);
+      };
+      const began = Date.now();
+      for (const a of all) for (const b of all) if (a !== b) for (const [yaw, pitch] of [[0, 0.1], [-1.57, 0.35]]) fly(a, b, yaw, pitch, 0);
+      for (const a of all) fly(a, all[(all.indexOf(a) + 3) % all.length], 0.7, 0.2, 40);
+      // While time runs fast; and from very near or very far.
+      const days = app.days, rate = app.rate;
+      app.paused = false;
+      for (const r of [1 / 24, 1, 30, 365]) for (const a of all) {
+        tag = `${r} d/s `;
+        app.days = days;
+        app.rate = r;
+        fly(a, all[(all.indexOf(a) + 4) % all.length], -1.57, 0.35, 0);
+      }
+      app.paused = true;
+      app.days = days;
+      app.rate = rate;
+      for (const f of [0.27, 0.5, 30, 3000]) for (const a of all) for (const k of [1, 3, 5]) {
+        tag = `distance × ${f} `;
+        zoom = f;
+        fly(a, all[(all.indexOf(a) + k) % all.length], -1.57, 0.35, 0);
+      }
+      zoom = 1;
+      app.paused = false;
+      app.renderer.render = render;
+      delete app.labels.draw;
+      delete w.performance.now;
+      app.last = w.performance.now();
+      say('flights never go through a planet or moon', !bad.length, `${bad.length} of ${count} do, ${((Date.now() - began) / count).toFixed(0)} ms each; ${bad.filter((_, k) => k % Math.ceil(bad.length / 25) === 0).join(' | ')}`);
+      say('they arrive at the day side', !dark.length, `${dark.length} in the dark; ${dark.slice(0, 12).join(' | ')}`);
+      console.log('RESULT\n' + out.textContent + 'done');
+      await new Promise(() => {}); // nothing else
+    }
+
     const top = (x, y) => d.elementFromPoint(x, y);
     const send = (type, id, x, y) => top(x, y).dispatchEvent(new w.PointerEvent(type, { pointerId: id, pointerType: 'touch', clientX: x, clientY: y, bubbles: true, isPrimary: id === 1 }));
     canvas.setPointerCapture = () => {}; // made-up pointers cannot be captured
@@ -117,6 +195,37 @@
     const back = await measured(async () => { app.setFocus({ type: 'body', body: app.system.get('rover-spirit') }); await wait(4600); });
     say('and back', back > 0, km(back));
     watching = false;
+
+    // Clouds of the last 24 hours (only if scripts/build-clouds.mjs has been run).
+    if (app.cloudHours.length > 1) {
+      app.days = (Date.now() - Date.UTC(2000, 0, 1, 12)) / 864e5;
+      app.setFocus({ type: 'body', body: app.system.get('earth') });
+      await wait(4600);
+      const earth = app.system.get('earth'), below = () => { // the place on the Earth under the camera
+        const f = app.system.frame(earth), c = app.controls.direction, dot = a => a[0] * c[0] + a[1] * c[1] + a[2] * c[2];
+        return [dot(f.x), dot(f.y), dot(f.z)];
+      };
+      const same = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) < 0.03;
+      const place = below(), button = $('#info .clouds');
+      button.click();
+      for (let k = 0; k < 60 && !app.cloudsPlaying; k++) await wait(250);
+      const from = app.days;
+      await wait(4000);
+      const hours = (app.days - from) * 24;
+      say('clouds play', app.cloudsPlaying && hours > 3 && hours < 8 && app.cloudsShown != null, `${hours.toFixed(1)} h in 4 s`);
+      say('the view stays above its place', same(place, below()), below().map(x => x.toFixed(2)).join(' '));
+      const t0 = performance.now();
+      for (let k = 0; k < 30; k++) app.frame();
+      say('', true, `${((performance.now() - t0) / 30).toFixed(2)} ms per frame`);
+      button.click();
+      await wait(100);
+      say('clouds stop, time is back', !app.cloudsPlaying && Math.abs(app.days - (Date.now() - Date.UTC(2000, 0, 1, 12)) / 864e5) < 0.01 && same(place, below()), button.textContent);
+      button.click();
+      await wait(800);
+      app.setFocus({ type: 'body', body: app.system.get('moon') });
+      await wait(400);
+      say('another body ends them', !app.cloudsPlaying && Math.abs(app.days - (Date.now() - Date.UTC(2000, 0, 1, 12)) / 864e5) < 0.01);
+    }
 
     await press($('#menu'));
     say('events open', await press($('#events-open')) && $('#events').open);

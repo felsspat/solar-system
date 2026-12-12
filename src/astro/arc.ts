@@ -36,6 +36,15 @@ export function pushOut(camera: V3, ground: number): V3 {
   return lack > 0 && r > 0 ? scale(camera, lack / r) : [0, 0, 0];
 }
 
+/**
+ * Yaw (angle around the ecliptic's north) to look at a body from, so that its day side is seen: the one given if the Sun lights
+ * enough of what is seen, else turned towards the Sun on the same side. sun: direction from the body to the Sun.
+ */
+export function litYaw(yaw: number, sun: V3): number {
+  const towards = Math.atan2(sun[1], sun[0]), off = Math.atan2(Math.sin(yaw - towards), Math.cos(yaw - towards));
+  return Math.abs(off) <= 1.3 ? yaw : towards + (off < 0 ? -0.85 : 0.85);
+}
+
 /** Angle between two points as seen from the centre, radians (0 if one of them is the centre). */
 export const apart = (a: V3, b: V3) => (length(a) < 1 || length(b) < 1 ? 0 : 2 * Math.asin(Math.min(1, length(sub(normalize(a), normalize(b))) / 2)));
 

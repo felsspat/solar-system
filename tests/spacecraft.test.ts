@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import bodies from '../src/data/bodies.json';
 import type { BodiesFile } from '../src/data/types';
 import { AU_KM, DEG, dot, length, sub } from '../src/astro/math';
+import { fromAxes } from '../src/astro/paths';
 import { type SpacecraftFile, spacecraftBodies } from '../src/astro/spacecraft';
 import { SolarSystem } from '../src/astro/system';
 import { J2000_JD, daysFromDate } from '../src/astro/time';
@@ -41,6 +42,18 @@ describe('satellites around the Earth', () => {
     console.log('ISS ground point, largest difference (degrees):', worst.toFixed(3));
     // Our Earth turns by the IAU model, SGP4 by GMST: they agree to a few arc minutes.
     expect(worst).toBeLessThan(0.15);
+  });
+
+  it('meet the line of their last revolution, which closes', () => {
+    const day = daysFromDate(Date.parse(file.fetched));
+    for (const s of file.earth) for (const h of [0, 0.4, 7]) {
+      const days = day + h / 24;
+      system.update(days);
+      const b = system.get(s.id)!, round = b.craft!.revolution!(days, system)!, p = system.rel[b.index];
+      expect(length(sub(fromAxes(round.axes, round.path.at(days)!), p)), s.name).toBeLessThan(1);
+      const before = fromAxes(round.axes, round.path.at(days - b.craft!.periodMin! / 1440)!);
+      expect(length(sub(before, p)) / length(p), s.name).toBeLessThan(0.02);
+    }
   });
 
   it('keeps geostationary weather satellites at about 35 800 km', () => {

@@ -3,7 +3,7 @@
 import {
   ACESFilmicToneMapping, AmbientLight, BufferAttribute, BufferGeometry, Line, LineBasicMaterial, PerspectiveCamera, PointLight, Scene, SRGBColorSpace, Vector3, WebGLRenderer,
 } from 'three';
-import { type ArcEnd, apart, arc, carried, pushOut } from '../astro/arc';
+import { type ArcEnd, apart, arc, carried, pushOut, litYaw } from '../astro/arc';
 import { exoPosition, planetRadius, starPosKm } from '../astro/exo';
 import { AU_KM, LY_KM, PC_LY, type V3, add, cross, dot, eclipticFromEquatorial, equatorialDirection, length, normalize, scale, sub } from '../astro/math';
 import { lang as currentLang, t } from '../i18n';
@@ -14,10 +14,10 @@ import { type Look, altAzOf, turned } from '../astro/compass';
 import type { Compass } from '../compass';
 import { ellipse, elementsAt, pointOnEllipse, referencePlane } from '../astro/orbit';
 import { AT_LAGRANGE } from '../astro/lagrange';
-import { type SampledPath, turningAxes, turningPath } from '../astro/paths';
+import { fromAxes, type SampledPath, turningAxes, turningPath } from '../astro/paths';
 import { type RoverData, surfacePoint } from '../astro/rovers';
 import { type Place, type SkyNow, altAz, artificialFromSqm, direction, observer, skyNow } from '../astro/sky';
-import { curve } from '../astro/spacecraft';
+import { PER_REVOLUTION, curve } from '../astro/spacecraft';
 import type { Body, Frame, SolarSystem } from '../astro/system';
 import { J2000_JD, daysFromDate } from '../astro/time';
 import type { ExoplanetData, StarData } from '../data/types';
@@ -69,6 +69,8 @@ export interface SkyStats {
   constellations: { c: Constellation; seen: number; up: number }[];
 }
 
+/** A day of clouds in so many seconds, then a rest at the newest picture. */
+const PLAY_S = 18, REST_S = 2.5;
 const PLANET_IDS = ['mercury', 'venus', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune'];
 const COMPASS: [number, string][] = [[0, 'N'], [45, 'NE'], [90, 'E'], [135, 'SE'], [180, 'S'], [225, 'SW'], [270, 'W'], [315, 'NW']];
 
@@ -90,6 +92,8 @@ interface Flight {
   d0: number;
   d1: number;
   hump: number;
+  /** Turns the view on the way, to arrive at the day side: yaw and pitch before, yaw at the end. */
+  turn?: { from: [number, number]; yaw: number } | null;
   /** Near a planet: around it. Start (relative to its centre), and the direction the flight ends with (null: straight above). */
   around?: { planet: Body; start: ArcEnd; end: V3 | null };
 }
@@ -563,6 +567,19 @@ export class App {
       if (instant) this.controls.setAngles(yaw, pitch);
       else this.controls.turnTo(yaw, pitch);
     }
+    if (t.type === 'body' && t.body.craft?.revolution && this.system.known(t.body)) {
+      // A satellite: it in front of the Earth, its orbit seen from above at a slant, from the side the Sun lights.
+      const round = t.body.craft.revolution(this.days, this.system);
+      const out = normalize(this.system.rel[t.body.index]);
+      if (round) {
+        const quarter = fromAxes(round.axes, round.path.at(this.days - t.body.craft.periodMin! / 5760)!);
+        const n = normalize(cross(out, quarter)), sun = scale(this.system.pos[t.body.parentBody!.index], -1);
+        const v = add(out, scale(n, dot(n, sun) < 0 ? -0.9 : 0.9));
+        const yaw = Math.atan2(v[1], v[0]), pitch = Math.asin(v[2] / length(v));
+        if (instant) this.controls.setAngles(yaw, pitch);
+        else this.controls.turnTo(yaw, pitch);
+      }
+    }
     if (t.type === 'body' && t.body.comet && this.system.known(t.body)) {
       // A comet: look down on the plane of its orbit, where the tail's curve lies.
       const { P, Q } = t.body.comet.conicAt(this.days);
@@ -575,6 +592,20 @@ export class App {
       const yaw = Math.atan2(view.from[1], view.from[0]), pitch = Math.asin(view.from[2] / length(view.from));
       if (instant) this.controls.setAngles(yaw, pitch);
       else this.controls.turnTo(yaw, pitch);
+    }
+    // Arrive at the day side: from behind, a planet is a black disk, as if one were inside it.
+    const b = t.type === 'body' ? t.body : null;
+    let turn: { from: [number, number]; yaw: number } | null = null;
+    if (b && b.radius && !b.craft && !b.comet && !b.lagrange && b.kind !== 'star' && !view.from && this.system.known(b)
+      && !(before.type === 'body' && before.body === b && !instant)) {
+      const { yaw, pitch } = this.controls, lit = litYaw(yaw, scale(this.system.pos[b.index], -1));
+      if (lit !== yaw) {
+        if (instant) this.controls.setAngles(lit, pitch);
+        else {
+          this.controls.turnTo(lit, pitch);
+          turn = { from: [yaw, pitch], yaw: this.controls.goalAngles[0] };
+        }
+      }
     }
     if (instant) {
       this.flight = null;
@@ -592,6 +623,7 @@ export class App {
         duration: Math.min(4, 1.2 + 0.35 * Math.log10(1 + ratio)),
         // Rise on the way, so the trip shows where you go.
         hump: ratio > 1 ? Math.log(ratio) * 0.9 : 0,
+        turn,
       };
       const planet = this.planetBetween(flying ? null : before, t, flying?.planet);
       if (planet) {
@@ -625,7 +657,7 @@ export class App {
 
   /** At a rover the view belongs to the ground: it turns with the planet, else the camera would soon look up through it. */
   private turnWithGround() {
-    const planet = this.focus.type === 'body' && this.focus.body.craft?.rover ? this.focus.body.parentBody : null;
+    const planet = this.focus.type !== 'body' ? null : this.cloudPlay ? this.focus.body : this.focus.body.craft?.rover ? this.focus.body.parentBody : null;
     if (!planet) {
       this.ground = null;
       return;
@@ -685,7 +717,8 @@ export class App {
     this.watchSpeed((now - this.last) / 1000);
     const dt = Math.min(0.1, (now - this.last) / 1000);
     this.last = now;
-    if (!this.paused) this.days += this.rate * dt;
+    if (this.cloudPlay) this.cloudFrame(dt);
+    else if (!this.paused) this.days += this.rate * dt;
     this.system.update(this.days);
     for (const l of this.roverTracks) l.visible = this.settings.spacecraft;
     if (this.sky) {
@@ -725,12 +758,16 @@ export class App {
         this.controls.setAngles(...anglesOf(view));
       } else {
         this.controls.setDistance(Math.exp(logD));
-        // Leaving a rover for another planet, or arriving: not through the ground either.
+        if (f.turn) this.controls.setAngles(f.turn.from[0] + (f.turn.yaw - f.turn.from[0]) * e, f.turn.from[1]);
+        // Not through what one leaves or arrives at, nor through the planet it belongs to (from a rover, from a moon).
         for (const t of [f.from, f.to]) {
-          const planet = !Array.isArray(t) && t.type === 'body' && t.body.craft?.rover ? t.body.parentBody : null;
-          if (!planet) continue;
-          const look = sub(this.origin, this.system.pos[planet.index]);
-          this.origin = add(this.origin, pushOut(add(look, scale(this.controls.direction, this.controls.distance)), planet.radiusEq!));
+          const body = !Array.isArray(t) && t.type === 'body' ? t.body : null;
+          for (const ball of [body, body?.parentBody]) {
+            if (!ball?.radius || !this.system.known(ball)) continue;
+            const look = sub(this.origin, this.system.pos[ball.index]);
+            const ground = (ball.radiusEq ?? ball.radius) * (body!.craft?.rover ? 1 : 1.02);
+            this.origin = add(this.origin, pushOut(add(look, scale(this.controls.direction, this.controls.distance)), ground));
+          }
         }
       }
       if (s >= 1) this.flight = null;
@@ -822,8 +859,45 @@ export class App {
   }
   /** Time of the real clouds if they are shown now, else null. */
   get cloudsShown(): number | null {
-    const v = this.earthView;
-    return v?.realCloudsAt(this.days) ? v.cloudsTime : null;
+    return this.earthView?.cloudsSeen(this.days) ?? null;
+  }
+
+  /** The last 24 hours of clouds (pictures, oldest first), played over and over; the view turns with the Earth meanwhile. */
+  cloudHours: { url: string; time: number }[] = [];
+  private cloudPlay: { before: number; at: number; t: number; days: number; rate: number } | null = null;
+  get cloudsPlaying() {
+    return !!this.cloudPlay;
+  }
+  async playClouds(progress: (n: number) => void): Promise<boolean> {
+    const view = this.earthView;
+    if (!view || this.cloudHours.length < 2 || !await view.loadCloudHours(this.cloudHours, progress)) return false;
+    if (this.sky || this.focus.type !== 'body' || this.focus.body.id !== 'earth') return true; // gone elsewhere while loading
+    this.paused = false;
+    this.cloudPlay = { before: this.days, at: Date.now(), t: 0, days: this.days, rate: this.rate };
+    view.cloudGlow = true;
+    this.turnWithGround(); // from here on the view keeps its place above the ground
+    return true;
+  }
+  /** back: to the time before, as if it had gone on. */
+  stopClouds(back: boolean) {
+    const p = this.cloudPlay;
+    if (!p) return;
+    if (this.earthView) this.earthView.cloudGlow = false;
+    if (back) {
+      this.days = p.before + (Date.now() - p.at) / 86400e3;
+      this.system.update(this.days);
+      this.turnWithGround();
+    }
+    this.cloudPlay = null;
+  }
+  private cloudFrame(dt: number) {
+    const p = this.cloudPlay!, h = this.cloudHours, from = h[0].time, to = h[h.length - 1].time - 1e-4;
+    // Someone else set the clock, its speed, or chose something else: that counts.
+    if (this.days !== p.days || this.rate !== p.rate || this.sky) return this.stopClouds(false);
+    if (this.focus.type !== 'body' || this.focus.body.id !== 'earth') return this.stopClouds(true);
+    if (!this.paused) p.t += dt;
+    const turn = p.t % (PLAY_S + REST_S); // at the end a short rest
+    p.days = this.days = from + (to - from) * Math.min(1, turn / PLAY_S);
   }
 
   /** Driven paths of the rovers, drawn on Mars' turning sphere a little above the map. */
@@ -926,6 +1000,13 @@ export class App {
     // The chosen probe or telescope: its whole path around the Sun, or (at Sun–Earth L1 and L2) half a year around the point.
     const b = this.focus.type === 'body' ? this.focus.body : null;
     const path = b?.craft?.path;
+    // A satellite or station: its last time around the Earth.
+    const round = b && this.bodyShown(b) && this.system.known(b) ? b.craft?.revolution?.(this.days, this.system) : null;
+    if (b && round) {
+      this.pathLine(b.id, PER_REVOLUTION * 1.5 + 1).update(round.path, this.days - b.craft!.periodMin! / 1440, this.days, this.days, pos[b.index],
+        pos[b.parentBody!.index], this.origin, round.axes, 0.45);
+      return;
+    }
     if (!b || !path || !this.bodyShown(b)) return;
     const { near, centre } = b.craft!;
     const fly = flybyNow(b, this.days);

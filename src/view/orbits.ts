@@ -93,9 +93,10 @@ export class PathLine {
 
   /**
    * from, to: the part shown (days since J2000); body: where the spacecraft is now (null: not on this path any more);
-   * center: what the path is relative to; origin: render origin; axes: what the path's coordinates count along.
+   * center: what the path is relative to; origin: render origin; axes: what the path's coordinates count along;
+   * oldest: brightness where the part flown begins.
    */
-  update(path: SampledPath, from: number, to: number, days: number, body: V3 | null, center: V3, origin: V3, axes: Axes = ECLIPTIC_AXES) {
+  update(path: SampledPath, from: number, to: number, days: number, body: V3 | null, center: V3, origin: V3, axes: Axes = ECLIPTIC_AXES, oldest = 0.2) {
     from = Math.max(from, path.from);
     to = Math.min(to, path.to);
     const cx = center[0] - origin[0], cy = center[1] - origin[1], cz = center[2] - origin[2];
@@ -115,7 +116,7 @@ export class PathLine {
     };
     const put = (d: number, x: number, y: number, z: number) =>
       point(cx + a[0] * x + b[0] * y + c[0] * z, cy + a[1] * x + b[1] * y + c[1] * z, cz + a[2] * x + b[2] * y + c[2] * z,
-        d <= days ? 0.2 + 0.7 * (1 - (days - d) / past) : 0.22);
+        d <= days ? oldest + (0.9 - oldest) * (1 - (days - d) / past) : 0.22);
     const { xyz, step } = path;
     const now = (days - path.from) / step;
     const first = Math.ceil((from - path.from) / step), last = Math.floor((to - path.from) / step + 1e-9);

@@ -39,7 +39,7 @@ jobs:
       - run: npm ci
       - run: npm test
       # The real clouds: not in git, only on the published page. Pictures of the days before come from the cache, so a run
-      # usually loads a single file from NOAA. Without clouds the page is published all the same.
+      # usually loads three files from NOAA. Without clouds the page is published all the same.
       - uses: actions/cache@v6
         with:
           path: .cache/clouds

@@ -5,7 +5,7 @@ import { eciToEcf, gstime, json2satrec, propagate } from 'satellite.js';
 import type { OMMJsonObject } from 'satellite.js';
 import type { BodyData, WikiLink } from '../data/types';
 import { type V3, add, scale, sub } from './math';
-import type { SampledPath } from './paths';
+import type { Axes, SampledPath } from './paths';
 import type { SolarSystem } from './system';
 import { J2000_JD, dateFromDays, daysFromDate } from './time';
 
@@ -19,6 +19,8 @@ export interface CraftInfo {
   stdMag?: number | null;
   /** Earth satellites: time for one orbit, minutes. */
   periodMin?: number;
+  /** Earth satellites: the way of the last revolution (until `days`), and the axes its coordinates count along at that time. */
+  revolution?: (days: number, system: SolarSystem) => { path: SampledPath; axes: Axes } | null;
   /** Far out: Horizons id and the span of the samples (days since J2000). */
   horizons?: string;
   from?: number;
@@ -93,14 +95,38 @@ export function curve(s: Samples): SampledPath {
   return { from, to, step: s.step, xyz: s.xyz, at: (days: number) => (days < from || days > to ? null : sample(s.xyz, (days - from) / s.step)) };
 }
 
+/** Samples of a satellite's revolution. */
+export const PER_REVOLUTION = 120;
+
 export function spacecraftBodies(file: SpacecraftFile): BodyData[] {
   const out: BodyData[] = [];
   for (const s of file.earth) {
     const satrec = json2satrec(s.omm);
     const epoch = daysFromDate(Date.parse(s.omm.EPOCH + 'Z'));
+    // SGP4's axes do not turn with the Earth, so in them the way is a closed curve: computed for a while, then used as it is.
+    const period = 1 / Number(s.omm.MEAN_MOTION), step = period / PER_REVOLUTION;
+    let path: SampledPath | null = null;
+    const revolution = (days: number, system: SolarSystem) => {
+      if (Math.abs(days - epoch) > SGP4_DAYS - 1) return null;
+      if (!path || days - period < path.from + step || days > path.to - 2 * step) { // the curve is poor at its very ends
+        const from = days - 1.25 * period, xyz: number[] = [];
+        for (let k = 0; k <= PER_REVOLUTION * 1.5; k++) {
+          const p = propagate(satrec, new Date(dateFromDays(from + k * step)))?.position;
+          if (!p || !Number.isFinite(p.x)) return null;
+          xyz.push(p.x, p.y, p.z);
+        }
+        path = curve({ jd0: from + J2000_JD, step, xyz });
+      }
+      const f = system.frame(system.get('earth')!), turned = gstime(new Date(dateFromDays(days)));
+      const axis = (x: number, y: number, z: number): V3 => {
+        const e = eciToEcf({ x, y, z }, turned);
+        return add(add(scale(f.x, e.x), scale(f.y, e.y)), scale(f.z, e.z));
+      };
+      return { path, axes: [axis(1, 0, 0), axis(0, 1, 0), axis(0, 0, 1)] as Axes };
+    };
     out.push({
       id: s.id, name: s.name, kind: 'spacecraft', parent: 'earth', radius: null, wiki: s.wiki,
-      craft: { kind: s.kind, norad: s.norad, epoch: s.omm.EPOCH + 'Z', stdMag: s.stdMag, periodMin: 1440 / Number(s.omm.MEAN_MOTION) },
+      craft: { kind: s.kind, norad: s.norad, epoch: s.omm.EPOCH + 'Z', stdMag: s.stdMag, periodMin: 1440 / Number(s.omm.MEAN_MOTION), revolution },
       track: (days: number, system: SolarSystem) => {
         if (Math.abs(days - epoch) > SGP4_DAYS) return null;
         const date = new Date(dateFromDays(days));

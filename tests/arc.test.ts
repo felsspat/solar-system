@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import bodies from '../src/data/bodies.json';
 import type { BodiesFile } from '../src/data/types';
-import { type ArcEnd, apart, arc, carried } from '../src/astro/arc';
+import { type ArcEnd, apart, arc, carried, litYaw } from '../src/astro/arc';
 import { type V3, add, dot, length, normalize, scale, sub } from '../src/astro/math';
 import { type RoversFile, roverBodies, surfacePoint } from '../src/astro/rovers';
 import { SolarSystem } from '../src/astro/system';
@@ -37,6 +37,14 @@ describe('flights around a planet', () => {
     for (const b of ends) for (const side of [[1, 0, 0], [0, -1, 0.3], [0, 0, 1], scale(normalize(b), -1)] as V3[]) {
       const from = { look: [0, 0, 0] as V3, camera: scale(normalize(side), 13000), ground: 3396 };
       for (let e = 0; e <= 1; e += 0.01) expect(length(arc(from, above(b, 25), e, 0).camera)).toBeGreaterThan(3376);
+    }
+  });
+
+  it('arrive at the day side', () => {
+    for (let yaw = -7; yaw < 7; yaw += 0.1) for (let s = -3; s < 3.1; s += 0.5) {
+      const to = litYaw(yaw, [Math.cos(s), Math.sin(s), 0.1]), before = Math.cos(yaw - s);
+      expect(Math.cos(to - s)).toBeGreaterThan(0.26);
+      if (before > 0.3) expect(to).toBe(yaw);
     }
   });
 

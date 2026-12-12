@@ -531,8 +531,8 @@
   ],
   "planned": [
     {
-      "de": "Mehr vom echten Wetter: wie die Wolken der letzten 24 Stunden ziehen, und Blitze. (Die aktuellen Wolken gibt es schon.)",
-      "en": "More of the real weather: how the clouds of the last 24 hours move, and lightning. (The current clouds are there already.)"
+      "de": "Mehr vom echten Wetter: Blitze. (Die Wolken der letzten 24 Stunden gibt es schon.)",
+      "en": "More of the real weather: lightning. (The clouds of the last 24 hours are there already.)"
     },
     {
       "de": "Lichtverschmutzung je Ort aus einem Weltatlas statt einer Eingabe (Datenquelle mit passender Lizenz wird noch geklärt).",

@@ -90,6 +90,9 @@ export class OrbitCamera {
   get direction(): V3 {
     return toward(this.yaw, this.pitch);
   }
+  get goalAngles(): [number, number] {
+    return [this.goalYaw, this.goalPitch];
+  }
   get goalDirection(): V3 {
     return toward(this.goalYaw, this.goalPitch);
   }

@@ -99,6 +99,7 @@ export class Tours {
     const tour = TOURS.find(x => x.id === id);
     if (!tour) return;
     this.tour = tour;
+    this.app.stopClouds(true);
     this.before ??= { days: this.app.days, at: Date.now() };
     document.body.classList.remove('side-open');
     document.body.classList.add('touring');
