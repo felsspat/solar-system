@@ -93,19 +93,19 @@ describe('compared with Astronomy Engine', () => {
     expect(worst).toBeLessThan(3);
   });
 
-  it('puts the Moon where it is in the sky (mean elements: no evection, no variation)', () => {
+  it('puts the Moon where it is in the sky (lunar theory)', () => {
     let worst = 0, dist = 0;
     for (const d of DATES) {
       const t = at(d);
       const mine = sub(pos('moon'), pos('earth'));
       const ref = ecl(A.GeoMoon(t));
-      worst = Math.max(worst, angle(mine, ref));
+      worst = Math.max(worst, angle(mine, ref) * 60);
       dist = Math.max(dist, Math.abs(length(mine) / length(ref) - 1) * 100);
     }
-    row('moon', 'sky', worst, '°', 8);
-    row('moon', 'dist', dist, '%', 8);
-    expect(worst).toBeLessThan(8);
-    expect(dist).toBeLessThan(8);
+    row('moon', 'sky', worst, '′', 1);
+    row('moon', 'dist', dist, '%', 0.1);
+    expect(worst).toBeLessThan(1);
+    expect(dist).toBeLessThan(0.1);
   });
 
   it('puts the Galilean moons where they are around Jupiter', () => {
@@ -143,13 +143,14 @@ describe('compared with Astronomy Engine', () => {
 
   it('lines up Sun and Moon at the total solar eclipse of 12 August 2026', () => {
     const e = A.SearchGlobalSolarEclipse(A.MakeTime(new Date('2026-08-01T00:00:00Z')));
-    at(e.peak.date.toISOString());
-    const toSun = sub([0, 0, 0], pos('earth'));
-    const toMoon = sub(pos('moon'), pos('earth'));
-    const sep = angle(toSun, toMoon);
-    row('moon', 'eclipse', sep, '°', 8);
+    const t = at(e.peak.date.toISOString());
+    // Seen from the Earth's centre they are 0.9° apart (the shadow falls on Greenland): compared with the reference.
+    const toSun = sub([0, 0, 0], pos('earth')), toMoon = sub(pos('moon'), pos('earth'));
+    const ref = ecl(A.GeoMoon(t)), refSun = ecl(A.GeoVector(A.Body.Sun, t, false));
+    const off = Math.abs(angle(toSun, toMoon) - angle(ref, refSun)) * 60;
+    row('moon', 'eclipse', off, '′', 2);
     expect(e.kind).toBe(A.EclipseKind.Total);
-    expect(sep).toBeLessThan(8);
+    expect(off).toBeLessThan(2);
   });
 
   it('agrees with the ecliptic of Astronomy Engine', () => {

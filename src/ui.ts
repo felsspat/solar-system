@@ -2,6 +2,7 @@
 import { About } from './about';
 import { EventList } from './eventlist';
 import { SkyPanel } from './skypanel';
+import { Tours } from './tours';
 import { periodDays, planetRadius, semiMajorAxisAu, starPosKm, EARTH_RADIUS_KM } from './astro/exo';
 import { AU_KM, PC_LY, length, sub } from './astro/math';
 import { AT_LAGRANGE, MU_STABLE, isMainPair, massShare } from './astro/lagrange';
@@ -14,8 +15,8 @@ import type { App, Settings } from './view/app';
 
 const G = 6.6743e-20; // km³/(kg s²)
 const EARTH_MASS = 5.9722e24;
-const RATES = [1 / 86400, 60 / 86400, 1 / 24, 1, 7, 30.4375, 365.25, 3652.5];
-const RATE_KEYS = ['', 'unit.minute', 'unit.hour', 'unit.day', 'unit.week', 'unit.month', 'unit.year', 'unit.decade'];
+const RATES = [1 / 86400, 60 / 86400, 600 / 86400, 1 / 24, 1, 7, 30.4375, 365.25, 3652.5];
+const RATE_KEYS = ['', 'unit.minute', 'unit.tenMinutes', 'unit.hour', 'unit.day', 'unit.week', 'unit.month', 'unit.year', 'unit.decade'];
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Record<string, string> = {}, ...kids: (Node | string)[]) => {
   const e = document.createElement(tag);
@@ -36,28 +37,62 @@ export class Ui {
   readonly about: About;
   readonly sky: SkyPanel;
   readonly events: EventList;
+  readonly tours: Tours;
 
   constructor(private app: App) {
     this.about = new About(app.system);
     this.sky = new SkyPanel(app, $('side'));
-    this.events = new EventList(app, this.sky, days => {
-      app.days = days;
-      this.rateIndex = 0;
-      this.reverse = false;
-      app.paused = false;
-      this.applyRate();
+    this.events = new EventList(app, this.sky, days => this.setTime(days));
+    this.tours = new Tours(app, this.sky, {
+      find: key => parseKey(app, key), setTime: (days, rate) => this.setTime(days, rate), openEvents: () => this.events.open(),
     });
-    $('events-open').addEventListener('click', () => this.events.open());
+    $('tours-open').addEventListener('click', () => {
+      document.body.classList.remove('side-open');
+      this.tours.choose();
+    });
+    $('events-open').addEventListener('click', () => {
+      document.body.classList.remove('side-open');
+      this.events.open();
+    });
     app.onFocus(() => this.showInfo());
     $('lang').addEventListener('click', () => {
       setLang(lang === 'de' ? 'en' : 'de');
       this.renderAll();
     });
     $('menu').addEventListener('click', () => document.body.classList.toggle('side-open'));
+    // On a phone the info panel is a strip with the name; a tap on it opens and closes the rest.
+    $('info').addEventListener('click', e => {
+      if ((e.target as HTMLElement).closest('h2, .kind')) document.body.classList.toggle('info-open');
+    });
+    app.onFocus(() => document.body.classList.remove('info-open'));
+    // What the panels at the bottom cover, so the picture's middle stays in sight.
+    const phone = window.matchMedia('(max-width: 800px) and (orientation: portrait)');
+    const flat = window.matchMedia('(max-height: 500px) and (orientation: landscape)');
+    const measure = () => {
+      if (flat.matches) {
+        app.setCovered(0, document.body.classList.contains('touring') ? $('tour').offsetWidth : 0);
+        return;
+      }
+      const panel = document.body.classList.contains('touring') ? $('tour') : $('info');
+      const top = [panel, $('bar')].map(p => p.getBoundingClientRect()).filter(r => r.height).map(r => r.top);
+      app.setCovered(phone.matches && !document.body.classList.contains('info-open') ? Math.max(0, window.innerHeight - Math.min(window.innerHeight, ...top)) : 0, 0);
+    };
+    const watch = new ResizeObserver(measure);
+    for (const id of ['info', 'tour', 'bar']) watch.observe($(id));
+    window.addEventListener('resize', measure);
     this.setupSearch();
     this.setupTime();
     this.renderAll();
     setInterval(() => this.tick(), 250);
+  }
+
+  /** Jumps to a time; from there forwards at one of the speeds (0: real time). */
+  private setTime(days: number, rateIndex = 0) {
+    this.app.days = days;
+    this.rateIndex = rateIndex;
+    this.reverse = false;
+    this.app.paused = false;
+    this.applyRate();
   }
 
   renderAll() {
@@ -69,7 +104,14 @@ export class Ui {
     const more = el('button', { class: 'link-button' }, t('about.open'));
     more.addEventListener('click', () => this.about.open());
     $('credits').replaceChildren(t('credits') + ' ', more);
+    // Phones have no room for the line at the bottom: the same in the menu.
+    const again = el('button', { class: 'link-button' }, t('about.open'));
+    again.addEventListener('click', () => this.about.open());
+    $('side-more').replaceChildren(again, el('p', {}, t('credits')));
+    $('menu').setAttribute('aria-label', t('menu'));
     $('events-open').textContent = '📅 ' + t('event.open');
+    $('tours-open').textContent = '🧭 ' + t('tour.title');
+    this.tours.render();
     this.renderSwitches();
     this.sky.render();
     this.renderTree();
@@ -223,13 +265,7 @@ export class Ui {
 
   // ---------- time ----------
   private setupTime() {
-    $('t-now').addEventListener('click', () => {
-      this.app.days = daysFromDate(Date.now());
-      this.rateIndex = 0;
-      this.reverse = false;
-      this.app.paused = false;
-      this.applyRate();
-    });
+    $('t-now').addEventListener('click', () => this.setTime(daysFromDate(Date.now())));
     $('t-play').addEventListener('click', () => { this.app.paused = !this.app.paused; this.tick(); });
     $('t-faster').addEventListener('click', () => this.step(1));
     $('t-slower').addEventListener('click', () => this.step(-1));
@@ -254,6 +290,7 @@ export class Ui {
 
   private tick() {
     this.sky.update();
+    this.tours.tick();
     const app = this.app;
     const date = new Date(dateFromDays(app.days));
     const valid = Number.isFinite(date.getTime());
@@ -336,8 +373,8 @@ export class Ui {
     const events = f.type === 'body' ? this.events.of(f.body.id) : [];
     if (events.length) {
       // Short-period comets come round dozens of times: those around the time shown.
-      const next = events.findIndex(e => e.days > this.app.days);
-      const from = Math.max(0, Math.min(events.length - 12, (next < 0 ? events.length : next) - 6));
+      const next = events.findIndex(e => e.days > this.app.days - 0.5);
+      const from = Math.max(0, Math.min(events.length - 12, (next < 0 ? events.length : next) - (events[0].kind === 'eclipse' ? 1 : 6)));
       box.append(el('h3', {}, t(`event.of.${events[0].kind}`)), ...events.slice(from, from + 12).map(e => this.events.button(e, true)));
     }
     box.append(this.wikiBox(this.wikiOf(f), f.type === 'body' && f.body.wikiOverview));
@@ -393,7 +430,7 @@ export class Ui {
     }
     if (b.radius == null) out.push(t('note.noSize'));
     else if (!b.texture && b.kind !== 'star') out.push(t('note.noTexture'));
-    if (b.kind === 'moon') out.push(t('note.meanElements'));
+    if (b.kind === 'moon') out.push(t(b.id === 'moon' ? 'note.moonTheory' : 'note.meanElements'));
     if (b.comet) {
       if (b.comet.interstellar) out.push(t('comet.noteInterstellar'));
       out.push(t('comet.noteOrbit'));
@@ -486,7 +523,8 @@ export class Ui {
         rows.push([t('fact.a'), o.a > 1e7 ? `${fmt(o.a / AU_KM)} ${t('au')}` : `${fmt(o.a)} km`]);
         rows.push([t('fact.e'), fmt(o.e)]);
         rows.push([t('fact.i'), `${fmtDeg(o.i)}°${o.i > 90 ? ' (' + t('fact.retrograde') + ')' : ''}`]);
-        rows.push([t('fact.period'), fmtDuration(360 / o.n)]);
+        // Once around the stars: the mean anomaly counts from the periapsis, which moves itself.
+        rows.push([t('fact.period'), fmtDuration(360 / (o.n + (o.dperi ?? 0) + (o.dnode ?? 0)))]);
       }
       if (b.pole) rows.push([t('fact.rotation'), fmtDuration(360 / Math.abs(b.pole.wd)) + (b.pole.wd < 0 ? ` (${t('fact.retrograde')})` : '')]);
       else if (b.locked) rows.push([t('fact.rotation'), t('fact.locked')]);
@@ -610,8 +648,10 @@ export class Ui {
   }
 }
 
-export function parseHash(app: App): Target | null {
-  const h = decodeURIComponent(location.hash.slice(1));
+export const parseHash = (app: App) => parseKey(app, decodeURIComponent(location.hash.slice(1)));
+
+/** A target by its address: body=…, star=… or planet=… */
+function parseKey(app: App, h: string): Target | null {
   const [kind, ...rest] = h.split('=');
   const value = rest.join('=');
   if (kind === 'body') {

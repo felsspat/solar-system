@@ -6,11 +6,16 @@ import { type Axes, ECLIPTIC_AXES, type SampledPath } from '../astro/paths';
 import { type Ellipse, pointOnEllipse } from '../astro/orbit';
 
 const POINTS = 384;
+/** How far back along the orbit each point lies: dense near the body. Sines and cosines once for all lines and frames. */
+const BACK = Float64Array.from({ length: POINTS }, (_, k) => (k / (POINTS - 1)) ** 2);
+const COS = BACK.map(u => Math.cos(u * 2 * Math.PI * 0.995)), SIN = BACK.map(u => Math.sin(u * 2 * Math.PI * 0.995));
 /** Paths of spacecraft: between this many samples before and after now, this many points per sample. */
 const DENSE_SPAN = 6, DENSE = 24;
 
 export class OrbitLine {
   readonly line: Line;
+  /** Brightness the colours were last written for. */
+  private strength = -1;
   private pos = new Float32Array(POINTS * 3);
   private col = new Float32Array(POINTS * 4);
   private color = new Color();
@@ -33,23 +38,23 @@ export class OrbitLine {
     const start = pointOnEllipse(el, el.E);
     const sx = body[0] - (center[0] + start[0]), sy = body[1] - (center[1] + start[1]), sz = body[2] - (center[2] + start[2]);
     const cx = center[0] - origin[0] + sx, cy = center[1] - origin[1] + sy, cz = center[2] - origin[2] + sz;
-    for (let k = 0; k < POINTS; k++) {
-      const s = k / (POINTS - 1);
-      const u = s * s; // dense near the body
-      const p = pointOnEllipse(el, el.E - u * 2 * Math.PI * 0.995);
+    const { a, b, e, P, Q } = el, pos = this.pos;
+    const cosE = Math.cos(el.E), sinE = Math.sin(el.E);
+    for (let k = 0, j = 0; k < POINTS; k++) {
+      // pointOnEllipse at E − back, written out: this runs for hundreds of lines in every frame.
+      const x = a * (cosE * COS[k] + sinE * SIN[k] - e), y = b * (sinE * COS[k] - cosE * SIN[k]);
       // three coordinates (x, z, -y)
-      this.pos[k * 3] = cx + p[0];
-      this.pos[k * 3 + 1] = cz + p[2];
-      this.pos[k * 3 + 2] = -(cy + p[1]);
-      const fade = strength * (1 - 0.85 * u);
-      this.col[k * 4] = this.color.r;
-      this.col[k * 4 + 1] = this.color.g;
-      this.col[k * 4 + 2] = this.color.b;
-      this.col[k * 4 + 3] = fade;
+      pos[j++] = cx + P[0] * x + Q[0] * y;
+      pos[j++] = cz + P[2] * x + Q[2] * y;
+      pos[j++] = -(cy + P[1] * x + Q[1] * y);
     }
     const g = this.line.geometry;
     g.attributes.position.needsUpdate = true;
-    g.attributes.color.needsUpdate = true;
+    if (Math.abs(strength - this.strength) > 0.004) {
+      this.strength = strength;
+      for (let k = 0; k < POINTS; k++) this.col.set([this.color.r, this.color.g, this.color.b, strength * (1 - 0.85 * BACK[k])], k * 4);
+      g.attributes.color.needsUpdate = true;
+    }
     this.line.visible = true;
   }
 

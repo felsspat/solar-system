@@ -1,0 +1,204 @@
+// Guided tours: stops with a time, a place and a short text (src/data/tours.json), one after the other.
+import data from './data/tours.json';
+import { type V3, scale, sub } from './astro/math';
+import { altAz, observer } from './astro/sky';
+import { daysFromDate } from './astro/time';
+import { lang, t } from './i18n';
+import type { SkyPanel } from './skypanel';
+import type { Target } from './targets';
+import type { App } from './view/app';
+
+type Text = { de: string; en: string };
+export interface Stop {
+  title: Text;
+  text: Text;
+  /** UTC; without: now. */
+  date?: string;
+  /** The time-lapse runs to then and stops; rate: index into the speeds of the time bar. */
+  until?: string;
+  rate?: number;
+  /** As in the address: body=…, star=… */
+  target?: string;
+  dist?: number;
+  /** Where to look from: the Sun's side, the far side from the Sun, high above the planets' plane, the Earth. */
+  from?: 'sun' | 'back' | 'above' | 'earth';
+  /** Or at these angles (degrees), yaw counted from the direction to the Sun. */
+  yaw?: number;
+  pitch?: number;
+  sky?: { lat: number; lon: number; height: number; sqm: number; at: string; fov: number };
+  /** Offers the list of events. */
+  events?: boolean;
+}
+export interface Tour {
+  id: string;
+  icon: string;
+  title: Text;
+  intro: Text;
+  stops: Stop[];
+}
+export const TOURS = data.tours as Tour[];
+
+const tx = (v: Text) => v[lang];
+
+function el<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Record<string, string> = {}, ...kids: (Node | string)[]) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  e.append(...kids);
+  return e;
+}
+
+export interface TourHost {
+  /** Finds a target by its address; null while its data are not loaded. */
+  find: (key: string) => Target | null;
+  setTime: (days: number, rateIndex: number) => void;
+  openEvents: () => void;
+}
+
+export class Tours {
+  private dialog: HTMLDialogElement;
+  private panel: HTMLElement;
+  private tour: Tour | null = null;
+  private index = 0;
+  private end = Infinity;
+  /** A stop whose body has not been loaded yet. */
+  private waiting = false;
+  /** The time shown before the tour, and when that was. */
+  private before: { days: number; at: number } | null = null;
+
+  constructor(private app: App, private sky: SkyPanel, private host: TourHost) {
+    this.dialog = el('dialog', { id: 'tours', class: 'window' }) as HTMLDialogElement;
+    this.dialog.addEventListener('click', e => { if (e.target === this.dialog) this.dialog.close(); });
+    this.panel = el('section', { id: 'tour', 'aria-live': 'polite' });
+    document.body.append(this.dialog, this.panel);
+    window.addEventListener('keydown', e => {
+      if (!this.tour || document.querySelector('dialog[open]') || (e.target as HTMLElement).closest?.('input, select')) return;
+      if (e.key === 'ArrowRight') this.go(this.index + 1);
+      else if (e.key === 'ArrowLeft') this.go(this.index - 1);
+      else if (e.key === 'Escape') this.close();
+    });
+  }
+
+  /** The list of tours. */
+  choose() {
+    const close = el('button', { class: 'close', 'aria-label': t('about.close') }, '×');
+    close.addEventListener('click', () => this.dialog.close());
+    this.dialog.replaceChildren(close, el('h2', {}, t('tour.title')), ...TOURS.map(tour => {
+      const b = el('button', { class: 'tour-card' }, el('span', { class: 'icon' }, tour.icon),
+        el('span', {}, el('b', {}, tx(tour.title)), el('span', {}, tx(tour.intro)), el('span', { class: 'extra' }, t('tour.stops', { n: tour.stops.length }))));
+      b.addEventListener('click', () => {
+        this.dialog.close();
+        this.start(tour.id);
+      });
+      return b;
+    }));
+    this.dialog.showModal();
+  }
+
+  /** Starts a tour, optionally at a stop (from 1); instant: without a flight to the first one. */
+  start(id: string, stop = 1, instant = false) {
+    const tour = TOURS.find(x => x.id === id);
+    if (!tour) return;
+    this.tour = tour;
+    this.before ??= { days: this.app.days, at: Date.now() };
+    document.body.classList.remove('side-open');
+    document.body.classList.add('touring');
+    this.go(Math.min(tour.stops.length, Math.max(1, stop || 1)) - 1, instant);
+  }
+
+  close() {
+    if (!this.tour) return;
+    this.tour = null;
+    this.end = Infinity;
+    this.waiting = false;
+    document.body.classList.remove('touring');
+    if (this.app.sky) this.sky.close();
+    this.sky.forget();
+    // Back to the time one came from, as if it had gone on.
+    this.host.setTime(this.before!.days + (Date.now() - this.before!.at) / 86400000, 0);
+    this.before = null;
+  }
+
+  /** Called by the clock of the page: ends a time-lapse, and goes on to a stop whose data have come. */
+  tick() {
+    if (!this.tour) return;
+    if (this.app.days >= this.end) {
+      this.app.paused = true;
+      this.app.days = this.end;
+      this.end = Infinity;
+    }
+    if (this.waiting) this.show(true);
+  }
+
+  /** Writes the panel (new stop, or another language). */
+  render() {
+    if (!this.tour) return;
+    const { tour, index } = this, stop = tour.stops[index], last = index === tour.stops.length - 1;
+    const close = el('button', { class: 'close', 'aria-label': t('tour.end'), title: t('tour.end') }, '×');
+    close.addEventListener('click', () => this.close());
+    const back = el('button', { class: 'step' }, '← ' + t('tour.back')) as HTMLButtonElement;
+    back.disabled = index === 0;
+    back.addEventListener('click', () => this.go(index - 1));
+    const next = el('button', { class: 'step next' }, last ? t('tour.end') : t('tour.next') + ' →');
+    next.addEventListener('click', () => (last ? this.close() : this.go(index + 1)));
+    const dots = el('div', { class: 'dots' }, ...tour.stops.map((s, k) => {
+      const d = el('button', { class: k === index ? 'dot on' : 'dot', title: tx(s.title), 'aria-label': tx(s.title) });
+      d.addEventListener('click', () => this.go(k));
+      return d;
+    }));
+    const body = el('div', { class: 'body' }, el('p', {}, tx(stop.text)));
+    if (stop.until) {
+      const again = el('button', { class: 'link-button' }, '↻ ' + t('tour.again'));
+      again.addEventListener('click', () => this.show(false));
+      body.append(again);
+    }
+    if (stop.events) {
+      const open = el('button', { class: 'sky-open' }, '📅 ' + t('event.open'));
+      open.addEventListener('click', () => {
+        this.close();
+        this.host.openEvents();
+      });
+      body.append(open);
+    }
+    this.panel.replaceChildren(close, el('div', { class: 'kind' }, `${tour.icon} ${tx(tour.title)} · ${index + 1}/${tour.stops.length}`),
+      el('h2', {}, tx(stop.title)), body, dots, el('div', { class: 'steps' }, back, next));
+  }
+
+  private go(index: number, instant = false) {
+    if (!this.tour || index < 0 || index >= this.tour.stops.length) return;
+    this.index = index;
+    this.render();
+    this.show(instant);
+  }
+
+  /** Time and view of the current stop. */
+  private show(instant: boolean) {
+    const { app } = this, stop = this.tour!.stops[this.index];
+    const target = stop.target ? this.host.find(stop.target) : null;
+    this.waiting = !!stop.target && !target;
+    if (this.waiting) return;
+    const days = daysFromDate(stop.date ? Date.parse(stop.date) : Date.now());
+    this.end = stop.until ? daysFromDate(Date.parse(stop.until)) : Infinity;
+    this.host.setTime(days, stop.rate ?? 0);
+    app.system.update(days);
+    const { pos } = app.system;
+    if (stop.sky) {
+      const { lat, lon, height, sqm, fov } = stop.sky;
+      const place = { lat, lon, height }, o = observer(app.system, place);
+      this.sky.open({ place, sqm, natural: false }, { ...altAz(o, sub(pos[app.system.get(stop.sky.at)!.index], o.pos)), fov });
+      return;
+    }
+    if (app.sky) this.sky.close();
+    if (!target) return;
+    let from: V3 | undefined;
+    if (target.type === 'body') {
+      const p = pos[target.body.index], toSun = Math.atan2(-p[1], -p[0]);
+      const at = (yaw: number, pitch: number): V3 => [Math.cos(pitch) * Math.cos(yaw), Math.cos(pitch) * Math.sin(yaw), Math.sin(pitch)];
+      if (stop.from === 'sun') from = scale(p, -1);
+      else if (stop.from === 'back') from = p;
+      else if (stop.from === 'earth') from = sub(pos[app.system.get('earth')!.index], p);
+      else if (stop.from === 'above') from = at(toSun, 1.2);
+      else if (stop.yaw != null) from = at(toSun + (stop.yaw * Math.PI) / 180, ((stop.pitch ?? 0) * Math.PI) / 180);
+    }
+    app.setFocus(target, instant, { dist: stop.dist, from });
+  }
+}

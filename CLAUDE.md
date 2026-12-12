@@ -62,7 +62,7 @@ pictures of the article (REST `page/media-list`).
 - `node scripts/build-satellites.mjs [--fresh]` → `public/data/spacecraft.json`: satellites around the Earth (CelesTrak
   `gp.php?CATNR=…&FORMAT=csv`, **one request per satellite and update**; CelesTrak blocks repeated downloads (403) and
   firewalls the IP after 50 errors – do not ask again after an error) and probes/telescopes far out (JPL Horizons,
-  vectors 2020–2035). The list is by hand in the script (NORAD number, expected name, kind, Wikipedia title, display
+  vectors 2020–2035, some from their launch: `SINCE`). The list is by hand in the script (NORAD number, expected name, kind, Wikipedia title, display
   name). Orbit data go stale within weeks: renewed every week, see below. What cannot be
   fetched keeps its old data (exit code 2); after two CelesTrak errors in a row it asks for nothing more.
 - `node scripts/build-rovers.mjs [--fresh]` → `public/data/rovers.json`: Curiosity and Perseverance (current place,
@@ -115,6 +115,32 @@ pictures of the article (REST `page/media-list`).
 - A chosen body can be unknown at a time (probe outside its data): `frame()` then keeps the view. Never let NaN reach the
   camera: it draws everything, at 6 frames per second. SGP4 only ±1 year (slow and meaningless farther off).
 
+## Moon and eclipses
+
+- `src/astro/moon.ts`: our Moon follows a lunar theory (Meeus ch. 47, main terms of ELP-2000/82), not `orbit` (those mean elements
+  stay for the facts); the line drawn is the osculating ellipse; pole and meridian with the IAU's periodic terms (libration).
+  `SolarSystem` uses it for the id `moon`, within ±3000 years. Within 15″ of Astronomy Engine 1900–2100 (`tests/moon.test.ts`).
+- `src/astro/shadow.ts` (covered share of the Sun, Moon in the Earth's shadow), `src/astro/eclipses.ts` (finds them; at a place).
+  Geometric places without light time, as the view shows them: up to 1.5 min off. `tests/eclipses.test.ts`.
+- Pictures: `castShadow` in `view/bodies.ts` (shader on Earth and Moon). In the sky the covered Sun darkens the sky model.
+- `?event=solar-<day>` / `lunar-<day>` (day since J2000, rounded), `&from=space` from outside (e.g. `solar-10075`, 2 Aug 2027).
+
+## Guided tours
+
+- `src/data/tours.json` (texts in both languages, stops with time, target, distance, direction) and `src/tours.ts`.
+  `?tour=voyager|light|eclipses&stop=<n>`. `rate` is an index into `RATES` in `ui.ts`: inserting a speed shifts it.
+  Numbers in the texts are checked against the data in `tests/tours.test.ts`: extend it for new claims.
+
+## Phone
+
+- CSS block "Phones" (width ≤ 800 px or height ≤ 500 px): info panel is a strip that opens on a tap (`info-open`), tour card at the
+  bottom, `app.setCovered` moves the picture's middle away from panels; upright screens stop farther back (`setFocus`).
+- `watchSpeed` lowers the resolution when frames come slower than 35 per second; maps at most 4096 px on touch screens.
+- Pictures: `PAGE=tools/phone.html tools/screenshot.sh out.png "#body=earth" "open=info"` (`turned=1` sideways). Touch and computing time per
+  frame: `tools/touch-test.sh` (made-up touches, real time, real Chrome; not a real phone).
+- Headless screenshots need `preserveDrawingBuffer` (set for "Headless" only); without it Chrome hangs, and a hung one
+  blocks the profile `solar-chrome` for the next pictures.
+
 ## Comets
 
 - `node scripts/build-comets.mjs [--fresh]` → `public/data/comets.json` (25, with 1I/2I/3I; list by hand in the script) and
@@ -147,6 +173,20 @@ pictures of the article (REST `page/media-list`).
 - URL: `?sky=lat,lon,height&sqm=19.2&natural=1&look=az,alt,fov&date=…&paused=1`. Tests: `tests/sky.test.ts`.
 - **Open:** light-pollution atlas. Falchi 2016 (CC BY-NC 4.0) only through a request form (2.9 GB); Lorenz 2025 without
   a licence; VIIRS raw data (public domain) only with a free account at EOG/Colorado School of Mines.
+
+## To do (as of 2026-12-12, in the order proposed to the user; not started)
+
+1. **Check the first scheduled refresh** (Monday 2026-12-14, 04:23 UTC). The manual run on 2026-12-12 fetched everything
+   (CelesTrak accepts GitHub's servers), but the data were unchanged, so commit and publish from the workflow are still
+   unproven. Good: a commit "Refresh satellite, probe and rover data" and the jobs `refresh` and `publish` successful.
+2. **Phone, on a real one:** layout, touch and speed are built and tested in a phone-sized frame only (see "Phone").
+
+Small things:
+- `actions/checkout@v4` and `actions/setup-node@v4` in the workflows target the deprecated Node 20: update.
+- The user has not yet reported on fast time-lapse and clicking in the event list (I only see still pictures).
+- Tails hidden behind planets: built (depth test), never looked at in a picture.
+- The far telescopes and L1 probes are labelled in the sky from the ground although no eye can see them.
+- Comets without an entry in `SEEN` keep JPL's brightness, often too faint.
 
 ## Planned (visible on the page: `planned` in `src/data/sources.json`)
 

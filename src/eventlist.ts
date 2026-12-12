@@ -1,14 +1,16 @@
 // The window 'Events': what happens when, with a filter; a click goes to the day and the place.
 import { type EventKind, type SkyEvent, bestView, cometEvents, heightKm, planetEvents, probeEvents } from './astro/events';
-import { AU_KM } from './astro/math';
+import { type LocalView, eclipseEvents, lunarEclipseAt, solarEclipseAt } from './astro/eclipses';
+import { AU_KM, DEG, type V3, add, normalize, scale, sub } from './astro/math';
+import { SolarSystem } from './astro/system';
 import { dateFromDays, daysFromDate } from './astro/time';
 import { fmt, lang, t } from './i18n';
 import { type SkyPanel, loadSkyState } from './skypanel';
 import { bodyName } from './targets';
 import type { App } from './view/app';
 
-const ICON: Record<EventKind, string> = { comet: '☄️', probe: '🛰️', sky: '🔭' };
-const KINDS: EventKind[] = ['sky', 'probe', 'comet'];
+const ICON: Record<EventKind, string> = { eclipse: '🌒', sky: '🔭', probe: '🛰️', comet: '☄️' };
+const KINDS: EventKind[] = ['eclipse', 'sky', 'probe', 'comet'];
 /** Years of the meetings in the sky (JPL's planet elements hold until 2050). */
 const SKY_YEARS = [1980, 2050];
 
@@ -22,7 +24,12 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Record<string,
 export class EventList {
   private dialog: HTMLDialogElement;
   private shown = new Set<EventKind>(KINDS);
-  private sky: SkyEvent[] | null = null;
+  private computed: SkyEvent[] | null = null;
+  /** Sun, Earth and Moon alone: quick, and the view's own time stays. */
+  private small: SolarSystem | null = null;
+  /** What each eclipse looks like from the user's place (by event key), for one place. */
+  private local = new Map<string, LocalView | null>();
+  private localPlace = '';
   private others: SkyEvent[] = [];
   private bodies = -1;
 
@@ -36,18 +43,45 @@ export class EventList {
   /** All events in order; computed when first asked for, again when more bodies have been loaded. */
   private all(): SkyEvent[] {
     const { bodies } = this.app.system;
-    this.sky ??= planetEvents(bodies, daysFromDate(Date.UTC(SKY_YEARS[0], 0, 1)), daysFromDate(Date.UTC(SKY_YEARS[1], 0, 1)));
     if (this.bodies !== bodies.length) {
       this.bodies = bodies.length;
       this.others = [...cometEvents(bodies), ...probeEvents(bodies)];
     }
-    return [...this.sky, ...this.others].sort((a, b) => a.days - b.days);
+    return [...this.inSky(), ...this.others].sort((a, b) => a.days - b.days);
+  }
+
+  /** Meetings of planets and eclipses (the same whatever else is loaded). */
+  private inSky(): SkyEvent[] {
+    if (!this.computed) {
+      const { bodies } = this.app.system, [from, to] = SKY_YEARS.map(y => daysFromDate(Date.UTC(y, 0, 1)));
+      this.computed = [...planetEvents(bodies, from, to), ...eclipseEvents(bodies, from, to)];
+    }
+    return this.computed;
+  }
+
+  private place() {
+    return (this.app.sky ?? loadSkyState()).place;
+  }
+
+  /** An eclipse from the user's place; null: not to be seen there. */
+  private fromHere(e: SkyEvent): LocalView | null {
+    const place = this.place(), key = `${place.lat},${place.lon}`;
+    if (key !== this.localPlace) {
+      this.localPlace = key;
+      this.local.clear();
+    }
+    if (!this.local.has(e.key)) {
+      this.small ??= new SolarSystem(this.app.system.bodies.filter(b => ['sun', 'earth', 'moon'].includes(b.id)));
+      this.local.set(e.key, (e.type === 'solar' ? solarEclipseAt : lunarEclipseAt)(this.small, place, e.days));
+    }
+    return this.local.get(e.key)!;
   }
 
   /** Events of one body (for its info panel), without the meetings in the sky. */
   of(id: string): SkyEvent[] {
     const b = this.app.system.get(id);
     if (!b) return [];
+    if (id === 'moon') return this.inSky().filter(e => e.kind === 'eclipse').sort((x, y) => x.days - y.days);
     return b.comet ? cometEvents([b]) : b.craft ? probeEvents([b]) : [];
   }
 
@@ -63,6 +97,12 @@ export class EventList {
       return b ? bodyName(b) : id;
     };
     const [a, b] = e.bodies.map(name);
+    if (e.kind === 'eclipse') {
+      const here = this.fromHere(e);
+      const seen = !here ? t('event.hidden') : e.type === 'lunar' ? t('event.visible')
+        : here.cover!.kind === 'total' ? t('event.here.total') : here.cover!.kind === 'annular' ? t('event.here.annular') : t('event.here.part', { x: fmt(Math.max(1, here.cover!.area * 100), 2) });
+      return `${t(`event.${e.type}.${e.eclipse}`, { x: fmt(e.magnitude! * 100, 2) })} – ${seen}`;
+    }
     if (e.type === 'perihelion') return t('event.perihelion', { name: a, au: fmt(e.km! / AU_KM) });
     if (e.type === 'arrival') return t('event.arrival', { name: a, at: b });
     if (e.type === 'flyby') {
@@ -84,20 +124,39 @@ export class EventList {
   /** One line: date and what happens; short: in the panel of the body itself, without its name. */
   button(e: SkyEvent, short = false): HTMLElement {
     const date = new Date(dateFromDays(e.days)).toLocaleDateString(lang, { timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric' });
-    const b = el('button', { class: 'event', 'data-days': String(e.days) }, el('span', { class: 'when' }, date), el('span', {}, short ? this.text(e).replace(/^.*?: /, '') : `${ICON[e.kind]} ${this.text(e)}`));
+    const b = el('button', { class: 'event', 'data-days': String(e.days) }, el('span', { class: 'when' }, date), el('span', {}, short && e.kind !== 'eclipse' ? this.text(e).replace(/^.*?: /, '') : `${ICON[e.kind]} ${this.text(e)}`));
     b.addEventListener('click', () => this.go(e));
-    return b;
+    if (e.kind !== 'eclipse') return b;
+    const out = el('button', { class: 'outside', title: t('event.outside'), 'aria-label': t('event.outside') }, '🌍');
+    out.addEventListener('click', () => this.go(e, true));
+    return el('div', { class: 'event-row' }, b, out);
   }
 
   /** Opens an event by its address (?event=…); false when there is none. */
-  goTo(key: string): boolean {
+  goTo(key: string, outside = false): boolean {
     const e = this.all().find(x => x.key === key);
-    if (e) this.go(e);
+    if (e) this.go(e, outside, true); // from an address: no flight there
     return !!e;
   }
 
-  private go(e: SkyEvent) {
+  /** outside: an eclipse from space, also when it can be seen from the user's place. */
+  private go(e: SkyEvent, outside = false, instant = false) {
     const { app } = this;
+    if (e.kind === 'eclipse') {
+      const here = outside ? null : this.fromHere(e);
+      this.leave();
+      if (here) {
+        const state = app.sky ?? loadSkyState();
+        this.jump(here.days);
+        app.system.update(here.days);
+        this.panel.open(state, { az: here.az, alt: here.alt, fov: e.type === 'solar' ? 3 : 4 });
+      } else {
+        if (app.sky) this.panel.close();
+        this.jump(e.days);
+        this.fromSpace(e, instant);
+      }
+      return;
+    }
     if (e.kind === 'sky') {
       const state = app.sky ?? loadSkyState();
       const now = app.days;
@@ -117,7 +176,21 @@ export class EventList {
     this.leave();
     if (app.sky) this.panel.close();
     this.jump(e.days);
-    app.setFocus({ type: 'body', body: app.system.get(e.bodies[0])! });
+    app.setFocus({ type: 'body', body: app.system.get(e.bodies[0])! }, instant);
+  }
+
+  /** The Moon's shadow on the Earth, or the Moon in the Earth's shadow, seen from the side of the light. */
+  private fromSpace(e: SkyEvent, instant: boolean) {
+    const { system } = this.app;
+    system.update(e.days);
+    const earth = system.get('earth')!, moon = system.get('moon')!;
+    if (e.type === 'lunar') {
+      this.app.setFocus({ type: 'body', body: moon }, instant, { from: sub(system.pos[earth.index], system.pos[moon.index]) });
+      return;
+    }
+    const f = system.frame(earth), c = Math.cos(e.lat! * DEG);
+    const spot: V3 = add(add(scale(f.x, c * Math.cos(e.lon! * DEG)), scale(f.y, c * Math.sin(e.lon! * DEG))), scale(f.z, Math.sin(e.lat! * DEG)));
+    this.app.setFocus({ type: 'body', body: earth }, instant, { from: add(spot, scale(normalize(system.pos[earth.index]), -0.5)) });
   }
 
   private leave() {
@@ -146,7 +219,7 @@ export class EventList {
       });
       filter.append(el('label', {}, input, `${ICON[k]} ${t(`event.kind.${k}`)}`));
     }
-    const head = el('div', { class: 'head' }, close, el('h2', {}, t('event.title')), filter, el('div', { class: 'message' }));
+    const head = el('div', { class: 'head' }, close, el('h2', {}, t('event.title')), filter, el('div', { class: 'dim' }, t('event.place', { lat: fmt(this.place().lat), lon: fmt(this.place().lon) })), el('div', { class: 'message' }));
     const list = el('div', { class: 'list' });
     let year = NaN;
     for (const e of this.all()) {

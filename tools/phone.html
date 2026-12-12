@@ -1,0 +1,106 @@
+<!doctype html>
+<!-- The page in a frame of a phone's size (?turned=1: sideways), for pictures without a phone. One frame only: with two the
+     headless Chrome often never finishes. ?open=menu or info opens that panel. Dev server only:
+     tools/screenshot.sh out.png "" ""  with PAGE=tools/phone.html; the query goes to the frame.
+     ?touch=1 instead plays touches on one frame (tap, drag, pinch, menus) and writes what happened as text. -->
+<meta charset="utf-8" />
+<style>
+  body { margin: 0; background: #444; display: flex; gap: 20px; align-items: flex-start; font: 14px monospace; color: #fff; }
+  iframe { border: 0; background: #000; }
+</style>
+<body>
+<script type="module">
+  const q = new URLSearchParams(location.search);
+  const touch = q.get('touch');
+  const frame = (w, h) => {
+    const f = document.createElement('iframe');
+    f.width = w;
+    f.height = h;
+    f.src = `../?${location.search.slice(1)}${location.hash}`;
+    document.body.append(f);
+    return f;
+  };
+  const f = q.get('turned') ? frame(844, 390) : frame(390, 844);
+  const open = { menu: 'side-open', info: 'info-open' }[q.get('open')];
+  if (open) f.onload = () => setTimeout(() => f.contentDocument.body.classList.add(open), 3000);
+  if (touch) {
+    const out = document.createElement('pre');
+    document.body.append(out);
+    const say = (name, ok, more = '') => { out.textContent += `${ok ? 'ok  ' : 'FAIL'} ${name} ${more}\n`; };
+    const wait = ms => new Promise(r => setTimeout(r, ms));
+    await new Promise(r => (f.onload = r));
+    const w = f.contentWindow, d = f.contentDocument;
+    while (!w.app?.stars.length) await wait(200);
+    await wait(1500);
+    const app = w.app, canvas = app.renderer.domElement;
+    const top = (x, y) => d.elementFromPoint(x, y);
+    const send = (type, id, x, y) => top(x, y).dispatchEvent(new w.PointerEvent(type, { pointerId: id, pointerType: 'touch', clientX: x, clientY: y, bubbles: true, isPrimary: id === 1 }));
+    canvas.setPointerCapture = () => {}; // made-up pointers cannot be captured
+    const tap = async (x, y) => { send('pointerdown', 1, x, y); send('pointerup', 1, x, y); await wait(100); };
+    const press = async e => { const r = e.getBoundingClientRect(); const x = r.x + r.width / 2, y = r.y + r.height / 2; const hit = top(x, y); (hit && e.contains(hit) ? hit : null)?.click(); await wait(400); return !!hit && e.contains(hit); };
+    const $ = s => d.querySelector(s);
+    const name = () => (app.focus.type === 'body' ? app.focus.body.id : app.focus.star.name);
+
+    const yaw = app.controls.yaw;
+    send('pointerdown', 1, 200, 300);
+    for (let k = 1; k <= 10; k++) send('pointermove', 1, 200 + 8 * k, 300);
+    send('pointerup', 1, 280, 300);
+    await wait(600);
+    say('drag turns the view', Math.abs(app.controls.yaw - yaw) > 0.2, (app.controls.yaw - yaw).toFixed(2));
+
+    const before = app.controls.distance, focus = name();
+    send('pointerdown', 1, 180, 300); send('pointerdown', 2, 220, 300);
+    for (let k = 1; k <= 10; k++) { send('pointermove', 1, 180 - 8 * k, 300); send('pointermove', 2, 220 + 8 * k, 300); }
+    send('pointerup', 2, 300, 300); send('pointerup', 1, 100, 300);
+    await wait(800);
+    say('pinch zooms in', app.controls.distance < before * 0.4, (app.controls.distance / before).toFixed(2));
+    say('pinch chooses nothing', name() === focus);
+
+    const label = app.labels.drawn.find(l => l.item.target?.type === 'body' && !l.item.focus && top(l.item.x, l.item.y) === canvas);
+    await tap(label.item.x + 9, label.item.y + 9);
+    say('a tap beside a dot chooses it', name() !== focus, `${focus} → ${name()}`);
+    await wait(4500);
+
+    say('menu opens', await press($('#menu')) && w.getComputedStyle($('#side')).display !== 'none');
+    say('list item can be pressed', await press($('#tree [data-key="body=venus"]')) && name() === 'venus', name());
+    say('menu closes after choosing', w.getComputedStyle($('#side')).display === 'none');
+    await wait(4500);
+    const info = $('#info'), low = info.offsetHeight;
+    say('info panel opens', await press($('#info h2')) && info.offsetHeight > low + 60, `${low} → ${info.offsetHeight} px`);
+    say('info panel closes', await press($('#info h2')) && Math.abs(info.offsetHeight - low) < 3, `${info.offsetHeight} px`);
+
+    await press($('#menu'));
+    say('tours open', await press($('#tours-open')) && $('#tours').open);
+    await press($('#tours .tour-card'));
+    await wait(500);
+    say('tour starts', d.body.classList.contains('touring') && name() === 'sc-31', name());
+    const title = $('#tour h2').textContent;
+    await press($('#tour .next'));
+    say('next stop', $('#tour h2').textContent !== title, $('#tour h2').textContent);
+    await wait(3000);
+    const p = app.screen(app.system.pos[app.focus.body.index]), card = $('#tour').getBoundingClientRect();
+    say('the probe is not under the card', p.y < card.top, `${Math.round(p.y)} < ${Math.round(card.top)}`);
+    await press($('#tour .close'));
+    say('tour ends, time is back', !d.body.classList.contains('touring') && Math.abs(app.days - (Date.now() - Date.UTC(2000, 0, 1, 12)) / 864e5) < 0.1);
+
+    await press($('#menu'));
+    say('events open', await press($('#events-open')) && $('#events').open);
+    await press($('#events .close'));
+    await press($('#menu'));
+    say('sky opens', await press($('#skypanel .sky-open')) && !!app.sky);
+
+    for (const id of ['sun', 'earth', 'saturn', 'jupiter']) {
+      if (app.sky) { await press($('#menu')); $('.sky-back').click(); }
+      app.setFocus({ type: 'body', body: app.system.get(id) }, true);
+      await wait(700);
+      const t0 = performance.now();
+      for (let k = 0; k < 60; k++) app.frame();
+      out.textContent += `     ${id}: ${((performance.now() - t0) / 60).toFixed(2)} ms of computing per frame\n`;
+    }
+    const wide = [...d.querySelectorAll('button, input, a')].filter(e => { const r = e.getBoundingClientRect(); return r.width && (r.right > 391 || r.left < -1); });
+    say('nothing sticks out sideways', !wide.length, wide.map(e => e.id || e.className).join());
+    console.log('RESULT\n' + out.textContent + 'done');
+    out.textContent += 'done';
+  }
+</script>
+</body>

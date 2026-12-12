@@ -69,11 +69,16 @@ function main() {
   // ?events=1 opens the list, ?event=<key> goes to one of them (once its body is loaded).
   let event = new URLSearchParams(location.search).get('event');
   const openEvent = () => {
-    if (event && ui.events.goTo(event)) event = null;
+    // &from=space: an eclipse from outside instead of from the ground.
+    if (event && ui.events.goTo(event, new URLSearchParams(location.search).get('from') === 'space')) event = null;
     ui.events.refresh();
   };
   if (new URLSearchParams(location.search).has('events')) ui.events.open();
-  if (event && /^(conjunction|opposition|elongation)/.test(event)) setTimeout(openEvent);
+  if (event && /^(conjunction|opposition|elongation|solar|lunar)/.test(event)) setTimeout(openEvent);
+
+  // ?tour=<id>&stop=<n>: starts a guided tour.
+  const tour = new URLSearchParams(location.search).get('tour');
+  if (tour) ui.tours.start(tour, Number(new URLSearchParams(location.search).get('stop') ?? 1), true);
 
   // Stars and exoplanets (2–3 MB) come after the first picture.
   loadJson<StarsFile>(`${import.meta.env.BASE_URL}data/stars.json`, 'stars')

@@ -182,16 +182,16 @@
   {
    "body": "moon",
    "check": "sky",
-   "worst": 5.28,
-   "unit": "°",
-   "limit": 8
+   "worst": 0.2,
+   "unit": "′",
+   "limit": 1
   },
   {
    "body": "moon",
    "check": "dist",
-   "worst": 1.9,
+   "worst": 0,
    "unit": "%",
-   "limit": 8
+   "limit": 0.1
   },
   {
    "body": "io",
@@ -231,9 +231,9 @@
   {
    "body": "moon",
    "check": "eclipse",
-   "worst": 1.02,
-   "unit": "°",
-   "limit": 8
+   "worst": 0,
+   "unit": "′",
+   "limit": 2
   }
  ]
 }

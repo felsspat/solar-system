@@ -1,6 +1,7 @@
 // The solar system at a given time: positions (heliocentric, ecliptic J2000, km) and orientations of every body.
-import type { BodyData } from '../data/types';
+import type { BodyData, Pole } from '../data/types';
 import { DEG, type V3, add, cross, dot, eclipticFromEquatorial, equatorialDirection, normalize, rotate, scale, sub } from './math';
+import { THEORY_DAYS, moonPosition, moonWobble, osculating } from './moon';
 import { type Ellipse, elementsAt, ellipse, orbitNormal, pointOnEllipse, referencePlane } from './orbit';
 
 export interface Body extends BodyData {
@@ -16,6 +17,19 @@ export interface Frame {
   x: V3;
   y: V3;
   z: V3;
+}
+
+/** Orientation from the IAU's pole and prime meridian; wobble: periodic terms added to them (degrees). */
+export function poleFrame(pole: Pole, d: number, wobble = { ra: 0, dec: 0, w: 0 }): Frame {
+  const T = d / 36525;
+  const ra = pole.ra + (pole.dra ?? 0) * T + wobble.ra;
+  const p = equatorialDirection(ra, pole.dec + (pole.ddec ?? 0) * T + wobble.dec);
+  // IAU: W counts from the equator's node on the ICRF equator, at right ascension α0 + 90° (also when the drifting
+  // pole passes beyond 90° declination, where a cross product would flip it).
+  const node: V3 = [-Math.sin(ra * DEG), Math.cos(ra * DEG), 0];
+  const z = eclipticFromEquatorial(p);
+  const x = eclipticFromEquatorial(rotate(node, p, (pole.w0 + pole.wd * d + wobble.w) * DEG));
+  return { x, y: cross(z, x), z };
 }
 
 export class SolarSystem {
@@ -87,6 +101,12 @@ export class SolarSystem {
         continue;
       }
       if (!b.orbit) continue;
+      if (b.id === 'moon' && Math.abs(days) < THEORY_DAYS) {
+        // Our Moon has a theory of its own: the Sun pulls it up to 5° away from any fixed ellipse.
+        this.rel[b.index] = moonPosition(days);
+        this.ellipses[b.index] = osculating(moonPosition, days, b.parentBody!.gm! + b.gm!);
+        continue;
+      }
       const parentPole = b.parentBody?.pole;
       const el = ellipse(elementsAt(b.orbit, days), referencePlane(b.orbit, parentPole));
       this.ellipses[b.index] = el;
@@ -120,18 +140,7 @@ export class SolarSystem {
   /** Orientation at the current time. */
   frame(b: Body): Frame {
     const d = this.days;
-    if (b.pole) {
-      const T = d / 36525;
-      const ra = b.pole.ra + (b.pole.dra ?? 0) * T;
-      const p = equatorialDirection(ra, b.pole.dec + (b.pole.ddec ?? 0) * T);
-      // IAU: W counts from the equator's node on the ICRF equator, at right ascension α0 + 90° (also when the drifting
-      // pole passes beyond 90° declination, where a cross product would flip it).
-      const node: V3 = [-Math.sin(ra * DEG), Math.cos(ra * DEG), 0];
-      const x = rotate(node, p, (b.pole.w0 + b.pole.wd * d) * DEG);
-      const z = eclipticFromEquatorial(p);
-      const xe = eclipticFromEquatorial(x);
-      return { x: xe, y: cross(z, xe), z };
-    }
+    if (b.pole) return poleFrame(b.pole, d, b.id === 'moon' ? moonWobble(d) : undefined);
     const el = this.ellipses[b.index];
     if (b.locked && el) {
       const z = orbitNormal(el);

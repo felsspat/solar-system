@@ -106,17 +106,20 @@ export class Labels {
     g.fill();
   }
 
-  /** The label, dot or disk under a screen point (most important first). */
-  pick(x: number, y: number): Target | null {
+  /** The label, dot or disk under a screen point (the nearest); slack: px beside it that still count (a finger needs more). */
+  pick(x: number, y: number, slack = 4): Target | null {
     let best: { d: number; t: Target } | null = null;
     for (const d of this.drawn) {
       if (!d.item.target) continue;
       const [x0, y0, x1, y1] = d.box;
-      const inBox = x >= x0 - 4 && x <= x1 + 4 && y >= y0 - 4 && y <= y1 + 4;
+      const inBox = x >= x0 - slack && x <= x1 + slack && y >= y0 - slack && y <= y1 + slack;
       const dist = Math.hypot(x - d.item.x, y - d.item.y);
-      const inDisk = dist <= d.item.disk + 4;
+      const inDisk = dist <= d.item.disk + slack;
       if (!inBox && !inDisk) continue;
-      if (!best || dist < best.d) best = { d: dist, t: d.item.target };
+      // Distance from the name or dot itself, so a finger on a name gets that one and not a neighbour's dot.
+      const away = inDisk ? dist - d.item.disk : Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(y0 - y, 0, y - y1));
+      const near = Math.max(0, away) + dist * 0.01;
+      if (!best || near < best.d) best = { d: near, t: d.item.target };
     }
     return best?.t ?? null;
   }

@@ -6,6 +6,7 @@
 // PASP 103 (1991) 1033, and B. E. Schaefer, "Telescopic limiting magnitudes", PASP 102 (1990) 212. V band only.
 // Light pollution is added as a measured zenith brightness, spread over the sky like the natural glow.
 import { DEG, type V3, add, dot, normalize, scale, sub } from './math';
+import { type Cover, moonInShadow, sunBehindMoon } from './shadow';
 import type { SolarSystem } from './system';
 
 // ---------- the observer ----------
@@ -83,6 +84,9 @@ export interface Conditions {
   moonElongation: number;
   /** Artificial zenith brightness, nanolamberts (0: no light pollution). */
   artificial: number;
+  /** Share of sunlight and moonlight left during an eclipse (1: no eclipse). */
+  sunlight?: number;
+  moonlight?: number;
   relativeHumidity?: number;
   temperature?: number;
 }
@@ -132,7 +136,7 @@ export class SkyModel {
     // Airglow follows the 11-year solar cycle (±30 %).
     this.yearTerm = 1 + 0.3 * Math.cos((2 * Math.PI * (c.year - 1992)) / 11);
     const phase = Math.abs(180 - c.moonElongation); // 0 at full moon
-    this.moonMag = -12.73 + 0.026 * phase + 4e-9 * phase ** 4;
+    this.moonMag = -12.73 + 0.026 * phase + 4e-9 * phase ** 4 - 2.5 * Math.log10(c.moonlight ?? 1);
     this.c3 = MAG(this.k * airMass((90 - c.moonAlt) * DEG));
     this.c4 = MAG(this.k * airMass((90 - c.sunAlt) * DEG));
     this.artificialZenith = c.artificial / this.glow(0);
@@ -171,7 +175,7 @@ export class SkyModel {
     twilight *= (100 / Math.max(distSun, 1)) * (1 - MAG(this.k)) * TO_NL;
     const day = MAG(-26.74 + 11.05 + 43.27) * (1 - direct)
       * (scattering(distSun) * this.c4 + 440000 * (1 - this.c4)) * TO_NL;
-    const sun = Math.min(day, twilight);
+    const sun = Math.min(day, twilight) * (this.c.sunlight ?? 1);
     return { natural, artificial, moon, sun, total: natural + artificial + moon + sun };
   }
 
@@ -193,24 +197,32 @@ export class SkyModel {
 export interface SkyNow {
   observer: Observer;
   model: SkyModel;
-  sun: { alt: number; az: number; dir: V3 };
-  moon: { alt: number; az: number; dir: V3; elongation: number; illuminated: number };
+  /** cover: what the Moon hides of the Sun. */
+  sun: { alt: number; az: number; dir: V3; cover: Cover };
+  moon: { alt: number; az: number; dir: V3; elongation: number; illuminated: number; umbra: number };
 }
 
 /** Angle between two directions, degrees. */
 export const separation = (a: V3, b: V3) => Math.acos(Math.max(-1, Math.min(1, dot(normalize(a), normalize(b))))) / DEG;
 
+/** In a total eclipse of the Sun the sky is about as dark as 40 minutes after sunset; the eclipsed Moon is ~10 mag fainter. */
+const CORONA_LIGHT = 2.5e-4, COPPER_LIGHT = 1e-4;
+
 export function skyNow(system: SolarSystem, place: Place, year: number, artificial: number): SkyNow {
   const o = observer(system, place);
+  const earthPos = system.pos[system.get('earth')!.index];
   const sunDir = sub([0, 0, 0], o.pos);
   const moonDir = sub(system.pos[system.get('moon')!.index], o.pos);
-  const sun = { ...altAz(o, sunDir), dir: normalize(sunDir) };
+  const sun = { ...altAz(o, sunDir), dir: normalize(sunDir), cover: sunBehindMoon(sunDir, moonDir) };
   const elongation = separation(sunDir, moonDir);
   // Phase angle at the Moon (Sun–Moon–observer), for the lit fraction.
   const moonToSun = sub([0, 0, 0], system.pos[system.get('moon')!.index]);
   const phaseAngle = separation(moonToSun, scale(moonDir, -1));
-  const moon = { ...altAz(o, moonDir), dir: normalize(moonDir), elongation, illuminated: (1 + Math.cos(phaseAngle * DEG)) / 2 };
-  const model = new SkyModel({ place, year, sunAlt: sun.alt, moonAlt: moon.alt, moonElongation: elongation, artificial });
+  const moon = { ...altAz(o, moonDir), dir: normalize(moonDir), elongation, illuminated: (1 + Math.cos(phaseAngle * DEG)) / 2,
+    /** Share of the Moon's diameter in the Earth's dark shadow (from 1 on: all of it). */
+    umbra: Math.max(0, moonInShadow(scale(earthPos, -1), sub(system.pos[system.get('moon')!.index], earthPos)).umbra) };
+  const model = new SkyModel({ place, year, sunAlt: sun.alt, moonAlt: moon.alt, moonElongation: elongation, artificial,
+    sunlight: Math.max(CORONA_LIGHT, 1 - sun.cover.area), moonlight: Math.max(COPPER_LIGHT, 1 - Math.min(1, moon.umbra)) });
   return { observer: o, model, sun, moon };
 }
 

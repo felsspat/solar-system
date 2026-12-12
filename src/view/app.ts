@@ -126,12 +126,21 @@ export class App {
   skyStats: SkyStats | null = null;
   private skyComputed = 0;
   private spaceFov = 50;
+  /** Pixels per CSS pixel: less than the screen's when the device cannot keep up. */
+  private ratio = 1;
+  private slow = { time: 0, frames: 0 };
+  /** What panels cover at the bottom and on the right (px): the middle of the picture moves away by half of it. */
+  private covered = { bottom: 0, right: 0 };
 
   constructor(readonly system: SolarSystem, container: HTMLElement, labelCanvas: HTMLCanvasElement) {
-    this.renderer = new WebGLRenderer({ antialias: true, logarithmicDepthBuffer: true, preserveDrawingBuffer: true });
+    // Keeping the drawing costs phones a copy of every picture; only the headless Chrome of tools/screenshot.sh needs it
+    // (without it the screenshot never comes).
+    this.renderer = new WebGLRenderer({ antialias: true, logarithmicDepthBuffer: true, powerPreference: 'high-performance',
+      preserveDrawingBuffer: navigator.userAgent.includes('Headless') });
     this.renderer.outputColorSpace = SRGBColorSpace;
     this.renderer.toneMapping = ACESFilmicToneMapping;
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.ratio = this.fullRatio();
+    this.renderer.setPixelRatio(this.ratio);
     container.appendChild(this.renderer.domElement);
     this.controls = new OrbitCamera(this.camera, this.renderer.domElement);
     this.labels = new Labels(labelCanvas);
@@ -153,16 +162,13 @@ export class App {
     this.controls.pitch = 0.6;
 
     this.renderer.domElement.addEventListener('pointerup', e => {
-      if (this.sky && this.controls.dragged <= 5) {
-        const r = this.renderer.domElement.getBoundingClientRect();
-        const t = this.labels.pick(e.clientX - r.left, e.clientY - r.top);
-        if (t) this.setFocus(t, true);
-        return;
-      }
-      if (this.controls.dragged > 5) return;
+      // A finger wobbles more than a mouse and covers what it points at.
+      const finger = e.pointerType === 'touch';
+      if (this.controls.dragged > (finger ? 12 : 5)) return;
+      document.body.classList.remove('side-open');
       const r = this.renderer.domElement.getBoundingClientRect();
-      const t = this.labels.pick(e.clientX - r.left, e.clientY - r.top);
-      if (t) this.setFocus(t);
+      const t = this.labels.pick(e.clientX - r.left, e.clientY - r.top, finger ? 16 : 4);
+      if (t) this.setFocus(t, !!this.sky);
     });
     window.addEventListener('resize', () => this.resize());
     this.resize();
@@ -466,8 +472,8 @@ export class App {
     return items;
   }
 
-  /** Flies to a target; instant = jump without a flight (start-up). */
-  setFocus(t: Target, instant = false) {
+  /** Flies to a target; instant = jump without a flight (start-up); view: how far off to stop, and from which direction to look. */
+  setFocus(t: Target, instant = false, view: { dist?: number; from?: V3 } = {}) {
     const fromPos = this.flight ? [...this.origin] as V3 : this.focus;
     this.focus = t;
     history.replaceState(null, '', '#' + encodeURIComponent(targetKey(t)).replace(/%3D/g, '='));
@@ -478,7 +484,9 @@ export class App {
     }
     this.system.update(this.days); // bodies added since the last frame have no place yet
     const unknown = t.type === 'body' && !this.system.known(t.body);
-    const d1 = unknown ? this.controls.distance : arrivalDistance(t, this.system, this.days);
+    // Upright screens are narrow: farther back, so what fits a wide screen fits there too.
+    const back = Math.max(1, 0.9 / this.camera.aspect);
+    const d1 = unknown && !view.dist ? this.controls.distance : (view.dist ?? arrivalDistance(t, this.system, this.days)) * back;
     // Something standing on a surface (a rover): look straight down on it. At a small body (Hera): look from the Sun, so
     // its angular path (in front of the asteroid's day side) is seen face on.
     const near = t.type === 'body' && t.body.craft?.near?.at(this.days);
@@ -509,6 +517,11 @@ export class App {
       if (instant) this.controls.setAngles(yaw, pitch);
       else this.controls.turnTo(yaw, pitch);
     }
+    if (view.from) {
+      const yaw = Math.atan2(view.from[1], view.from[0]), pitch = Math.asin(view.from[2] / length(view.from));
+      if (instant) this.controls.setAngles(yaw, pitch);
+      else this.controls.turnTo(yaw, pitch);
+    }
     if (instant) {
       this.flight = null;
       this.controls.minDistance = targetRadius(t) * 1.03;
@@ -532,11 +545,38 @@ export class App {
 
   private resize() {
     const w = window.innerWidth, h = window.innerHeight;
+    this.renderer.setPixelRatio(this.ratio);
     this.renderer.setSize(w, h);
     this.camera.aspect = w / h;
+    const { bottom, right } = this.covered;
+    if (bottom || right) this.camera.setViewOffset(w, h, right / 2, bottom / 2, w, h);
+    else this.camera.clearViewOffset();
     this.camera.updateProjectionMatrix();
     this.labels.resize(w, h, this.renderer.getPixelRatio());
     this.focalPx = h / (2 * Math.tan((this.camera.fov * Math.PI) / 360));
+  }
+
+  private fullRatio() {
+    return Math.min(window.devicePixelRatio, 2);
+  }
+
+  /** Panels cover this much (px) of the lower and the right edge. */
+  setCovered(bottom: number, right: number) {
+    if (Math.abs(bottom - this.covered.bottom) < 2 && Math.abs(right - this.covered.right) < 2) return;
+    this.covered = { bottom, right };
+    this.resize();
+  }
+
+  /** Fewer pixels when the pictures come too slowly (weak phones), down to one per CSS pixel. */
+  private watchSpeed(seconds: number) {
+    if (document.hidden || seconds > 0.5) return; // was in the background, or loading
+    this.slow.time += seconds;
+    if (++this.slow.frames < 60) return;
+    const mean = this.slow.time / this.slow.frames;
+    this.slow = { time: 0, frames: 0 };
+    if (mean < 1 / 35 || this.ratio <= 1) return;
+    this.ratio = Math.max(1, this.ratio * 0.8);
+    this.resize();
   }
 
   start() {
@@ -549,6 +589,7 @@ export class App {
 
   frame() {
     const now = performance.now();
+    this.watchSpeed((now - this.last) / 1000);
     const dt = Math.min(0.1, (now - this.last) / 1000);
     this.last = now;
     if (!this.paused) this.days += this.rate * dt;
@@ -845,9 +886,9 @@ export class App {
       const reach = this.controls.distance * 1.5;
       const o = this.origin;
       for (const st of this.stars) {
-        if (!st.planets && !st.proper) continue;
         const key = 'star=' + st.name;
         const isFocus = key === focusKey;
+        if (!st.planets && !st.proper && !isFocus) continue;
         const pos = starPosKm(st);
         if (!isFocus && Math.hypot(pos[0] - o[0], pos[1] - o[1], pos[2] - o[2]) > reach) continue;
         const s = this.screen(pos, sp);

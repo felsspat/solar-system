@@ -27,12 +27,21 @@
         },
         {
           "what": {
-            "de": "Alle Monde: mittlere Bahnelemente, Masse (GM), Radius",
-            "en": "All moons: mean orbital elements, mass (GM), radius"
+            "de": "Alle Monde (außer unserem): mittlere Bahnelemente, Masse (GM), Radius",
+            "en": "All moons (except ours): mean orbital elements, mass (GM), radius"
           },
           "by": "NASA/JPL Solar System Dynamics",
           "license": "public-domain",
           "url": "https://ssd.jpl.nasa.gov/sats/elem/"
+        },
+        {
+          "what": {
+            "de": "Bahn unseres Mondes: Mondtheorie ELP-2000/82, gekürzt",
+            "en": "Orbit of our Moon: lunar theory ELP-2000/82, shortened"
+          },
+          "by": "M. Chapront-Touzé, J. Chapront, A&A 124 (1983) 50; J. Meeus, Astronomical Algorithms (1998), Kap./ch. 47",
+          "license": "citation",
+          "url": "https://ui.adsabs.harvard.edu/abs/1983A%26A...124...50C"
         },
         {
           "what": {
@@ -391,8 +400,8 @@
       "en": "Sky from the ground: at three places (Munich, Sydney, Mauna Kea) and three times the Sun, Jupiter and Sirius stand at most 0.12° from where Astronomy Engine puts them in altitude and azimuth; planet magnitudes differ by at most 0.2 mag. The brightness model meets the values of Schaefer's article and measured skies: dark sky 21.6–22 mag/″², full moon 17–19 mag/″², twilight ends at −18°, a city sky (18 mag/″²) shows stars to about 4 mag."
     },
     {
-      "de": "Ereignis: Bei der totalen Sonnenfinsternis vom 12. 8. 2026 stehen Sonne und Mond hintereinander.",
-      "en": "Event: at the total solar eclipse of 12 Aug 2026 the Sun and the Moon line up."
+      "de": "Mond und Finsternisse (tests/moon.test.ts, tests/eclipses.test.ts): Von 1900 bis 2100 steht der Mond höchstens 15″ und 23 km neben dem Ort von Astronomy Engine, das eine andere Mondtheorie rechnet; das Rechenbeispiel aus dem Buch von Meeus kommt genau heraus. Alle 155 Sonnen- und 100 Mondfinsternisse (ohne Halbschattenfinsternisse) von 1980 bis 2050 werden gefunden, mit derselben Art, höchstens 2 Minuten und bei Sonnenfinsternissen höchstens 90 km daneben.",
+      "en": "Moon and eclipses (tests/moon.test.ts, tests/eclipses.test.ts): from 1900 to 2100 the Moon is at most 15″ and 23 km from where Astronomy Engine puts it, which uses another lunar theory; the worked example in Meeus' book comes out exactly. All 155 eclipses of the Sun and 100 of the Moon (without penumbral ones) from 1980 to 2050 are found, of the same kind, at most 2 minutes and for the Sun at most 90 km off."
     },
     {
       "de": "Daten: alle Körper haben eindeutige Namen und gültige Bahnen, fast alle einen Wikipedia-Artikel; jede genannte Karte existiert; jede Exoplanetenbahn ist endlich; die vermuteten Planeten haben die veröffentlichten Bahngrößen und nennen ihre Arbeiten; deutsche und englische Texte haben dieselben Schlüssel.",
@@ -413,8 +422,8 @@
   ],
   "limits": [
     {
-      "de": "Der Mond folgt mittleren Bahnelementen ohne die großen Störungen durch die Sonne: er kann bis etwa 5° (zehn Monddurchmesser) neben seinem echten Ort stehen. Für Finsternisse reicht das nicht.",
-      "en": "The Moon follows mean orbital elements without the large solar perturbations: it can be up to about 5° (ten Moon diameters) off. Not good enough for eclipses."
+      "de": "Der Mond folgt einer gekürzten Mondtheorie, auf etwa 20″ genau (ein Hundertstel seines Durchmessers). Finsternisse stimmen auf etwa 2 Minuten; ob ein Ort am Rand der Totalitätszone gerade noch darin liegt, lässt sich hier nicht ablesen. Krater und Berge am Mondrand sind nicht berücksichtigt.",
+      "en": "The Moon follows a shortened lunar theory, good to about 20″ (a hundredth of its diameter). Eclipses are good to about 2 minutes; whether a place at the edge of the path of totality is just inside cannot be read off here. Craters and mountains on the Moon's edge are not included."
     },
     {
       "de": "Himmel vom Boden: Wolken, Dunst, Schnee und Lampen in der Nähe sind nicht berücksichtigt; Lichtverschmutzung wird als ein Wert für den Zenit eingegeben (noch kein Atlas); Sternkatalog bis etwa 6,5 mag (an sehr dunklen Orten sieht man etwas mehr); keine Lichtbrechung am Horizont (etwa ½°).",
@@ -441,8 +450,8 @@
       "en": "For exoplanets the orientation of the orbit and the place on it are mostly unknown and assumed; the info panel says so."
     },
     {
-      "de": "Ereignisse: Planetentreffen und Oppositionen stimmen auf etwa einen Tag, Abstände am Himmel auf rund ein Zehntel Grad. Finsternisse fehlen, weil unser Mond dafür nicht genau genug ist. Künftige Vorbeiflüge sind geplant und können sich verschieben.",
-      "en": "Events: meetings of planets and oppositions are good to about a day, distances in the sky to about a tenth of a degree. Eclipses are missing because our Moon is not exact enough for them. Future passes are planned and can shift."
+      "de": "Ereignisse: Planetentreffen und Oppositionen stimmen auf etwa einen Tag, Abstände am Himmel auf rund ein Zehntel Grad. Halbschattenfinsternisse des Mondes fehlen, weil man sie kaum bemerkt. Künftige Vorbeiflüge sind geplant und können sich verschieben.",
+      "en": "Events: meetings of planets and oppositions are good to about a day, distances in the sky to about a tenth of a degree. Penumbral eclipses of the Moon are left out because one hardly notices them. Future passes are planned and can shift."
     },
     {
       "de": "Vermutete Planeten wurden nie gesehen.",

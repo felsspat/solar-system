@@ -8,6 +8,8 @@
   https://ssd.jpl.nasa.gov/sats/phys_par/ (public domain).
 - **Asteroids, centaurs and trans-Neptunian objects**: NASA/JPL Small-Body Database, https://ssd-api.jpl.nasa.gov/ (public domain).
 - **Planet sizes and masses**: NASA/JPL planetary physical parameters, https://ssd.jpl.nasa.gov/planets/phys_par.html.
+- **Orbit of the Moon**: main terms of the lunar theory ELP-2000/82 (M. Chapront-Touzé, J. Chapront, "The lunar ephemeris
+  ELP 2000", Astronomy & Astrophysics 124 (1983) 50) as tabulated by J. Meeus, Astronomical Algorithms, 2nd ed. (1998), ch. 47.
 - **Rotation of Sun, planets, Moon, Pluto, Ceres, Vesta**: Archinal et al. (2018), "Report of the IAU Working Group on
   Cartographic Coordinates and Rotational Elements: 2015", Celestial Mechanics and Dynamical Astronomy 130:22.
 - **Stars** (`public/data/stars.json`): HYG database v4.1, David Nash (astronexus), https://github.com/astronexus/HYG-Database,

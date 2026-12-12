@@ -51,6 +51,7 @@ export class SkyPanel {
   open(state?: SkyState, look?: { az: number; alt: number; fov: number }) {
     if (state) this.state = state;
     document.body.classList.add('sky-mode', 'sky-noinfo');
+    document.body.classList.remove('side-open');
     this.app.enterSky(this.state, look);
     this.render();
   }
@@ -58,6 +59,12 @@ export class SkyPanel {
   close() {
     document.body.classList.remove('sky-mode', 'sky-noinfo');
     this.app.leaveSky();
+    this.render();
+  }
+
+  /** Back to the user's own place, after a tour has shown another one. */
+  forget() {
+    this.state = loadSkyState();
     this.render();
   }
 
@@ -135,12 +142,16 @@ export class SkyPanel {
     const light = daylight(n.sun.alt);
     const rows: [string, string][] = [
       [t('sky.sun'), `${fmt(n.sun.alt, 2)}° · ${t(`sky.light.${light}`)}`],
-      [t('sky.moon'), `${fmt(n.moon.alt, 2)}° · ${t('sky.lit', { x: fmt(n.moon.illuminated * 100, 2) })}`],
+      [t('sky.moon'), `${fmt(n.moon.alt, 2)}° · ${t('sky.lit', { x: fmt(Math.round(n.moon.illuminated * 1000) / 10, 2) })}`],
       [t('sky.zenith'), `${fmt(st.zenithMag, 3)} mag/″²`],
       [t('sky.limit'), `${fmt(st.zenithLimit, 2)} mag`],
       [t('sky.stars'), t('sky.starsOf', { seen: fmt(st.starsSeen), up: fmt(st.starsUp) })],
       [t('sky.milkyWay'), t(st.milkyWay > 0.7 ? 'sky.mw.clear' : st.milkyWay > 0.15 ? 'sky.mw.faint' : 'sky.mw.no')],
     ];
+
+    const covered = n.sun.alt > -1 ? n.sun.cover.area : 0;
+    if (covered > 0) rows.splice(1, 0, [t('sky.solarEclipse'), t(`sky.covered.${n.sun.cover.kind}`, { x: fmt(covered * 100, 2) })]);
+    if (n.moon.umbra > 0 && n.moon.alt > -1) rows.splice(2, 0, [t('sky.lunarEclipse'), n.moon.umbra >= 1 ? t('sky.umbra.total') : t('sky.umbra.part', { x: fmt(n.moon.umbra * 100, 2) })]);
     this.stats.replaceChildren(...rows.map(([k, v]) => el('tr', {}, el('th', {}, k), el('td', {}, v))));
 
     const name = (c: (typeof st.constellations)[number]['c']) => (lang === 'de' ? c.de : c.en) || c.la;

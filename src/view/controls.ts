@@ -25,7 +25,8 @@ export class OrbitCamera {
     el.addEventListener('pointerdown', e => {
       el.setPointerCapture(e.pointerId);
       this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      this.dragged = 0;
+      // A second finger is never a click, however little it moves.
+      this.dragged = this.pointers.size > 1 ? Infinity : 0;
       this.pinch = 0;
     });
     el.addEventListener('pointermove', e => {

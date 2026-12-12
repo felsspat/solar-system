@@ -14,7 +14,9 @@ export class CometOrbit {
   readonly line: Line;
   private pos = new Float32Array((2 * EVEN + 2 * CLOSE + 3) * 3);
   private conic: Conic | null = null;
+  /** Points of the whole orbit (true anomalies and places): computed once for an orbit. */
   private nus: number[] = [];
+  private points = new Float64Array();
 
   constructor(color: number) {
     const geo = new BufferGeometry();
@@ -29,27 +31,36 @@ export class CometOrbit {
     if (c !== this.conic) {
       this.conic = c;
       this.nus = anomalies(c);
+      this.points = Float64Array.from(this.nus.flatMap(nu => conicPoint(c, nu)));
     }
+    const { nus, points, pos } = this;
     const nu0 = trueAnomaly(c, body), at = conicPoint(c, nu0);
-    const list = [...this.nus, nu0];
     // Dense around the comet, so the line is smooth from close up.
-    const lo = this.nus[0], hi = this.nus[this.nus.length - 1];
+    const close = [nu0], lo = nus[0], hi = nus[nus.length - 1];
     for (let k = 1; k <= CLOSE; k++) {
       for (const s of [-1, 1]) {
         const nu = nu0 + s * 0.02 * 0.75 ** k;
-        if (nu > lo && nu < hi) list.push(nu);
+        if (nu > lo && nu < hi) close.push(nu);
       }
     }
-    list.sort((a, b) => a - b);
+    close.sort((a, b) => a - b);
     const dx = body[0] - at[0] - origin[0], dy = body[1] - at[1] - origin[1], dz = body[2] - at[2] - origin[2];
-    list.forEach((nu, k) => {
-      const p = conicPoint(c, nu);
-      // three coordinates (x, z, -y)
-      this.pos[3 * k] = p[0] + dx;
-      this.pos[3 * k + 1] = p[2] + dz;
-      this.pos[3 * k + 2] = -(p[1] + dy);
-    });
-    this.line.geometry.setDrawRange(0, list.length);
+    let n = 0;
+    // three coordinates (x, z, -y)
+    const put = (x: number, y: number, z: number) => {
+      pos[n++] = x + dx;
+      pos[n++] = z + dz;
+      pos[n++] = -(y + dy);
+    };
+    // Both lists are in order: merged.
+    for (let k = 0, m = 0; k < nus.length || m < close.length;) {
+      if (m < close.length && (k === nus.length || close[m] < nus[k])) put(...conicPoint(c, close[m++]));
+      else {
+        put(points[3 * k], points[3 * k + 1], points[3 * k + 2]);
+        k++;
+      }
+    }
+    this.line.geometry.setDrawRange(0, n / 3);
     this.line.geometry.attributes.position.needsUpdate = true;
     (this.line.material as LineBasicMaterial).opacity = strength;
     this.line.visible = true;

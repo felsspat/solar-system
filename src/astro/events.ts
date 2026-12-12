@@ -7,8 +7,8 @@ import { type Place, altAz, observer, separation } from './sky';
 import type { SolarSystem } from './system';
 import { daysFromDate } from './time';
 
-export type EventType = 'perihelion' | 'flyby' | 'arrival' | 'conjunction' | 'opposition' | 'elongation';
-export type EventKind = 'comet' | 'probe' | 'sky';
+export type EventType = 'solar' | 'lunar' | 'perihelion' | 'flyby' | 'arrival' | 'conjunction' | 'opposition' | 'elongation';
+export type EventKind = 'comet' | 'probe' | 'sky' | 'eclipse';
 
 export interface SkyEvent {
   /** Also the address: ?event=<key>. */
@@ -27,6 +27,12 @@ export interface SkyEvent {
   degrees?: number;
   /** Venus: seen in the evening (east of the Sun) or in the morning. */
   evening?: boolean;
+  /** Eclipses (src/astro/eclipses.ts): how deep at most, as a share of the Sun's or Moon's diameter. */
+  eclipse?: 'total' | 'annular' | 'partial';
+  magnitude?: number;
+  /** Where on Earth an eclipse of the Sun is largest, degrees. */
+  lat?: number;
+  lon?: number;
 }
 
 const event = (e: Omit<SkyEvent, 'key'>): SkyEvent => ({ ...e, key: [e.type, ...e.bodies, ...(e.name ? [e.name.toLowerCase()] : []), Math.round(e.days)].join('-') });

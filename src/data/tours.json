@@ -1,0 +1,197 @@
+{
+  "note": "Guided tours (src/tours.ts). date: UTC, absent = now; until: time-lapse runs to then and stops; rate: index into RATES of src/ui.ts. target: as in the address. dist in km. from: side to look from (sun, back = away from the Sun, above, earth). sky: the view from a place on the ground.",
+  "tours": [
+    {
+      "id": "voyager",
+      "icon": "🛰️",
+      "title": { "de": "Die große Reise der Voyager", "en": "The grand tour of the Voyagers" },
+      "intro": { "de": "Zwei Sonden, vier Riesenplaneten und der Weg zwischen die Sterne, 1977 bis heute.", "en": "Two probes, four giant planets and the way out between the stars, 1977 until today." },
+      "stops": [
+        {
+          "title": { "de": "Aufbruch", "en": "Departure" },
+          "date": "1977-09-08T00:00Z", "target": "body=sc-31", "dist": 1.6e9, "from": "above",
+          "text": {
+            "de": "Im Spätsommer 1977 starten zwei baugleiche Sonden: Voyager 2 am 20. August, Voyager 1 am 5. September. Voyager 1 nimmt den schnelleren Weg und überholt ihre Schwester bald. Der Zeitpunkt ist kein Zufall: Jupiter, Saturn, Uranus und Neptun stehen gerade so, dass jeder Planet die Sonde zum nächsten weiterlenken kann. Das kommt nur etwa alle 176 Jahre vor.",
+            "en": "In late summer 1977 two identical probes set off: Voyager 2 on 20 August, Voyager 1 on 5 September. Voyager 1 takes the faster route and soon overtakes its sister. The date is no accident: Jupiter, Saturn, Uranus and Neptune are placed so that each planet can bend the probe's path on to the next. That happens only about every 176 years."
+          }
+        },
+        {
+          "title": { "de": "Jupiter", "en": "Jupiter" },
+          "date": "1979-03-05T05:00Z", "until": "1979-03-05T19:00Z", "rate": 3, "target": "body=sc-31", "dist": 2.2e6,
+          "text": {
+            "de": "Am 5. März 1979 fliegt Voyager 1 rund 280 000 km über Jupiters Wolken vorbei. Auf den Bildern entdeckt man etwas Unerwartetes: aktive Vulkane auf dem Mond Io, die ersten außerhalb der Erde. Jupiters Schwerkraft wirft die Sonde dabei in Richtung Saturn und macht sie viel schneller.",
+            "en": "On 5 March 1979 Voyager 1 passes about 280,000 km above Jupiter's clouds. The pictures show something unexpected: active volcanoes on the moon Io, the first found beyond the Earth. Jupiter's gravity throws the probe on towards Saturn and makes it much faster."
+          }
+        },
+        {
+          "title": { "de": "Saturn: die Wege trennen sich", "en": "Saturn: the ways part" },
+          "date": "1980-11-12T16:00Z", "until": "1980-11-13T07:00Z", "rate": 3, "target": "body=sc-31", "dist": 1.5e6,
+          "text": {
+            "de": "Im November 1980 erreicht Voyager 1 den Saturn. Kurz vorher ist sie dicht an seinem größten Mond Titan vorbeigeflogen, denn der hat eine dichte Lufthülle. Das hat einen Preis: Saturn lenkt die Sonde steil nach oben aus der Ebene der Planeten hinaus. Weitere Planeten kann sie nicht mehr besuchen.",
+            "en": "In November 1980 Voyager 1 reaches Saturn. Just before, it passed close to the largest moon, Titan, because Titan has a thick atmosphere. That has a price: Saturn bends the probe's path steeply up and out of the plane of the planets. It cannot visit any more of them."
+          }
+        },
+        {
+          "title": { "de": "Uranus", "en": "Uranus" },
+          "date": "1986-01-24T11:00Z", "until": "1986-01-25T01:00Z", "rate": 3, "target": "body=sc-32", "dist": 8e5,
+          "text": {
+            "de": "Voyager 2 hat auch Jupiter und Saturn besucht und fliegt nun allein weiter. Am 24. Januar 1986 erreicht sie den Uranus, der auf der Seite liegt: Seine Achse zeigt fast zur Sonne. Die Sonde findet zehn neue Monde. Bis heute war keine andere dort.",
+            "en": "Voyager 2 has visited Jupiter and Saturn too and now flies on alone. On 24 January 1986 it reaches Uranus, which lies on its side: its axis points almost at the Sun. The probe finds ten new moons. No other probe has been there since."
+          }
+        },
+        {
+          "title": { "de": "Neptun", "en": "Neptune" },
+          "date": "1989-08-24T22:00Z", "until": "1989-08-25T10:00Z", "rate": 3, "target": "body=sc-32", "dist": 8.5e5,
+          "text": {
+            "de": "Zwölf Jahre nach dem Start, am 25. August 1989, fliegt Voyager 2 weniger als 5 000 km über Neptuns Wolken hinweg, so nah wie an keinem anderen Planeten. Wenige Stunden später passiert sie den Mond Triton und sieht dort Geysire aus Stickstoff. Neptun ist die letzte Station bei den Planeten.",
+            "en": "Twelve years after launch, on 25 August 1989, Voyager 2 flies less than 5,000 km above Neptune's clouds, closer than at any other planet. A few hours later it passes the moon Triton and sees geysers of nitrogen there. Neptune is the last stop among the planets."
+          }
+        },
+        {
+          "title": { "de": "Der blassblaue Punkt", "en": "The pale blue dot" },
+          "date": "1990-02-14T05:00Z", "target": "body=sc-31", "dist": 2e8, "from": "back",
+          "text": {
+            "de": "Am 14. Februar 1990 schaut Voyager 1 noch einmal zurück. Aus 6 Milliarden Kilometern Entfernung fotografiert sie die Planeten; die Erde ist darauf kleiner als ein Bildpunkt. Carl Sagan, der sich für die Aufnahme eingesetzt hatte, nannte sie den „blassblauen Punkt“. Danach wurden die Kameras für immer abgeschaltet. Du schaust hier in dieselbe Richtung: Die inneren Planeten drängen sich um die Sonne.",
+            "en": "On 14 February 1990 Voyager 1 looks back once more. From 6 billion kilometres away it photographs the planets; the Earth is smaller than one pixel. Carl Sagan, who had pushed for the picture, called it the 'pale blue dot'. After that the cameras were switched off for good. You are looking the same way here: the inner planets crowd around the Sun."
+          }
+        },
+        {
+          "title": { "de": "Zwischen den Sternen", "en": "Between the stars" },
+          "date": "2012-08-25T00:00Z", "target": "body=sc-31", "dist": 4.2e10,
+          "text": {
+            "de": "Von der Sonne strömt ständig dünnes Gas nach außen, der Sonnenwind. Am 25. August 2012, in 122-facher Entfernung der Erde von der Sonne, verlässt Voyager 1 diese Blase: Sie ist als erstes Gerät der Menschheit im Raum zwischen den Sternen. Voyager 2 folgt am 5. November 2018. Die Linie zeigt den ganzen Weg mit den Knicken an Jupiter und Saturn.",
+            "en": "Thin gas streams outwards from the Sun all the time, the solar wind. On 25 August 2012, 122 times as far from the Sun as the Earth, Voyager 1 leaves this bubble: it is the first human-made thing in the space between the stars. Voyager 2 follows on 5 November 2018. The line shows the whole way, with the bends at Jupiter and Saturn."
+          }
+        },
+        {
+          "title": { "de": "Heute: ein Lichttag entfernt", "en": "Today: one light day away" },
+          "target": "body=sc-31", "dist": 6e10,
+          "text": {
+            "de": "Mitte November 2026 war Voyager 1 zum ersten Mal einen Lichttag von der Erde entfernt: Ein Funkbefehl braucht 24 Stunden bis zu ihr, die Antwort noch einmal so lange. Der Strom an Bord wird jedes Jahr knapper, ein Gerät nach dem anderen muss abgeschaltet werden. An Bord ist auch eine goldene Schallplatte mit Musik und Grüßen in 55 Sprachen, falls jemand die Sonde einmal findet.",
+            "en": "In mid-November 2026 Voyager 1 was one light day from the Earth for the first time: a radio command takes 24 hours to reach it, and the answer just as long again. Power on board gets scarcer every year, and one instrument after another has to be switched off. It also carries a golden record with music and greetings in 55 languages, in case someone finds the probe one day."
+          }
+        },
+        {
+          "title": { "de": "Das Ziel: in 40 000 Jahren", "en": "The goal: in 40,000 years" },
+          "target": "star=Gliese 445", "dist": 2.6e14,
+          "text": {
+            "de": "Voyager 1 fliegt auf keinen Stern direkt zu. In etwa 40 000 Jahren kommt sie dem Roten Zwerg Gliese 445 bis auf weniger als zwei Lichtjahre nahe und ist ihm dann näher als der Sonne. Danach zieht sie mit den Sternen weiter um die Mitte der Milchstraße, Milliarden Jahre lang.",
+            "en": "Voyager 1 is not heading straight for any star. In about 40,000 years it comes within less than two light years of the red dwarf Gliese 445 and will then be closer to it than to the Sun. After that it moves on with the stars around the centre of the Milky Way, for billions of years."
+          }
+        }
+      ]
+    },
+    {
+      "id": "light",
+      "icon": "💡",
+      "title": { "de": "Mit dem Licht unterwegs", "en": "Travelling with the light" },
+      "intro": { "de": "Wie weit ist das alles? Eine Reise nach außen, gemessen in der Zeit, die das Licht braucht.", "en": "How far is all this? A journey outwards, measured by the time light takes." },
+      "stops": [
+        {
+          "title": { "de": "Die Erde: 0,13 Sekunden rundherum", "en": "The Earth: once around in 0.13 seconds" },
+          "target": "body=earth", "dist": 26000, "from": "sun",
+          "text": {
+            "de": "Nichts ist schneller als das Licht: 300 000 Kilometer in jeder Sekunde. Einmal um die Erde braucht es nur gut eine Zehntelsekunde. Auf dieser Reise siehst du, wie lang der Weg selbst für das Licht wird. Alle Größen und Abstände sind echt.",
+            "en": "Nothing is faster than light: 300,000 kilometres every second. Once around the Earth takes it little more than a tenth of a second. On this journey you see how long the way gets even for light. All sizes and distances are real."
+          }
+        },
+        {
+          "title": { "de": "Der Mond: 1,3 Sekunden", "en": "The Moon: 1.3 seconds" },
+          "target": "body=earth", "dist": 1.1e6, "from": "above",
+          "text": {
+            "de": "Die Linie ist die Bahn des Mondes. Für das, was das Licht in 1,3 Sekunden schafft, brauchten die Astronauten der Apollo-Missionen rund drei Tage. Viel weiter ist noch kein Mensch gereist.",
+            "en": "The line is the Moon's orbit. For what light does in 1.3 seconds, the Apollo astronauts needed about three days. No human has travelled much farther."
+          }
+        },
+        {
+          "title": { "de": "Die Sonne: 8 Minuten", "en": "The Sun: 8 minutes" },
+          "target": "body=sun", "dist": 5.5e8,
+          "text": {
+            "de": "Das Sonnenlicht auf deinem Gesicht ist gut acht Minuten alt. Ginge die Sonne jetzt aus, würden wir es erst in acht Minuten merken. Merkur, Venus, Erde und Mars kreisen hier innen. Der Mars ist je nach Stellung 3 bis 22 Lichtminuten von uns entfernt, deshalb kann man Rover dort nicht live steuern.",
+            "en": "The sunlight on your face is a little over eight minutes old. If the Sun went out now, we would not notice for eight minutes. Mercury, Venus, Earth and Mars circle here on the inside. Mars is 3 to 22 light minutes from us depending on where it is, so rovers there cannot be steered live."
+          }
+        },
+        {
+          "title": { "de": "Neptun: 4 Stunden", "en": "Neptune: 4 hours" },
+          "target": "body=sun", "dist": 1.3e10,
+          "text": {
+            "de": "Jetzt sind alle acht Planeten im Bild. Neptun, ganz außen, sehen wir so, wie er vor vier Stunden war. Merkst du, wie klein der Bereich innen geworden ist? Die Bahn der Erde ist nur noch ein winziger Ring um die Sonne.",
+            "en": "Now all eight planets are in the picture. Neptune, right at the edge, we see as it was four hours ago. Do you notice how small the inside has become? The Earth's orbit is only a tiny ring around the Sun."
+          }
+        },
+        {
+          "title": { "de": "Voyager 1: ein Tag", "en": "Voyager 1: one day" },
+          "target": "body=sc-31", "dist": 6e10,
+          "text": {
+            "de": "Das fernste Gerät, das Menschen je gebaut haben. Nach fast fünfzig Jahren Flug mit rund 17 Kilometern pro Sekunde ist Voyager 1 gerade einmal einen Lichttag weit gekommen.",
+            "en": "The most distant thing humans have ever built. After almost fifty years of flight at about 17 kilometres per second, Voyager 1 has got no farther than one light day."
+          }
+        },
+        {
+          "title": { "de": "Der nächste Stern: 4 Jahre", "en": "The nearest star: 4 years" },
+          "target": "star=Proxima Centauri", "dist": 9e13,
+          "text": {
+            "de": "Und dann kommt lange nichts. Erst nach 4,2 Jahren erreicht das Licht Proxima Centauri, den nächsten Nachbarn der Sonne, einen kleinen roten Stern. Auch er hat Planeten. Voyager 1 würde für diesen Weg über 70 000 Jahre brauchen.",
+            "en": "And then there is nothing for a long time. Only after 4.2 years does light reach Proxima Centauri, the Sun's nearest neighbour, a small red star. It has planets too. Voyager 1 would need more than 70,000 years for this distance."
+          }
+        },
+        {
+          "title": { "de": "TRAPPIST-1: 40 Jahre", "en": "TRAPPIST-1: 40 years" },
+          "target": "star=TRAPPIST-1",
+          "text": {
+            "de": "Hier kreisen sieben Planeten von etwa der Größe der Erde um einen winzigen Stern, alle näher an ihm als Merkur an der Sonne. Das Licht, das wir heute sehen, ist seit vierzig Jahren unterwegs. Und das ist immer noch direkte Nachbarschaft: Die Milchstraße misst rund 100 000 Lichtjahre.",
+            "en": "Here seven planets of about the Earth's size circle a tiny star, all closer to it than Mercury is to the Sun. The light we see today has been on its way for forty years. And this is still the immediate neighbourhood: the Milky Way is about 100,000 light years across."
+          }
+        }
+      ]
+    },
+    {
+      "id": "eclipses",
+      "icon": "🌒",
+      "title": { "de": "Im Schatten: wie Finsternisse entstehen", "en": "In the shadow: how eclipses happen" },
+      "intro": { "de": "Der Mondschatten über Ägypten 2027 und der rote Mond an Silvester 2028.", "en": "The Moon's shadow over Egypt in 2027 and the red Moon on New Year's Eve 2028." },
+      "stops": [
+        {
+          "title": { "de": "Warum nicht jeden Monat?", "en": "Why not every month?" },
+          "date": "2027-08-02T10:07Z", "target": "body=earth", "dist": 1.25e6, "yaw": 60, "pitch": 5,
+          "text": {
+            "de": "Jeden Monat zieht der Mond bei Neumond zwischen Erde und Sonne hindurch. Meistens läuft sein Schatten aber über oder unter der Erde vorbei, denn die Mondbahn ist um 5° geneigt. Nur zwei- bis fünfmal im Jahr trifft er die Erde, zum Beispiel am 2. August 2027.",
+            "en": "Every month at new moon the Moon passes between the Earth and the Sun. Usually its shadow misses the Earth, above or below, because the Moon's orbit is tilted by 5°. Only two to five times a year it hits the Earth, for example on 2 August 2027."
+          }
+        },
+        {
+          "title": { "de": "Der Schatten auf der Erde", "en": "The shadow on the Earth" },
+          "date": "2027-08-02T08:20Z", "until": "2027-08-02T12:00Z", "rate": 2, "target": "body=earth", "dist": 24000, "from": "sun",
+          "text": {
+            "de": "Der dunkle Fleck ist der Mondschatten. Er zieht von der Straße von Gibraltar über Nordafrika bis nach Arabien und Somalia. Nur in der schmalen Mitte, rund 250 km breit, ist die Sonne ganz bedeckt. Rundherum, auch in Mitteleuropa, verdeckt der Mond nur einen Teil.",
+            "en": "The dark spot is the Moon's shadow. It moves from the Strait of Gibraltar across North Africa to Arabia and Somalia. Only in the narrow middle, about 250 km wide, is the Sun covered completely. All around, in central Europe too, the Moon hides only a part."
+          }
+        },
+        {
+          "title": { "de": "Mitten im Schatten: Luxor", "en": "In the middle of the shadow: Luxor" },
+          "date": "2027-08-02T10:05Z", "sky": { "lat": 25.69, "lon": 32.64, "height": 80, "sqm": 21, "at": "sun", "fov": 24 },
+          "text": {
+            "de": "So sieht es am Boden aus. In Luxor in Ägypten bleibt die Sonne mehr als sechs Minuten lang verdeckt, ungewöhnlich lange. Mittags wird es so dunkel wie nach Sonnenuntergang, und neben der Sonne tauchen Venus und Merkur auf. Wichtig: In eine nicht ganz verdeckte Sonne darf man nie ohne Schutzbrille schauen.",
+            "en": "This is what it looks like on the ground. In Luxor in Egypt the Sun stays hidden for more than six minutes, unusually long. At midday it gets as dark as after sunset, and Venus and Mercury appear beside the Sun. Important: never look at a Sun that is not completely covered without eclipse glasses."
+          }
+        },
+        {
+          "title": { "de": "Der rote Mond", "en": "The red Moon" },
+          "date": "2028-12-31T14:50Z", "until": "2028-12-31T18:50Z", "rate": 2, "target": "body=moon", "dist": 6900, "from": "earth",
+          "text": {
+            "de": "Bei Vollmond kann es umgekehrt sein: Der Mond wandert durch den Schatten der Erde. Ganz schwarz wird er nicht. Die Lufthülle der Erde lenkt etwas Sonnenlicht in den Schatten, vor allem das rote: das Licht aller Sonnenauf- und -untergänge auf einmal. Diese totale Mondfinsternis fällt auf Silvester 2028 und ist in Mitteleuropa am frühen Abend zu sehen.",
+            "en": "At full moon it can be the other way round: the Moon passes through the Earth's shadow. It does not turn quite black. The Earth's air bends some sunlight into the shadow, mostly the red part: the light of all sunrises and sunsets at once. This total eclipse of the Moon falls on New Year's Eve 2028 and can be seen in central Europe in the early evening."
+          }
+        },
+        {
+          "title": { "de": "Und bei dir?", "en": "And where you are?" },
+          "target": "body=earth", "dist": 30000, "from": "sun", "events": true,
+          "text": {
+            "de": "In der Liste der Ereignisse stehen die Finsternisse von 1980 bis 2050, und für jede, wie viel du an deinem Ort davon siehst. Den Ort stellst du unter „Himmel von deinem Ort“ ein.",
+            "en": "The list of events has the eclipses from 1980 to 2050, and for each one how much of it you see from your place. You set the place in 'Sky from your place'."
+          }
+        }
+      ]
+    }
+  ]
+}

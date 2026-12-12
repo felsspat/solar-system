@@ -5,6 +5,7 @@ import {
   Vector3, type WebGLRenderer, type PerspectiveCamera,
 } from 'three';
 import type { V3 } from '../astro/math';
+import { MOON_KM, SHADOW_KM, SUN_KM } from '../astro/shadow';
 import type { Body, SolarSystem } from '../astro/system';
 import { frameQuaternion, relative } from './convert';
 
@@ -14,6 +15,37 @@ const KIND_COLOR: Record<string, number> = {
   moon: 0x9a948c, asteroid: 0x8a7f73, trojan: 0x7d6f63, centaur: 0x9c8574, tno: 0xb4a090, dwarf: 0xb4a090, planet: 0xaaaaaa,
   hypothetical: 0x9c8cb8, comet: 0x5a5450,
 };
+
+/**
+ * The shadow of one body on another: every point of the surface gets the share of sunlight it would see past the other's
+ * disk. Distances in km from the camera. glow: light bent around the Earth by its air, which reddens the eclipsed Moon.
+ */
+interface ShadowUniforms { shadowSun: { value: Vector3 }; shadowBall: { value: Vector3 }; shadowRadius: { value: number }; shadowGlow: { value: Color } }
+
+function castShadow(material: MeshStandardMaterial, uniforms: ShadowUniforms) {
+  const before = material.onBeforeCompile, key = material.customProgramCacheKey();
+  material.onBeforeCompile = (shader, renderer) => {
+    before.call(material, shader, renderer);
+    Object.assign(shader.uniforms, uniforms);
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>
+uniform vec3 shadowSun; uniform vec3 shadowBall; uniform float shadowRadius; uniform vec3 shadowGlow;
+float sunShare(vec3 p) {
+  vec3 a = shadowSun - p, b = shadowBall - p;
+  float da = length(a), db = length(b);
+  if (dot(a, b) <= 0.0 || db > da) return 1.0;
+  float s = ${SUN_KM.toFixed(1)} / da, m = shadowRadius / db, d = length(cross(a / da, b / db));
+  if (d >= s + m) return 1.0;
+  if (d <= abs(m - s)) return m >= s ? 0.0 : 1.0 - m * m / (s * s);
+  float u = acos(clamp((d * d + s * s - m * m) / (2.0 * d * s), -1.0, 1.0)), v = acos(clamp((d * d + m * m - s * s) / (2.0 * d * m), -1.0, 1.0));
+  return 1.0 - (s * s * (u - sin(2.0 * u) / 2.0) + m * m * (v - sin(2.0 * v) / 2.0)) / (PI * s * s);
+}`)
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+vec3 sunLeft = mix(shadowGlow, vec3(1.0), sunShare(-vViewPosition));
+reflectedLight.directDiffuse *= sunLeft; reflectedLight.directSpecular *= sunLeft;`);
+  };
+  material.customProgramCacheKey = () => key + '|shadow';
+}
 
 const loader = new TextureLoader();
 const sphere = new SphereGeometry(1, 96, 48);
@@ -27,6 +59,7 @@ export class BodyView {
   readonly material: MeshStandardMaterial | MeshBasicMaterial;
   private clouds?: Mesh;
   private glow?: Sprite;
+  private shadow?: ShadowUniforms;
   private nightUniform?: { value: Vector3 };
   /** 0: none, 1: small map, 2: large map. */
   private mapLevel = 0;
@@ -51,6 +84,14 @@ export class BodyView {
     this.spin.add(this.mesh);
     this.group.add(this.spin);
     if (body.id === 'earth') this.setupEarth(r);
+    // Eclipses: the Moon's shadow on the Earth, the Earth's on the Moon.
+    if (body.id === 'earth' || body.id === 'moon') {
+      this.shadow = { shadowSun: { value: new Vector3() }, shadowBall: { value: new Vector3() },
+        shadowRadius: { value: body.id === 'earth' ? MOON_KM : SHADOW_KM },
+        shadowGlow: { value: body.id === 'earth' ? new Color(0.004, 0.004, 0.005) : new Color(0.26, 0.065, 0.025) } };
+      castShadow(this.material as MeshStandardMaterial, this.shadow);
+      if (this.clouds) castShadow(this.clouds.material as MeshStandardMaterial, this.shadow);
+    }
     if (body.rings) this.setupRings(body.rings.inner, body.rings.outer, body.rings.texture);
   }
 
@@ -116,6 +157,11 @@ export class BodyView {
       const toSun = sunRel.clone().sub(this.group.position).normalize();
       this.nightUniform.value.copy(toSun.transformDirection(camera.matrixWorldInverse));
     }
+    if (this.shadow) {
+      const other = system.pos[system.get(this.body.id === 'earth' ? 'moon' : 'earth')!.index];
+      relative(other, origin, this.shadow.shadowBall.value).applyMatrix4(camera.matrixWorldInverse);
+      this.shadow.shadowSun.value.copy(sunRel).applyMatrix4(camera.matrixWorldInverse);
+    }
     const want = this.pixels > 300 ? 2 : this.pixels > 1.5 ? 1 : 0;
     if (want > this.mapLevel) this.loadMaps(want);
   }
@@ -151,7 +197,18 @@ export class BodyView {
 }
 
 function loadTexture(url: string, renderer: WebGLRenderer, done: (t: Texture) => void) {
-  loader.load(url, t => {
+  // The largest maps (8192 px) take 170 MB each: too much for phones, and some cannot show them at all.
+  const most = Math.min(renderer.capabilities.maxTextureSize, window.matchMedia('(pointer: coarse)').matches ? 4096 : Infinity);
+  loader.load(url, (t: Texture) => {
+    const image = t.image as HTMLImageElement;
+    if (image.width > most) {
+      const c = document.createElement('canvas');
+      c.width = most;
+      c.height = Math.round((image.height * most) / image.width);
+      c.getContext('2d')!.drawImage(image, 0, 0, c.width, c.height);
+      t.dispose();
+      t = new CanvasTexture(c);
+    }
     t.colorSpace = SRGBColorSpace;
     t.anisotropy = renderer.capabilities.getMaxAnisotropy();
     t.minFilter = LinearMipmapLinearFilter;
