@@ -34,6 +34,21 @@
     while (!w.app?.stars.length) await wait(200);
     await wait(1500);
     const app = w.app, canvas = app.renderer.domElement;
+    // Spacecraft in the list: grey only when their place is unknown at the time shown.
+    {
+      const off = () => [...d.querySelectorAll('#tree .item:disabled')].map(b => b.dataset.key);
+      const voyager = () => [...d.querySelectorAll('#tree .item')].find(b => /sc-31$/.test(b.dataset.key));
+      const now = app.days;
+      await wait(600);
+      say('probes can be chosen', voyager() && !voyager().disabled && off().length < 5, `grey: ${off().join(' ') || 'none'}`);
+      app.days = -10000; // 1972
+      await wait(600);
+      say('grey before their launch', voyager().disabled);
+      app.days = now;
+      await wait(600);
+      say('and back', !voyager().disabled);
+    }
+
     // Flights between all planets and some moons, from many sides, frame by frame (made-up clock): never inside any of them.
     if (touch === 'flights') {
       const ids = ['sun', 'mercury', 'venus', 'earth', 'moon', 'mars', 'jupiter', 'io', 'saturn', 'neptune', 'pluto'];

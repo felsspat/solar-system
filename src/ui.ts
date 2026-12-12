@@ -172,6 +172,7 @@ export class Ui {
       d.append(...this.lagrangeOf(of).map(body));
       return d;
     })));
+    this.craftButtons = [];
     const craft = app.system.bodies.filter(b => b.kind === 'spacecraft');
     if (craft.length) {
       const kinds = ['station', 'telescope', 'probe', 'mars', 'earth', 'weather'];
@@ -181,7 +182,7 @@ export class Ui {
         if (!list.length) continue;
         kids.push(el('div', { class: 'subhead' }, t(`craft.group.${k}`)), ...list.map(b => {
           const btn = body(b) as HTMLButtonElement;
-          if (!app.system.known(b)) btn.disabled = true;
+          this.craftButtons.push({ body: b, btn });
           return btn;
         }));
       }
@@ -193,6 +194,18 @@ export class Ui {
         `${fmt(length(s.pos), 2)} ${t('ly')}`))));
     }
     this.markFocus();
+  }
+
+  /** Spacecraft in the list: grey while their place is unknown (not launched yet, outside the data). Checked again and again: just
+   *  loaded they have no place before the next frame, and the time can jump. */
+  private craftButtons: { body: Body; btn: HTMLButtonElement }[] = [];
+  private updateCraftButtons() {
+    for (const { body, btn } of this.craftButtons) {
+      const off = !this.app.system.known(body);
+      if (btn.disabled === off) continue;
+      btn.disabled = off;
+      btn.title = off ? t('craft.unknownNow') : '';
+    }
   }
 
   private markFocus() {
@@ -292,6 +305,7 @@ export class Ui {
   }
 
   private tick() {
+    this.updateCraftButtons();
     this.sky.update();
     this.tours.tick();
     const app = this.app;
