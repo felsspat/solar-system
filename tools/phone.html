@@ -84,6 +84,40 @@
     await press($('#tour .close'));
     say('tour ends, time is back', !d.body.classList.contains('touring') && Math.abs(app.days - (Date.now() - Date.UTC(2000, 0, 1, 12)) / 864e5) < 0.1);
 
+    // The tour of Mars: the camera must never be inside the planet, at no moment of the flights between the rovers.
+    const mars = app.system.get('mars');
+    let lowest = Infinity, watching = true;
+    const watch = () => {
+      const c = app.camera.position, o = app.origin, m = app.system.pos[mars.index];
+      lowest = Math.min(lowest, Math.hypot(o[0] + c.x - m[0], o[1] - c.z - m[1], o[2] + c.y - m[2]) - mars.radiusPolar);
+      if (watching) w.requestAnimationFrame(watch);
+    };
+    const measured = async f => { lowest = Infinity; await f(); return lowest; };
+    const km = x => `${x.toFixed(1)} km above the polar radius`;
+    await press($('#menu'));
+    await press($('#tours-open'));
+    $('#tours .tour-card:last-of-type').click();
+    await wait(4500);
+    watch();
+    const stops = [];
+    while (!$('#tour .next').disabled && stops.length < 6) {
+      stops.push(await measured(async () => { $('#tour .next').click(); await wait(stops.length === 2 ? 700 : 4600); }));
+    }
+    say('tour of Mars: never inside Mars', name() === 'rover-ingenuity' && Math.min(...stops) > 0, `${name()}, ${stops.map(x => x.toFixed(0)).join(', ')} km`);
+    $('#tour .close').click();
+    app.setFocus({ type: 'body', body: app.system.get('rover-curiosity') });
+    await wait(4600);
+    app.paused = false;
+    app.rate = 0.1; // a tenth of a day per second
+    const lapse = await measured(() => wait(5000));
+    app.rate = 1 / 86400;
+    say('time-lapse at a rover: the view turns with Mars', lapse > 0, km(lapse));
+    const away = await measured(async () => { app.setFocus({ type: 'body', body: app.system.get('jupiter') }); await wait(4600); });
+    say('from a rover to Jupiter: not through Mars', away > 0, km(away));
+    const back = await measured(async () => { app.setFocus({ type: 'body', body: app.system.get('rover-spirit') }); await wait(4600); });
+    say('and back', back > 0, km(back));
+    watching = false;
+
     await press($('#menu'));
     say('events open', await press($('#events-open')) && $('#events').open);
     await press($('#events .close'));

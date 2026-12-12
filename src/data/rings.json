@@ -1,0 +1,40 @@
+{
+  "source": "NASA NSSDC ring fact sheets, https://nssdc.gsfc.nasa.gov/planetary/factsheet/",
+  "note": "radius: middle, km; width: km; depth: optical depth (share of light stopped, seen from above). Ranges: middle value. Uranus' two outer rings: the sheet only says far below 0.01. Arago: no value, taken like its neighbour. The bright arcs in Neptune's Adams ring and Neptune's unnamed ring are left out.",
+  "jupiter": {
+    "color": [0.62, 0.5, 0.42],
+    "rings": [
+      { "name": "Halo", "radius": 106200, "width": 33600, "depth": 3e-6 },
+      { "name": "Main", "radius": 125970, "width": 5940, "depth": 5e-6 },
+      { "name": "Amalthea", "radius": 155145, "width": 52410, "depth": 1e-7 },
+      { "name": "Thebe", "radius": 201625, "width": 40550, "depth": 1e-7 }
+    ]
+  },
+  "uranus": {
+    "color": [0.5, 0.5, 0.52],
+    "rings": [
+      { "name": "6", "radius": 41837, "width": 1.5, "depth": 0.3 },
+      { "name": "5", "radius": 42234, "width": 2, "depth": 0.5 },
+      { "name": "4", "radius": 42571, "width": 2, "depth": 0.3 },
+      { "name": "Alpha", "radius": 44718, "width": 7, "depth": 0.4 },
+      { "name": "Beta", "radius": 45661, "width": 8, "depth": 0.3 },
+      { "name": "Eta", "radius": 47176, "width": 1.6, "depth": 0.4 },
+      { "name": "Gamma", "radius": 47627, "width": 2.5, "depth": 0.3 },
+      { "name": "Delta", "radius": 48300, "width": 5, "depth": 0.5 },
+      { "name": "Lambda", "radius": 50024, "width": 2, "depth": 0.1 },
+      { "name": "Epsilon", "radius": 51149, "width": 58, "depth": 1.4 },
+      { "name": "Nu", "radius": 67300, "width": 3800, "depth": 1e-5 },
+      { "name": "Mu", "radius": 97700, "width": 17000, "depth": 1e-5 }
+    ]
+  },
+  "neptune": {
+    "color": [0.55, 0.47, 0.42],
+    "rings": [
+      { "name": "Galle", "radius": 41900, "width": 2000, "depth": 1e-4 },
+      { "name": "Le Verrier", "radius": 53200, "width": 100, "depth": 0.01 },
+      { "name": "Lassell", "radius": 55200, "width": 4000, "depth": 1e-4 },
+      { "name": "Arago", "radius": 57200, "width": 100, "depth": 1e-4 },
+      { "name": "Adams", "radius": 62933, "width": 15, "depth": 0.03 }
+    ]
+  }
+}

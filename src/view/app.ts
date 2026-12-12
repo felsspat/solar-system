@@ -3,6 +3,7 @@
 import {
   ACESFilmicToneMapping, AmbientLight, BufferAttribute, BufferGeometry, Line, LineBasicMaterial, PerspectiveCamera, PointLight, Scene, SRGBColorSpace, Vector3, WebGLRenderer,
 } from 'three';
+import { type ArcEnd, apart, arc, carried, pushOut } from '../astro/arc';
 import { exoPosition, planetRadius, starPosKm } from '../astro/exo';
 import { AU_KM, LY_KM, PC_LY, type V3, add, cross, dot, eclipticFromEquatorial, equatorialDirection, length, normalize, scale, sub } from '../astro/math';
 import { lang as currentLang, t } from '../i18n';
@@ -17,7 +18,7 @@ import { type SampledPath, turningAxes, turningPath } from '../astro/paths';
 import { type RoverData, surfacePoint } from '../astro/rovers';
 import { type Place, type SkyNow, altAz, artificialFromSqm, direction, observer, skyNow } from '../astro/sky';
 import { curve } from '../astro/spacecraft';
-import type { Body, SolarSystem } from '../astro/system';
+import type { Body, Frame, SolarSystem } from '../astro/system';
 import { J2000_JD, daysFromDate } from '../astro/time';
 import type { ExoplanetData, StarData } from '../data/types';
 import { arrivalDistance, bodyName, flybyNow, type Target, targetKey, targetPosition, targetRadius } from '../targets';
@@ -26,7 +27,7 @@ import { BodyView, TEXTURE_BASE } from './bodies';
 import { BeltView } from './belt';
 import { CometOrbit, CometTail } from './comets';
 import { relative, toThree } from './convert';
-import { OrbitCamera } from './controls';
+import { OrbitCamera, anglesOf } from './controls';
 import { ExoSystemView } from './exosystem';
 import { type LabelItem, Labels } from './labels';
 import { OrbitLine, PathLine } from './orbits';
@@ -89,7 +90,15 @@ interface Flight {
   d0: number;
   d1: number;
   hump: number;
+  /** Near a planet: around it. Start (relative to its centre), and the direction the flight ends with (null: straight above). */
+  around?: { planet: Body; start: ArcEnd; end: V3 | null };
 }
+
+/** Distance of the ground from the planet's centre: at a rover its own place, else the equator's radius. */
+const groundHeight = (look: V3, planet: Body) => {
+  const r = length(look);
+  return r > planet.radiusEq! * 0.98 && r < planet.radiusEq! * 1.001 ? r : planet.radiusEq!;
+};
 
 export class App {
   readonly renderer: WebGLRenderer;
@@ -105,6 +114,10 @@ export class App {
   stars: StarData[] = [];
   private exo: ExoSystemView | null = null;
   private flight: Flight | null = null;
+  /** The planet under the chosen rover as it was turned in the last frame: the view turns along with it. */
+  private ground: { planet: Body; frame: Frame } | null = null;
+  /** Point looked at, relative to the planet a flight goes around. */
+  private aroundLook: V3 = [0, 0, 0];
   focus: Target;
   origin: V3 = [0, 0, 0];
   days = daysFromDate(Date.now());
@@ -286,6 +299,7 @@ export class App {
     if (!this.sky) this.spaceFov = this.camera.fov;
     this.sky = state;
     this.flight = null;
+    this.ground = null;
     this.focus = { type: 'body', body: this.system.get('earth')! };
     this.controls.free = true;
     this.controls.minDistance = 2;
@@ -509,6 +523,12 @@ export class App {
   /** Flies to a target; instant = jump without a flight (start-up); view: how far off to stop, and from which direction to look. */
   setFocus(t: Target, instant = false, view: { dist?: number; from?: V3 } = {}) {
     const fromPos = this.flight ? [...this.origin] as V3 : this.focus;
+    const flying = this.flight?.around, before = this.focus;
+    if (!this.sky) {
+      this.system.update(this.days); // the time may have jumped (tours): turn with the ground before leaving it
+      this.turnWithGround();
+    }
+    const start = this.controls.direction;
     this.focus = t;
     history.replaceState(null, '', '#' + encodeURIComponent(targetKey(t)).replace(/%3D/g, '='));
     if (this.sky) {
@@ -573,8 +593,46 @@ export class App {
         // Rise on the way, so the trip shows where you go.
         hump: ratio > 1 ? Math.log(ratio) * 0.9 : 0,
       };
+      const planet = this.planetBetween(flying ? null : before, t, flying?.planet);
+      if (planet) {
+        const look = flying ? this.aroundLook : sub(from, this.system.pos[planet.index]);
+        const camera = add(look, scale(start, d0));
+        const end = sub(to, this.system.pos[planet.index]);
+        const way = apart(look, end) * planet.radiusEq!;
+        this.flight.hump = way > Math.max(d0, d1) ? Math.log(way / Math.max(d0, d1)) * 0.9 : 0;
+        this.flight.around = { planet, start: { look, camera, ground: groundHeight(look, planet) },
+          end: t.type === 'body' && t.body.craft?.rover && !view.from ? null : this.controls.goalDirection };
+      }
     }
     for (const f of this.listeners.focus) f(t);
+  }
+
+  /**
+   * The planet a flight has to go around: from a rover or a near satellite to another one, to the planet itself or back.
+   * from: null with known: a flight around that planet is going on.
+   */
+  private planetBetween(from: Target | null, to: Target, known?: Body): Body | null {
+    const of = (t: Target): { planet: Body; near: boolean } | null => {
+      if (t.type !== 'body' || !this.system.known(t.body)) return null;
+      const b = t.body, p = b.parentBody;
+      if (b.kind === 'planet') return { planet: b, near: false };
+      if (b.kind !== 'spacecraft' || p?.kind !== 'planet') return null;
+      return length(sub(this.system.pos[b.index], this.system.pos[p.index])) < 20 * p.radiusEq! ? { planet: p, near: true } : null;
+    };
+    const b = of(to), a = from ? of(from) : known ? { planet: known, near: true } : null;
+    return a && b && a.planet === b.planet && (a.near || b.near) ? a.planet : null;
+  }
+
+  /** At a rover the view belongs to the ground: it turns with the planet, else the camera would soon look up through it. */
+  private turnWithGround() {
+    const planet = this.focus.type === 'body' && this.focus.body.craft?.rover ? this.focus.body.parentBody : null;
+    if (!planet) {
+      this.ground = null;
+      return;
+    }
+    const frame = this.system.frame(planet), last = this.ground?.frame;
+    if (last && !this.flight) this.controls.carry(v => carried(v, last, frame));
+    this.ground = { planet, frame };
   }
 
   private resize() {
@@ -637,6 +695,7 @@ export class App {
       return;
     }
     this.skyView?.setVisible(false, false);
+    this.turnWithGround();
 
     // Origin and distance: follow the focus, or fly.
     const f = this.flight;
@@ -655,7 +714,25 @@ export class App {
       this.origin = [a[0] + (b[0] - a[0]) * e, a[1] + (b[1] - a[1]) * e, a[2] + (b[2] - a[2]) * e];
       const logD = Math.log(f.d0) + (Math.log(f.d1) - Math.log(f.d0)) * e + f.hump * Math.sin(Math.PI * e);
       this.controls.minDistance = 1e-6;
-      this.controls.setDistance(Math.exp(logD));
+      if (f.around) {
+        const { planet, start, end } = f.around, centre = this.system.pos[planet.index];
+        const look = sub(b, centre);
+        const p = arc(start, { look, camera: add(look, scale(end ?? normalize(look), f.d1)), ground: groundHeight(look, planet) }, e, f.hump);
+        this.aroundLook = p.look;
+        this.origin = add(centre, p.look);
+        const view = sub(p.camera, p.look);
+        this.controls.setDistance(length(view));
+        this.controls.setAngles(...anglesOf(view));
+      } else {
+        this.controls.setDistance(Math.exp(logD));
+        // Leaving a rover for another planet, or arriving: not through the ground either.
+        for (const t of [f.from, f.to]) {
+          const planet = !Array.isArray(t) && t.type === 'body' && t.body.craft?.rover ? t.body.parentBody : null;
+          if (!planet) continue;
+          const look = sub(this.origin, this.system.pos[planet.index]);
+          this.origin = add(this.origin, pushOut(add(look, scale(this.controls.direction, this.controls.distance)), planet.radiusEq!));
+        }
+      }
       if (s >= 1) this.flight = null;
     } else {
       this.origin = place(this.focus);

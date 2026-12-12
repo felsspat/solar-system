@@ -21,6 +21,8 @@
 
 - **Time**: leap seconds from IERS Bulletin C; ΔT before 1972 from the polynomial fits of F. Espenak and J. Meeus
   (https://eclipse.gsfc.nasa.gov/SEhelp/deltatpoly2004.html).
+- Rings of Jupiter, Uranus and Neptune (`src/data/rings.json`): NASA NSSDC ring fact sheets,
+  https://nssdc.gsfc.nasa.gov/planetary/factsheet/ (public domain).
 
 ## The sky from the ground
 

@@ -132,6 +132,12 @@ pictures of the article (REST `page/media-list`).
 - Pictures: `castShadow` in `view/bodies.ts` (shader on Earth and Moon). In the sky the covered Sun darkens the sky model.
 - `?event=solar-<day>` / `lunar-<day>` (day since J2000, rounded), `&from=space` from outside (e.g. `solar-10075`, 2 Aug 2027).
 
+## Camera flights
+
+- `src/astro/arc.ts`: from one rover (or near satellite) to another, or to the planet, the flight goes around the planet, never
+  through it (`planetBetween` in `app.ts`). At a rover the view turns with the planet (`turnWithGround`), also when the time jumps.
+  `tools/touch-test.sh` measures the camera's height in every frame of the Mars tour.
+
 ## Guided tours
 
 - `src/data/tours.json` (texts in both languages, stops with time, target, distance, direction) and `src/tours.ts`.
@@ -219,6 +225,8 @@ Small things:
 - Milky Way: map in galactic coordinates, **south up** (checked against the Magellanic Clouds).
 - Saturn's rings unlit (ice scatters strongly; lit as matte they would be almost black at the end of 2026, because after
   the edge-on passage of 2025 the Sun shines flat onto the rings).
+- Rings of Jupiter, Uranus and Neptune: `src/data/rings.json` (by hand, NSSDC fact sheets), drawn by one shader
+  (`src/view/rings.ts`); places real, brightness lifted on purpose (the info panel says so).
 - Texts `locales/{de,en}.json` (same keys, tested). German planet names from the German article (Erde, Merkur,
   Kallisto), only when it really is about the body.
 

@@ -27,6 +27,15 @@
         },
         {
           "what": {
+            "de": "Ringe von Jupiter, Uranus und Neptun: Ort, Breite, Dichte (Helligkeit hier stark angehoben)",
+            "en": "Rings of Jupiter, Uranus and Neptune: place, width, density (brightness lifted a lot here)"
+          },
+          "by": "NASA NSSDC, Ring Fact Sheets",
+          "license": "public-domain",
+          "url": "https://nssdc.gsfc.nasa.gov/planetary/factsheet/uranringfact.html"
+        },
+        {
+          "what": {
             "de": "Alle Monde (außer unserem): mittlere Bahnelemente, Masse (GM), Radius",
             "en": "All moons (except ours): mean orbital elements, mass (GM), radius"
           },

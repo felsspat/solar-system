@@ -1,6 +1,11 @@
 // Camera around the focus point (which is always the render origin): drag turns, wheel and pinch zoom by factors,
 // so one gesture works from a metre to thousands of light years.
 import { PerspectiveCamera, Vector3 } from 'three';
+import type { V3 } from '../astro/math';
+
+const toward = (yaw: number, pitch: number): V3 => [Math.cos(pitch) * Math.cos(yaw), Math.cos(pitch) * Math.sin(yaw), Math.sin(pitch)];
+/** Yaw and pitch of a direction in space. */
+export const anglesOf = (v: V3): [number, number] => [Math.atan2(v[1], v[0]), Math.asin(Math.max(-1, Math.min(1, v[2] / Math.hypot(...v))))];
 
 export class OrbitCamera {
   /** Angle around the ecliptic north pole and height above the ecliptic, radians. */
@@ -79,6 +84,21 @@ export class OrbitCamera {
   turnTo(yaw: number, pitch: number) {
     this.goalYaw = this.yaw + ((((yaw - this.yaw) % (2 * Math.PI)) + 3 * Math.PI) % (2 * Math.PI)) - Math.PI;
     this.goalPitch = Math.max(-1.55, Math.min(1.55, pitch));
+  }
+
+  /** Directions from the point looked at to the camera, in space (ecliptic): now, and where it is turning to. */
+  get direction(): V3 {
+    return toward(this.yaw, this.pitch);
+  }
+  get goalDirection(): V3 {
+    return toward(this.goalYaw, this.goalPitch);
+  }
+
+  /** Turns both along, e.g. with the planet under a rover. */
+  carry(turn: (v: V3) => V3) {
+    const now = turn(this.direction), goal = turn(this.goalDirection);
+    this.setAngles(...anglesOf(now));
+    this.turnTo(...anglesOf(goal));
   }
 
   get targetDistance() {

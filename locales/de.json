@@ -85,6 +85,7 @@
   "exo.noTexture": "Von Exoplaneten gibt es keine Bilder der Oberfläche: die Farbe ist nur ein Hinweis auf die Art.",
   "note.noTexture": "Keine Karte der Oberfläche vorhanden: einfarbig dargestellt.",
   "note.noSize": "Größe unbekannt: nur als Punkt dargestellt.",
+  "note.rings": "Die Ringe liegen maßstäblich an ihrem echten Ort, sind hier aber stark aufgehellt: In Wirklichkeit sind sie dunkel wie Kohle oder hauchdünner Staub und mit bloßem Auge kaum zu sehen.",
   "note.meanElements": "Bahn aus mittleren Bahnelementen (JPL): Position auf einige Grad genau.",
   "credits": "Daten: NASA/JPL, NASA Exoplanet Archive, HYG (CC BY-SA 4.0), Wikipedia/Wikidata, CelesTrak. Karten: Solar System Scope (CC BY 4.0), USGS, NASA.",
   "credits.more": "Quellen",

@@ -1,4 +1,5 @@
 // HTML around the 3D view: list of bodies, search, info panel with Wikipedia, time controls, switches.
+import { RINGS } from './view/rings';
 import { About } from './about';
 import { EventList } from './eventlist';
 import { SkyPanel } from './skypanel';
@@ -432,6 +433,7 @@ export class Ui {
     if (b.radius == null) out.push(t('note.noSize'));
     else if (!b.texture && b.kind !== 'star') out.push(t('note.noTexture'));
     if (b.kind === 'moon') out.push(t(b.id === 'moon' ? 'note.moonTheory' : 'note.meanElements'));
+    if (RINGS[b.id]) out.push(t('note.rings'));
     if (b.comet) {
       if (b.comet.interstellar) out.push(t('comet.noteInterstellar'));
       out.push(t('comet.noteOrbit'));

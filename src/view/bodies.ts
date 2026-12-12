@@ -8,6 +8,7 @@ import type { V3 } from '../astro/math';
 import { MOON_KM, SHADOW_KM, SUN_KM } from '../astro/shadow';
 import type { Body, SolarSystem } from '../astro/system';
 import { frameQuaternion, relative } from './convert';
+import { thinRings } from './rings';
 
 export const TEXTURE_BASE = `${import.meta.env.BASE_URL}textures/`;
 
@@ -93,6 +94,8 @@ export class BodyView {
       if (this.clouds) castShadow(this.clouds.material as MeshStandardMaterial, this.shadow);
     }
     if (body.rings) this.setupRings(body.rings.inner, body.rings.outer, body.rings.texture);
+    const thin = thinRings(body.id);
+    if (thin) this.spin.add(thin);
   }
 
   private setupEarth(r: number) {
