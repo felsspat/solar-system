@@ -12,7 +12,7 @@ export const TEXTURE_BASE = `${import.meta.env.BASE_URL}textures/`;
 
 const KIND_COLOR: Record<string, number> = {
   moon: 0x9a948c, asteroid: 0x8a7f73, trojan: 0x7d6f63, centaur: 0x9c8574, tno: 0xb4a090, dwarf: 0xb4a090, planet: 0xaaaaaa,
-  hypothetical: 0x9c8cb8,
+  hypothetical: 0x9c8cb8, comet: 0x5a5450,
 };
 
 const loader = new TextureLoader();

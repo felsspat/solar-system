@@ -2,12 +2,12 @@
 // running backwards along its path, dense near the body (so the line meets it even from close up) and fading out.
 import { BufferAttribute, BufferGeometry, Color, Line, LineBasicMaterial } from 'three';
 import type { V3 } from '../astro/math';
-import type { NearPath } from '../astro/spacecraft';
+import { type Axes, ECLIPTIC_AXES, type SampledPath } from '../astro/paths';
 import { type Ellipse, pointOnEllipse } from '../astro/orbit';
 
 const POINTS = 384;
-/** Path of a spacecraft at a small body: days shown behind it and ahead of it, points per day. */
-const PATH_BACK = 14, PATH_AHEAD = 7, PATH_PER_DAY = 24;
+/** Paths of spacecraft: between this many samples before and after now, this many points per sample. */
+const DENSE_SPAN = 6, DENSE = 24;
 
 export class OrbitLine {
   readonly line: Line;
@@ -63,15 +63,21 @@ export class OrbitLine {
   }
 }
 
-/** The way a spacecraft took near a small body, relative to it: no ellipse, but sampled positions. Ahead: fainter. */
+/**
+ * The way of a spacecraft: no ellipse, but sampled positions. Flown: bright, fading with age; ahead: faint. Near the
+ * spacecraft there are more points, so the line is a curve (and meets it) from close up too.
+ */
 export class PathLine {
   readonly line: Line;
-  private pos = new Float32Array(((PATH_BACK + PATH_AHEAD) * PATH_PER_DAY + 2) * 3);
-  private col = new Float32Array((this.pos.length / 3) * 4);
+  private pos: Float32Array;
+  private col: Float32Array;
   private color: Color;
 
-  constructor(color: number | string) {
+  constructor(color: number | string, samples: number) {
     this.color = new Color(color);
+    const points = samples + 2 * DENSE_SPAN * DENSE + 4;
+    this.pos = new Float32Array(points * 3);
+    this.col = new Float32Array(points * 4);
     const geo = new BufferGeometry();
     geo.setAttribute('position', new BufferAttribute(this.pos, 3));
     geo.setAttribute('color', new BufferAttribute(this.col, 4));
@@ -80,28 +86,57 @@ export class PathLine {
     this.line.visible = false;
   }
 
-  /** center: where the small body is; origin: render origin. */
-  update(path: NearPath, days: number, center: V3, origin: V3) {
-    const from = Math.max(path.from, days - PATH_BACK), to = Math.min(path.to, days + PATH_AHEAD);
+  /**
+   * from, to: the part shown (days since J2000); body: where the spacecraft is now (null: not on this path any more);
+   * center: what the path is relative to; origin: render origin; axes: what the path's coordinates count along.
+   */
+  update(path: SampledPath, from: number, to: number, days: number, body: V3 | null, center: V3, origin: V3, axes: Axes = ECLIPTIC_AXES) {
+    from = Math.max(from, path.from);
+    to = Math.min(to, path.to);
+    const cx = center[0] - origin[0], cy = center[1] - origin[1], cz = center[2] - origin[2];
+    const [a, b, c] = axes;
+    const past = Math.max(1e-6, days - from);
     let n = 0;
-    const put = (d: number, alpha: number) => {
-      const p = path.at(d);
-      if (!p) return;
+    const point = (x: number, y: number, z: number, alpha: number) => {
       // three coordinates (x, z, -y)
-      this.pos.set([center[0] - origin[0] + p[0], center[2] - origin[2] + p[2], -(center[1] - origin[1] + p[1])], n * 3);
-      this.col.set([this.color.r, this.color.g, this.color.b, alpha], n * 4);
+      this.pos[n * 3] = x;
+      this.pos[n * 3 + 1] = z;
+      this.pos[n * 3 + 2] = -y;
+      this.col[n * 4] = this.color.r;
+      this.col[n * 4 + 1] = this.color.g;
+      this.col[n * 4 + 2] = this.color.b;
+      this.col[n * 4 + 3] = alpha;
       n++;
     };
-    const step = 1 / PATH_PER_DAY;
-    // Fixed times, so the line does not flicker as time runs; the spacecraft's own place in between, so the line meets it.
-    for (let k = Math.ceil(from / step); k * step < days; k++) put(k * step, 0.15 + 0.75 * (1 - (days - k * step) / PATH_BACK));
-    put(days, 0.9);
-    for (let k = Math.floor(days / step) + 1; k * step <= to; k++) put(k * step, 0.22);
+    const put = (d: number, x: number, y: number, z: number) =>
+      point(cx + a[0] * x + b[0] * y + c[0] * z, cy + a[1] * x + b[1] * y + c[1] * z, cz + a[2] * x + b[2] * y + c[2] * z,
+        d <= days ? 0.2 + 0.7 * (1 - (days - d) / past) : 0.22);
+    const { xyz, step } = path;
+    const now = (days - path.from) / step;
+    const first = Math.ceil((from - path.from) / step), last = Math.floor((to - path.from) / step + 1e-9);
+    let placed = !body;
+    const place = () => {
+      if (placed) return;
+      placed = true;
+      point(body![0] - origin[0], body![1] - origin[1], body![2] - origin[2], 0.9);
+    };
+    for (let k = first; k <= last; k++) {
+      if (k >= now) place();
+      put(path.from + k * step, xyz[3 * k], xyz[3 * k + 1], xyz[3 * k + 2]);
+      if (k === last || Math.abs(k + 0.5 - now) > DENSE_SPAN) continue;
+      for (let j = 1; j < DENSE; j++) {
+        const t = k + j / DENSE;
+        if (t >= now) place();
+        const p = path.at(path.from + t * step);
+        if (p) put(path.from + t * step, p[0], p[1], p[2]);
+      }
+    }
+    if (days <= path.to) place();
     const g = this.line.geometry;
     g.setDrawRange(0, n);
     g.attributes.position.needsUpdate = true;
     g.attributes.color.needsUpdate = true;
-    this.line.visible = true;
+    this.line.visible = n > 1;
   }
 
   hide() {

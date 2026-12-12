@@ -38,7 +38,7 @@ export interface Orbit {
   dperi?: number;
 }
 
-export type Kind = 'star' | 'planet' | 'dwarf' | 'moon' | 'asteroid' | 'trojan' | 'centaur' | 'tno' | 'hypothetical' | 'spacecraft' | 'lagrange';
+export type Kind = 'star' | 'planet' | 'dwarf' | 'moon' | 'asteroid' | 'trojan' | 'centaur' | 'tno' | 'hypothetical' | 'spacecraft' | 'lagrange' | 'comet';
 
 /** A scientific paper, linked by DOI (and arXiv for a free copy). */
 export interface Paper {
@@ -103,6 +103,8 @@ export interface BodyData {
   papers?: Paper[];
   // Spacecraft (src/astro/spacecraft.ts): what it is, and its position relative to the parent at a time (null: unknown).
   craft?: import('../astro/spacecraft').CraftInfo;
+  /** Comets (src/astro/comets.ts). */
+  comet?: import('../astro/comets').CometInfo;
   /** Lagrange points (src/astro/lagrange.ts). */
   lagrange?: import('../astro/lagrange').LagrangeInfo;
   track?: (days: number, system: import('../astro/system').SolarSystem) => import('../astro/math').V3 | null;

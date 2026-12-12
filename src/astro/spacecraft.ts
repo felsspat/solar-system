@@ -5,6 +5,7 @@ import { eciToEcf, gstime, json2satrec, propagate } from 'satellite.js';
 import type { OMMJsonObject } from 'satellite.js';
 import type { BodyData, WikiLink } from '../data/types';
 import { type V3, add, scale, sub } from './math';
+import type { SampledPath } from './paths';
 import type { SolarSystem } from './system';
 import { J2000_JD, dateFromDays } from './time';
 
@@ -24,18 +25,17 @@ export interface CraftInfo {
   to?: number;
   /** Stays at a small body (Hera at Didymos): since when there is a fine path relative to it, and that path. */
   near?: NearPath;
+  /** Far out: the sampled positions relative to `centre`. */
+  path?: SampledPath;
+  centre?: 'sun' | 'earth';
   /** On Mars: everything about the rover (src/astro/rovers.ts). */
   rover?: import('./rovers').RoverData;
 }
 
-export interface NearPath {
+/** Positions relative to a small body (ecliptic J2000, km). */
+export interface NearPath extends SampledPath {
   /** Our id of the body. */
   body: string;
-  /** Days since J2000. */
-  from: number;
-  to: number;
-  /** Position relative to the body (ecliptic J2000, km); null outside the span. */
-  at: (days: number) => V3 | null;
 }
 
 /** Equally spaced positions: x, y, z in km, one after the other; jd0 and step in days. */
@@ -66,10 +66,10 @@ function sample(xyz: number[], t: number): V3 {
 }
 
 /** Span and curve of equally spaced samples. */
-function curve(s: Samples) {
+export function curve(s: Samples): SampledPath {
   const from = s.jd0 - J2000_JD;
   const to = from + (s.xyz.length / 3 - 1) * s.step;
-  return { from, to, at: (days: number) => (days < from || days > to ? null : sample(s.xyz, (days - from) / s.step)) };
+  return { from, to, step: s.step, xyz: s.xyz, at: (days: number) => (days < from || days > to ? null : sample(s.xyz, (days - from) / s.step)) };
 }
 
 export function spacecraftBodies(file: SpacecraftFile): BodyData[] {
@@ -95,7 +95,7 @@ export function spacecraftBodies(file: SpacecraftFile): BodyData[] {
     out.push({
       // One that stays at a small body belongs to it; on the way there its path is the one around the Sun.
       id: s.id, name: s.name, kind: 'spacecraft', parent: near?.body ?? s.centre, radius: null, wiki: s.wiki,
-      craft: { kind: s.kind, horizons: s.horizons, from: far.from, to: near?.to ?? far.to, near },
+      craft: { kind: s.kind, horizons: s.horizons, from: far.from, to: near?.to ?? far.to, near, path: far, centre: s.centre },
       track: near
         ? (days: number, system: SolarSystem) => {
           const close = near.at(days);

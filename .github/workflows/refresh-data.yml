@@ -1,0 +1,72 @@
+# Every week: new satellite orbits (CelesTrak), probe positions (JPL Horizons) and rover places (NASA) → tests → commit →
+# publish. One download per source and week, whatever the number of visitors: the page itself never asks these servers.
+# A source that fails keeps its old data; the rest is published and the run is marked failed (GitHub sends a mail).
+name: Refresh data
+
+on:
+  schedule:
+    - cron: '23 4 * * 1' # Mondays 04:23 UTC (not on the hour: GitHub is busy then)
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: refresh-data
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      sha: ${{ steps.commit.outputs.sha }}
+      failed: ${{ steps.satellites.outcome == 'failure' || steps.rovers.outcome == 'failure' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - id: satellites
+        continue-on-error: true
+        run: node scripts/build-satellites.mjs --fresh
+      - id: rovers
+        continue-on-error: true
+        run: node scripts/build-rovers.mjs --fresh
+      # Broken data never get past here: nothing is committed, the page stays as it is.
+      - run: npm test
+      - id: commit
+        run: |
+          git add public/data/spacecraft.json public/data/rovers.json
+          if git diff --cached --quiet; then
+            echo "nothing new"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Refresh satellite, probe and rover data"
+          git checkout -- .
+          git pull --rebase origin main
+          git push origin HEAD:main
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+  publish:
+    needs: refresh
+    if: needs.refresh.outputs.sha != ''
+    uses: ./.github/workflows/pages.yml
+    with:
+      ref: ${{ needs.refresh.outputs.sha }}
+
+  report:
+    needs: [refresh, publish]
+    if: always() && needs.refresh.outputs.failed == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          echo "::error::At least one source could not be fetched; its old data were kept. See the job 'refresh'."
+          exit 1

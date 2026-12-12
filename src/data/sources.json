@@ -45,6 +45,24 @@
         },
         {
           "what": {
+            "de": "Asteroidenwolke: Bahnen von 13 560 Asteroiden (Hauptgürtel und Jupiter-Trojaner, absolute Helligkeit unter 13,5)",
+            "en": "Cloud of asteroids: orbits of 13,560 asteroids (main belt and Jupiter trojans, absolute magnitude below 13.5)"
+          },
+          "by": "NASA/JPL Small-Body Database",
+          "license": "public-domain",
+          "url": "https://ssd.jpl.nasa.gov/tools/sbdb_query.html"
+        },
+        {
+          "what": {
+            "de": "Kometen und interstellare Objekte: Bahnen (je Jahr ein Satz, 1980–2070), Größe, Helligkeitsgesetz",
+            "en": "Comets and interstellar objects: orbits (one set per year, 1980–2070), size, brightness law"
+          },
+          "by": "JPL Horizons, NASA/JPL Small-Body Database",
+          "license": "public-domain",
+          "url": "https://ssd.jpl.nasa.gov/horizons/"
+        },
+        {
+          "what": {
             "de": "Drehachsen und Drehung von Sonne, Planeten, Mond, Pluto, Ceres, Vesta",
             "en": "Spin axes and rotation of the Sun, planets, Moon, Pluto, Ceres, Vesta"
           },
@@ -411,6 +429,14 @@
       "en": "Small bodies (Pluto, asteroids, TNOs) follow fixed orbits of one epoch; decades away the error grows."
     },
     {
+      "de": "Asteroidenwolke: nur Asteroiden ab etwa 10 km Größe, die Punkte sind stark vergrößert (in Wahrheit ist der Gürtel fast leer). Um 2026 stimmen die Orte auf etwa 2°, Jahrzehnte davon entfernt kann ein einzelner Asteroid über 20° neben seinem echten Ort stehen. Die Trojaner schwingen vereinfacht um L4 und L5.",
+      "en": "Cloud of asteroids: only asteroids from about 10 km in size, the points are greatly enlarged (the real belt is almost empty). Around 2026 the places are good to about 2°; decades away a single asteroid can be more than 20° from its true place. The trojans swing around L4 and L5 in a simplified way."
+    },
+    {
+      "de": "Kometen: Länge und Helligkeit der Schweife sind geschätzt; die Helligkeit am Himmel folgt bei den großen Kometen einer beobachteten Helligkeit, sonst den Werten von JPL (oft zu schwach); Ausbrüche sind nicht enthalten. Außerhalb von 1980 bis 2070 ist der Ort nur grob.",
+      "en": "Comets: length and brightness of the tails are estimated; the brightness in the sky follows an observed magnitude for the great comets, else JPL's values (often too faint); outbursts are not included. Outside 1980 to 2070 the place is only rough."
+    },
+    {
       "de": "Bei Exoplaneten sind Lage der Bahn und Ort auf der Bahn meist unbekannt und angenommen; das Infofenster sagt es.",
       "en": "For exoplanets the orientation of the orbit and the place on it are mostly unknown and assumed; the info panel says so."
     },
@@ -419,8 +445,8 @@
       "en": "Proposed planets have never been seen."
     },
     {
-      "de": "Satelliten: Die Bahndaten altern. Nach etwa einer Woche stimmt der Ort einer niedrigen Bahn (ISS, Hubble) nur noch ungefähr, nach Wochen nicht mehr; die Daten werden nur beim Bauen der Seite erneuert. Raumsonden sind nur von 2020 bis 2035 enthalten, künftige Orte sind die geplante Bahn. Für Hera reichen die Daten bisher nur bis zum 11. Januar 2027. Swift und TESS fehlen, weil CelesTrak für sie derzeit keine Bahndaten hat.",
-      "en": "Satellites: orbit data age. After about a week the position of a low orbit (ISS, Hubble) is only rough, after weeks it is wrong; the data are only renewed when the page is built. Space probes are included only from 2020 to 2035; future positions are the planned path. For Hera the data so far end on 11 January 2027. Swift and TESS are missing because CelesTrak currently has no orbit data for them."
+      "de": "Satelliten: Die Bahndaten altern. Nach etwa einer Woche stimmt der Ort einer niedrigen Bahn (ISS, Hubble) nur noch ungefähr, nach Wochen nicht mehr; die Daten werden einmal pro Woche erneuert. Raumsonden sind nur von 2020 bis 2035 enthalten, künftige Orte sind die geplante Bahn. Für Hera veröffentlicht JPL die Bahn nur einige Wochen im Voraus. Swift und TESS fehlen, weil CelesTrak für sie derzeit keine Bahndaten hat.",
+      "en": "Satellites: orbit data age. After about a week the position of a low orbit (ISS, Hubble) is only rough, after weeks it is wrong; the data are renewed once a week. Space probes are included only from 2020 to 2035; future positions are the planned path. For Hera JPL publishes the path only some weeks ahead. Swift and TESS are missing because CelesTrak currently has no orbit data for them."
     }
   ],
   "planned": [

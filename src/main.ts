@@ -5,6 +5,8 @@ import bodies from './data/bodies.json';
 import hypothetical from './data/hypothetical.json';
 import type { BodiesFile, BodyData, StarsFile } from './data/types';
 import { catchAll, checkWebGl, loadJson } from './errors';
+import { type CometsFile, cometBodies } from './astro/comets';
+import { Belt, type BeltFile } from './astro/belt';
 import { lagrangeBodies } from './astro/lagrange';
 import { lang, setLang } from './i18n';
 import { parseHash, Ui } from './ui';
@@ -90,6 +92,26 @@ function main() {
         app.setFocus(t, true);
         applyQuery(app); // dist/yaw/pitch from the address still count for a target that came later
       }
+    });
+
+  // Comets and interstellar visitors (scripts/build-comets.mjs).
+  loadJson<CometsFile>(`${import.meta.env.BASE_URL}data/comets.json`, 'comets')
+    .then(data => {
+      if (!data) return;
+      system.add(cometBodies(data));
+      app.addComets();
+      ui.renderTree();
+      const t = parseHash(app);
+      if (t && t.type === 'body' && t.body.comet) {
+        app.setFocus(t, true);
+        applyQuery(app);
+      }
+    });
+
+  // The cloud of asteroids (scripts/build-belt.mjs).
+  loadJson<BeltFile>(`${import.meta.env.BASE_URL}data/belt.json`, 'belt')
+    .then(data => {
+      if (data) app.setBelt(new Belt(data, system.get('jupiter')!.orbit!));
     });
 
   // Rovers on Mars (scripts/build-rovers.mjs) with their driven paths.

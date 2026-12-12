@@ -4,18 +4,25 @@ import {
   ACESFilmicToneMapping, AmbientLight, BufferAttribute, BufferGeometry, Line, LineBasicMaterial, PerspectiveCamera, PointLight, Scene, SRGBColorSpace, Vector3, WebGLRenderer,
 } from 'three';
 import { exoPosition, planetRadius, starPosKm } from '../astro/exo';
-import { AU_KM, LY_KM, PC_LY, type V3, add, eclipticFromEquatorial, equatorialDirection, length, scale, sub } from '../astro/math';
+import { AU_KM, LY_KM, PC_LY, type V3, add, cross, eclipticFromEquatorial, equatorialDirection, length, scale, sub } from '../astro/math';
 import { lang as currentLang, t } from '../i18n';
+import type { Belt } from '../astro/belt';
 import { apparentMagnitude } from '../astro/magnitude';
+import { cometMagnitude } from '../astro/comets';
+import { ellipse, elementsAt, pointOnEllipse, referencePlane } from '../astro/orbit';
 import { AT_LAGRANGE } from '../astro/lagrange';
+import { type SampledPath, turningAxes, turningPath } from '../astro/paths';
 import { type RoverData, surfacePoint } from '../astro/rovers';
 import { type Place, type SkyNow, altAz, artificialFromSqm, direction, observer, skyNow } from '../astro/sky';
+import { curve } from '../astro/spacecraft';
 import type { Body, SolarSystem } from '../astro/system';
-import { daysFromDate } from '../astro/time';
+import { J2000_JD, daysFromDate } from '../astro/time';
 import type { ExoplanetData, StarData } from '../data/types';
 import { arrivalDistance, bodyName, type Target, targetKey, targetPosition, targetRadius } from '../targets';
 import { MilkyWay } from './background';
 import { BodyView, TEXTURE_BASE } from './bodies';
+import { BeltView } from './belt';
+import { CometOrbit, CometTail } from './comets';
 import { relative, toThree } from './convert';
 import { OrbitCamera } from './controls';
 import { ExoSystemView } from './exosystem';
@@ -34,6 +41,8 @@ export interface Settings {
   hypothetical: boolean;
   constellations: boolean;
   spacecraft: boolean;
+  comets: boolean;
+  belt: boolean;
   lagrange: boolean;
 }
 
@@ -61,7 +70,7 @@ const COMPASS: [number, string][] = [[0, 'N'], [45, 'NE'], [90, 'E'], [135, 'SE'
 
 const KIND_LABEL_COLOR: Record<string, string> = {
   star: '#ffd27a', planet: '#cfe3ff', dwarf: '#e8cfa8', moon: '#b8b8b8', asteroid: '#c7b29a', trojan: '#c7b29a',
-  centaur: '#c7b29a', tno: '#d9c2a8', hypothetical: '#d6a8ff', spacecraft: '#7fe0ff', lagrange: '#b9f0a0',
+  centaur: '#c7b29a', tno: '#d9c2a8', hypothetical: '#d6a8ff', spacecraft: '#7fe0ff', lagrange: '#b9f0a0', comet: '#9ff0e0',
 };
 const KIND_ORBIT_COLOR: Record<string, number> = {
   planet: 0x5d8fd6, dwarf: 0xc09a6b, moon: 0x8a8a8a, asteroid: 0x8c7660, trojan: 0x8c7660, centaur: 0x8c7660, tno: 0x9c8a74,
@@ -104,8 +113,11 @@ export class App {
   private focalPx = 1;
   private listeners: { focus: ((t: Target) => void)[] } = { focus: [] };
   private roverTracks: Line[] = [];
-  /** Paths of spacecraft at a small body (Hera at Didymos). */
-  private nearPaths = new Map<Body, PathLine>();
+  /** Paths of spacecraft, and those around Sun–Earth L1 and L2 in the frame that turns with the Earth. */
+  private paths = new Map<string, PathLine>();
+  private comets: { body: Body; orbit: CometOrbit; tail: CometTail }[] = [];
+  private belt: BeltView | null = null;
+  private turningPaths = new Map<Body, SampledPath>();
   /** Day the satellite elements were fetched (ISO date), once loaded. */
   spacecraftFetched = '';
   /** Set while looking from the ground. */
@@ -123,18 +135,13 @@ export class App {
     container.appendChild(this.renderer.domElement);
     this.controls = new OrbitCamera(this.camera, this.renderer.domElement);
     this.labels = new Labels(labelCanvas);
-    this.settings = { orbits: true, labels: true, moons: true, small: true, stars: true, milkyWay: true, hypothetical: true, constellations: true, spacecraft: true, lagrange: false,
+    this.settings = { orbits: true, labels: true, moons: true, small: true, stars: true, milkyWay: true, hypothetical: true, constellations: true, spacecraft: true, comets: true, belt: true, lagrange: false,
       ...JSON.parse(localStorage.getItem('settings') ?? '{}') };
 
     this.scene.add(this.sunLight, new AmbientLight(0xffffff, 0.015));
     this.milkyWay = new MilkyWay(`${TEXTURE_BASE}milky-way-small.jpg`);
     this.scene.add(this.milkyWay.mesh);
-    for (const b of system.bodies) {
-      if (b.radius == null && b.kind !== 'star') continue;
-      const v = new BodyView(b, this.renderer);
-      this.bodyViews.push(v);
-      this.scene.add(v.group);
-    }
+    this.addSpheres(system.bodies);
     for (const b of system.bodies) {
       if (!b.orbit) continue;
       const line = new OrbitLine(KIND_ORBIT_COLOR[b.kind] ?? 0x888888);
@@ -159,6 +166,61 @@ export class App {
     });
     window.addEventListener('resize', () => this.resize());
     this.resize();
+  }
+
+  private addSpheres(bodies: Body[]) {
+    for (const b of bodies) {
+      if (b.radius == null && b.kind !== 'star') continue;
+      const v = new BodyView(b, this.renderer);
+      this.bodyViews.push(v);
+      this.scene.add(v.group);
+    }
+  }
+
+  /** Nuclei, orbits and tails of the comets (loaded after the start). */
+  addComets() {
+    const comets = this.system.bodies.filter(b => b.comet);
+    this.addSpheres(comets);
+    for (const body of comets) {
+      const orbit = new CometOrbit(0x3f9c90), tail = new CometTail(body);
+      this.comets.push({ body, orbit, tail });
+      this.scene.add(orbit.line, tail.points);
+    }
+  }
+
+  /** The cloud of asteroids (loaded after the start). */
+  setBelt(belt: Belt) {
+    this.belt = new BeltView(belt);
+    this.scene.add(this.belt.points);
+  }
+
+  private updateBelt() {
+    // A map of the whole region: gone when close to something, thinner from far away, where the points crowd.
+    const au = this.controls.distance / AU_KM;
+    const near = Math.min(1, Math.max(0, Math.log10(au / 0.2)));
+    const far = Math.min(1, (12 / au) ** 0.8);
+    this.belt?.update(this.days, this.origin, 2 * this.renderer.getPixelRatio(), this.settings.belt ? 0.5 * near * far : 0);
+  }
+
+  private cometMagnitude(b: Body, from: V3): number | null {
+    const orbit = this.system.get('earth')!.orbit!;
+    return cometMagnitude(b.comet!, this.days, from, days => {
+      const el = ellipse(elementsAt(orbit, days), referencePlane(orbit, undefined));
+      return pointOnEllipse(el, el.E);
+    });
+  }
+
+  private updateComets() {
+    const chosen = this.focus.type === 'body' ? this.focus.body : null;
+    for (const { body, orbit, tail } of this.comets) {
+      const pos = this.system.pos[body.index];
+      const shown = this.bodyShown(body);
+      tail.update(this.days, pos, this.origin, this.focalPx * this.renderer.getPixelRatio(), shown);
+      orbit.line.visible = false;
+      // Unchosen: only a hint, and only when looking at the planets' region or farther.
+      const strength = body === chosen ? 0.8 : 0.12 * this.zoomFit(4 * AU_KM);
+      if (shown && this.settings.orbits && strength > 0.01) orbit.update(body.comet!.conicAt(this.days), pos, this.origin, strength);
+    }
   }
 
   onFocus(f: (t: Target) => void) {
@@ -281,6 +343,12 @@ export class App {
     this.milkyWay.setBrightness(0.9 * Math.min(1, Math.max(0, (lim - 4.8) / 1.4)));
     this.milkyWay.mesh.visible = this.settings.milkyWay && this.milkyWay.loaded;
     this.milkyWay.update(this.camera.position, 1e19);
+    // Comets bright enough for the eye, with their tails; the tail fades with what the sky leaves of it.
+    for (const { body, tail } of this.comets) {
+      const m = this.cometMagnitude(body, this.origin);
+      const seen = m == null ? 0 : Math.min(1, Math.max(0, (lim - m) / 5));
+      tail.update(this.days, this.system.pos[body.index], this.origin, this.focalPx * this.renderer.getPixelRatio(), this.bodyShown(body) && seen > 0, seen);
+    }
     this.skyView?.place(this.camera.position, 1e18);
     this.skyView?.setVisible(true, this.settings.constellations);
     this.renderer.render(this.scene, this.camera);
@@ -333,6 +401,14 @@ export class App {
       const disk = viewByBody.get(b)?.pixels ?? 0;
       items.push({ x: s.x, y: s.y, text: bodyName(b), color: KIND_LABEL_COLOR[b.kind] ?? '#ccc', priority: 800 - m,
         target: { type: 'body', body: b }, dot: disk < 2.5, disk: Math.min(disk, 4000) });
+    }
+    for (const { body: b } of this.comets) {
+      const p = this.system.pos[b.index];
+      const { alt, az } = altAz(o, sub(p, o.pos));
+      const m = this.cometMagnitude(b, o.pos);
+      if (alt < 0 || m == null || !sv || m > sv.limitAt(Math.max(alt, 0.1), az) || !this.bodyShown(b)) continue;
+      const s = this.screen(p, sp);
+      if (s) items.push({ x: s.x, y: s.y, text: bodyName(b), color: KIND_LABEL_COLOR.comet, priority: 790 - m, target: { type: 'body', body: b }, dot: true, disk: 0 });
     }
     if (this.settings.spacecraft && this.skyStats && this.skyStats.now.sun.alt < -4) {
       const earth = this.system.pos[this.system.get('earth')!.index];
@@ -412,6 +488,14 @@ export class App {
       if (instant) this.controls.setAngles(yaw, pitch);
       else this.controls.turnTo(yaw, pitch);
     }
+    if (t.type === 'body' && t.body.comet && this.system.known(t.body)) {
+      // A comet: look down on the plane of its orbit, where the tail's curve lies.
+      const { P, Q } = t.body.comet.conicAt(this.days);
+      const n = cross(P, Q), side = n[2] < 0 ? -1 : 1;
+      const yaw = Math.atan2(side * n[1], side * n[0]), pitch = Math.min(1.45, Math.asin(Math.min(1, side * n[2])));
+      if (instant) this.controls.setAngles(yaw, pitch);
+      else this.controls.turnTo(yaw, pitch);
+    }
     if (instant) {
       this.flight = null;
       this.controls.minDistance = targetRadius(t) * 1.03;
@@ -457,6 +541,8 @@ export class App {
     this.system.update(this.days);
     for (const l of this.roverTracks) l.visible = this.settings.spacecraft;
     if (this.sky) {
+      for (const c of this.comets) c.orbit.line.visible = false;
+      if (this.belt) this.belt.points.visible = false;
       this.skyFrame(dt);
       return;
     }
@@ -488,7 +574,9 @@ export class App {
     this.sunLight.position.copy(sunRel);
     for (const v of this.bodyViews) v.update(this.system, this.origin, this.camera, this.focalPx, sunRel);
     this.updateOrbits();
-    this.updateNearPaths();
+    this.updatePaths();
+    this.updateComets();
+    this.updateBelt();
     this.updateExo();
     const camDist = this.controls.distance;
     if (this.starField) {
@@ -571,6 +659,7 @@ export class App {
     if (SMALL.has(b.kind) && !this.settings.small) return false;
     if (b.kind === 'hypothetical' && !this.settings.hypothetical) return false;
     if (b.kind === 'spacecraft' && !this.settings.spacecraft) return false;
+    if (b.kind === 'comet' && !this.settings.comets) return false;
     // Lagrange points: those of the chosen body always, all of the Sun and the planets with the switch.
     if (b.lagrange && b.lagrange.of !== this.lagrangePair() && !(this.settings.lagrange && b.parent === 'sun' && this.system.get(b.lagrange.of)!.kind === 'planet')) return false;
     return this.system.known(b);
@@ -612,21 +701,46 @@ export class App {
     }
   }
 
-  private updateNearPaths() {
+  private pathLine(key: string, samples: number): PathLine {
+    let line = this.paths.get(key);
+    if (!line) {
+      line = new PathLine(KIND_LABEL_COLOR.spacecraft, samples);
+      this.paths.set(key, line);
+      this.scene.add(line.line);
+    }
+    return line;
+  }
+
+  private updatePaths() {
+    for (const l of this.paths.values()) l.hide();
+    if (!this.settings.orbits) return;
+    const { pos, rel } = this.system;
+    // At a small body (Hera at Didymos): two weeks back, one ahead.
     for (const b of this.system.bodies) {
       const near = b.craft?.near;
-      if (!near) continue;
-      let line = this.nearPaths.get(b);
-      if (!line) {
-        line = new PathLine(KIND_LABEL_COLOR.spacecraft);
-        this.nearPaths.set(b, line);
-        this.scene.add(line.line);
-      }
-      const center = this.system.pos[b.parentBody!.index];
-      const px = (length(this.system.rel[b.index]) / this.distanceFromCamera(center)) * this.focalPx;
-      if (this.settings.orbits && this.bodyShown(b) && near.at(this.days) && px > 14) line.update(near, this.days, center, this.origin);
-      else line.hide();
+      if (!near?.at(this.days) || !this.bodyShown(b)) continue;
+      const center = pos[b.parentBody!.index];
+      const px = (length(rel[b.index]) / this.distanceFromCamera(center)) * this.focalPx;
+      if (px > 14) this.pathLine(b.id + '-near', near.xyz.length / 3).update(near, this.days - 14, this.days + 7, this.days, pos[b.index], center, this.origin);
     }
+    // The chosen probe or telescope: its whole path around the Sun, or (at Sun–Earth L1 and L2) half a year around the point.
+    const b = this.focus.type === 'body' ? this.focus.body : null;
+    const path = b?.craft?.path;
+    if (!b || !path || !this.bodyShown(b)) return;
+    const { near, centre } = b.craft!;
+    if (centre === 'sun') {
+      const there = near && this.days >= near.from; // arrived: the way there ends where the near path starts
+      this.pathLine(b.id, path.xyz.length / 3).update(path, path.from, near?.from ?? path.to, this.days, there ? null : pos[b.index], pos[this.system.get('sun')!.index], this.origin);
+      return;
+    }
+    const earth = this.system.get('earth')!;
+    let turning = this.turningPaths.get(b);
+    if (!turning) {
+      turning = curve({ jd0: path.from + J2000_JD, step: path.step, xyz: turningPath(path.xyz, path.from, path.step, earth.orbit!) });
+      this.turningPaths.set(b, turning);
+    }
+    this.pathLine(b.id, path.xyz.length / 3).update(turning, this.days - 183, this.days + 60, this.days, pos[b.index], pos[earth.index], this.origin,
+      turningAxes(earth.orbit!, this.days));
   }
 
   private activeHost(): StarData | null {
@@ -686,6 +800,7 @@ export class App {
       const isFocus = this.focus.type === 'body' && this.focus.body === b;
       if (b.parentBody && !chain.has(b)) {
         if (b.orbit && this.zoomFit(b.orbit.a) < 0.3) continue;
+        if (b.comet && this.zoomFit(length(this.system.pos[b.index])) < 0.3) continue;
         // A Lagrange point belongs to its planet: hide it while it sits on the planet on screen.
         const anchor = b.lagrange ? this.system.get(b.lagrange.of)! : b.parentBody;
         const p = this.screen(this.system.pos[anchor.index], pp);

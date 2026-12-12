@@ -103,6 +103,12 @@ export class Ui {
     tree.append(section(t('tree.asteroids'), top.filter(b => ['asteroid', 'trojan', 'centaur'].includes(b.kind))
       .sort((a, b) => (a.number ?? 1e9) - (b.number ?? 1e9)).map(withMoons)));
     tree.append(section(t('tree.tnos'), top.filter(b => b.kind === 'tno').map(withMoons)));
+    const comets = app.system.bodies.filter(b => b.comet);
+    if (comets.length) {
+      tree.append(section(t('tree.comets'), [
+        el('div', { class: 'subhead' }, t('tree.interstellar')), ...comets.filter(b => b.comet!.interstellar).map(body),
+        el('div', { class: 'subhead' }, t('tree.ownComets')), ...comets.filter(b => !b.comet!.interstellar).map(body)]));
+    }
     tree.append(section(t('tree.hypothetical'), top.filter(b => b.kind === 'hypothetical').map(body)));
     const pairs = app.system.bodies.filter(isMainPair);
     tree.append(section(t('tree.lagrange'), pairs.map(of => {
@@ -141,7 +147,7 @@ export class Ui {
   private renderSwitches() {
     const box = $('switches');
     box.replaceChildren();
-    for (const key of ['orbits', 'labels', 'moons', 'small', 'stars', 'milkyWay', 'hypothetical', 'constellations', 'spacecraft', 'lagrange'] as (keyof Settings)[]) {
+    for (const key of ['orbits', 'labels', 'moons', 'small', 'stars', 'milkyWay', 'hypothetical', 'constellations', 'spacecraft', 'comets', 'belt', 'lagrange'] as (keyof Settings)[]) {
       const input = el('input', { type: 'checkbox' }) as HTMLInputElement;
       input.checked = this.app.settings[key];
       input.addEventListener('change', () => {
@@ -333,6 +339,7 @@ export class Ui {
     if (b.kind === 'moon' && b.parentBody) return t('moonOf', { name: bodyName(b.parentBody) });
     if (b.craft) return t(`craft.kind.${b.craft.kind}`);
     if (b.lagrange) return t('kind.lagrange');
+    if (b.comet?.interstellar) return t('kind.interstellar');
     return t(`kind.${b.kind}`);
   }
 
@@ -363,11 +370,17 @@ export class Ui {
     if (b.craft?.epoch) return [t('craft.noteSgp4')];
     if (b.craft) {
       const source = t('craft.noteHorizons', { from: dateText(b.craft.from!), to: dateText(b.craft.to!) });
-      return b.id === 'sc-91' ? [t('craft.noteHera'), source, t('craft.noteNear', { name: bodyName(b.parentBody!), from: dateText(b.craft.near!.from) })] : [source];
+      const line = t(b.craft.centre === 'earth' ? (AT_LAGRANGE[b.id] === 'earth-l1' ? 'craft.notePathL1' : 'craft.notePathL2') : 'craft.notePath');
+      return b.id === 'sc-91' ? [t('craft.noteHera'), source, t('craft.noteNear', { name: bodyName(b.parentBody!), from: dateText(b.craft.near!.from) })] : [line, source];
     }
     if (b.radius == null) out.push(t('note.noSize'));
     else if (!b.texture && b.kind !== 'star') out.push(t('note.noTexture'));
     if (b.kind === 'moon') out.push(t('note.meanElements'));
+    if (b.comet) {
+      if (b.comet.interstellar) out.push(t('comet.noteInterstellar'));
+      out.push(t('comet.noteOrbit'));
+      if (b.comet.m1 != null) out.push(t('comet.noteTail'));
+    }
     return out;
   }
 
@@ -426,7 +439,7 @@ export class Ui {
         return rows;
       }
       if (b.number) rows.push([t('fact.number'), String(b.number)]);
-      if (b.designation && b.designation !== b.name) rows.push([t('fact.designation'), b.designation]);
+      if (b.designation && b.designation !== b.name) rows.push([t(b.comet ? 'comet.designation' : 'fact.designation'), b.designation]);
       if (b.radiusEq && b.radiusPolar && Math.abs(b.radiusEq - b.radiusPolar) > Math.min(1, 0.05 * b.radiusEq)) {
         rows.push([t('fact.radiusEqPol'), `${fmt(b.radiusEq)} / ${fmt(b.radiusPolar)} km`]);
       } else {
@@ -437,6 +450,17 @@ export class Ui {
         const kg = b.gm / G;
         const earths = kg / EARTH_MASS;
         rows.push([t('fact.mass'), `${fmtSci(kg)} kg${earths > 1e-6 ? ` (${fmt(earths)} ${t('earthMasses')})` : ''}`]);
+      }
+      if (b.comet) {
+        const c = b.comet.conicAt(app.days);
+        rows.push([t('comet.q'), `${fmt(c.q / AU_KM)} ${t('au')}`], [t('fact.e'), fmt(c.e, 4)]);
+        const inc = Math.acos(c.P[0] * c.Q[1] - c.P[1] * c.Q[0]) * 180 / Math.PI;
+        rows.push([t('fact.i'), `${fmtDeg(inc)}°${inc > 90 ? ' (' + t('fact.retrograde') + ')' : ''}`]);
+        if (c.e < 0.998) rows.push([t('fact.period'), fmtDuration(365.25 * (c.q / AU_KM / (1 - c.e)) ** 1.5)]);
+        // The orbit then, not today's: until then the planets still shift it a little.
+        rows.push([t('comet.tp'), dateText(b.comet.conicAt(c.tp).tp)]);
+        const v = length(sub(b.comet.position(app.days + 0.02), b.comet.position(app.days - 0.02))) / (0.04 * 86400);
+        rows.push([t('comet.speed'), `${fmt(v)} km/s`]);
       }
       const o = b.orbit;
       if (o && b.parentBody) {

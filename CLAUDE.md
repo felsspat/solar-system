@@ -63,11 +63,17 @@ pictures of the article (REST `page/media-list`).
   `gp.php?CATNR=…&FORMAT=csv`, **one request per satellite and update**; CelesTrak blocks repeated downloads (403) and
   firewalls the IP after 50 errors – do not ask again after an error) and probes/telescopes far out (JPL Horizons,
   vectors 2020–2035). The list is by hand in the script (NORAD number, expected name, kind, Wikipedia title, display
-  name). Orbit data go stale within weeks: renew with `--fresh` before publishing.
+  name). Orbit data go stale within weeks: renewed every week, see below. What cannot be
+  fetched keeps its old data (exit code 2); after two CelesTrak errors in a row it asks for nothing more.
 - `node scripts/build-rovers.mjs [--fresh]` → `public/data/rovers.json`: Curiosity and Perseverance (current place,
   sol, distance and driven path from NASA's MMGIS mission maps, `mars.nasa.gov/mmgis-maps/{MSL,M20}/Layers/json/…`),
   Ingenuity (last stop and flight paths, same source), the rovers that ended (last place from Wikidata P625 on Mars,
   only if Wikidata has exactly one). Mission dates by hand in the script. Paths thinned to one point per 30 m.
+
+- **Weekly refresh:** `.github/workflows/refresh-data.yml` (Mondays, or "Run workflow") runs `build-satellites` and
+  `build-rovers` with `--fresh`, then the tests, commits the two files to `main` as github-actions[bot] and publishes
+  through `pages.yml`. So `git pull` before working. Tests must not depend on the data's day. Failed sources mark the run
+  as failed after publishing the rest.
 
 ## Spacecraft and rovers
 
@@ -75,8 +81,10 @@ pictures of the article (REST `page/media-list`).
   (satellite.js, JS part only; `worker.format = 'es'` in vite.config because of its WASM worker) → Earth-fixed via GMST
   → our IAU Earth; probes Catmull–Rom between Horizons points. A probe that stays at a small
   body (`near`: Hera at Didymos) has that body as parent and a second path relative to it every 2 h; `PathLine` draws
-  14 days back, 7 ahead, and choosing it looks from the Sun. Hera's data end 2027-01-11: renew from Horizons (the file
-  grows there). Outside the data NaN → `system.known(b)` false.
+  14 days back, 7 ahead, and choosing it looks from the Sun. JPL publishes Hera's path only some weeks ahead; the
+  weekly refresh extends it. Outside the data NaN → `system.known(b)` false.
+  `src/astro/paths.ts`: the chosen probe shows its whole path around the Sun; those at Sun–Earth L2 show it in the frame
+  that turns with the Earth (else no loop is seen). Tests: `tests/paths.test.ts`.
   Added after start with `system.add` (positions NaN until the next `update`). Tests: `tests/spacecraft.test.ts`.
 - `src/astro/rovers.ts`: rovers are `spacecraft` with `craft.rover`, parent `mars`; place = planetocentric lat/east
   lon on Mars' ellipsoid in its IAU frame, unknown before landing. Paths are `Line`s inside the Mars `BodyView.spin`
@@ -89,6 +97,24 @@ pictures of the article (REST `page/media-list`).
   are known. Shown for the chosen body always (also when one of its points, or what is there, is chosen); the switch
   `lagrange` (off by default) shows those of all planets with the Sun. Earth, Jupiter and the Moon have texts of their own.
   Checked: Webb, Hektor, Saturn's trojan moons (`tests/lagrange.test.ts`).
+
+## Cloud of asteroids
+
+- `node scripts/build-belt.mjs [--fresh]` → `public/data/belt.json` (13 560: main belt and Jupiter trojans with H < 13.5, without
+  the named bodies) and `tests/belt-check.json` (Horizons). `src/astro/belt.ts` gives the mean anomalies, the vertex shader in
+  `src/view/belt.ts` solves Kepler. Trojans swing harmonically around L4/L5 (on fixed orbits the clouds would drift apart
+  within decades). Own switch `belt`.
+
+## Comets
+
+- `node scripts/build-comets.mjs [--fresh]` → `public/data/comets.json` (25, with 1I/2I/3I; list by hand in the script) and
+  `tests/comets-check.json` (Horizons positions the tests compare with). One osculating element set per year 1980–2070,
+  `src/astro/comets.ts` blends the positions of neighbouring sets (one fixed set would drift off after a pass of
+  Jupiter). `src/astro/conic.ts`: open and closed orbits by q, e, time of perihelion.
+- Tails (`tail()`, `src/view/comets.ts`): dust after Finson–Probstein and plasma along the solar wind are computed; length
+  and brightness (`activity()`) are estimates, and the info panel says so. Own kind `comet`, own switch `comets`.
+- In the sky from the ground comets brighter than the limit appear with label and tail. JPL's M1/K1 make great comets 2–6 mag
+  too faint, so `SEEN` in the script anchors them to an observed magnitude (`cometMagnitude()`).
 
 ## Error messages
 

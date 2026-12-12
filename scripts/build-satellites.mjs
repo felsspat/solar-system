@@ -2,6 +2,9 @@
 // probes and telescopes far out (positions sampled once from JPL Horizons). → public/data/spacecraft.json
 //   node scripts/build-satellites.mjs [--fresh]       (--fresh: new elements; Earth orbits go stale within weeks)
 // CelesTrak asks for one download per update (every 2 hours) and no more: this script, not the page, fetches.
+// Runs every week on GitHub (.github/workflows/refresh-data.yml). What cannot be fetched keeps its old data; the file is
+// written all the same, and the exit code is 2, so the run shows up as failed.
+import fs from 'node:fs';
 import path from 'node:path';
 import { csv, findArticles, get, horizonsRows, horizonsUrl, ROOT, wikiLink, writeJson } from './lib.mjs';
 
@@ -48,28 +51,59 @@ const DEEP = [
   ['-170', 'James Webb Space Telescope', 'telescope', 'James Webb Space Telescope', 'earth'],
   ['-680', 'Euclid', 'telescope', 'Euclid (spacecraft)', 'earth'],
   ['-211', 'Nancy Grace Roman Space Telescope', 'telescope', 'Nancy Grace Roman Space Telescope', 'earth'],
+  // At Sun–Earth L1, before the Earth: watching the Sun and the solar wind.
+  ['-21', 'SOHO', 'probe', 'Solar and Heliospheric Observatory', 'earth'],
+  ['-92', 'ACE', 'probe', 'Advanced Composition Explorer', 'earth'],
+  ['-8', 'Wind', 'probe', 'Wind (spacecraft)', 'earth'],
+  ['-78', 'DSCOVR', 'probe', 'Deep Space Climate Observatory', 'earth'],
+  ['-156', 'Aditya-L1', 'probe', 'Aditya-L1', 'earth'],
+  ['-43', 'IMAP', 'probe', 'Interstellar Mapping and Acceleration Probe', 'earth'],
+  ['-231', 'SWFO-L1', 'probe', 'Space Weather Follow On-Lagrange 1', 'earth'],
 ];
 const FROM = '2020-01-01', TO = '2036-01-01';
 
+const file = path.join(ROOT, 'public/data/spacecraft.json');
+const before = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : { fetched: null, earth: [], deep: [] };
+const old = new Map([...before.earth, ...before.deep].map(x => [x.id, x]));
+const kept = [];
+/** Keeps the data of the last run for something that could not be fetched now. */
+function keepOld(list, id, name, why) {
+  console.warn(`${old.has(id) ? 'keeping the old data of' : 'no data for'} ${name}: ${why}`);
+  kept.push(name);
+  if (old.has(id)) list.push(old.get(id));
+}
+
 // ---------- around the Earth ----------
 const earth = [];
+let errors = 0;
 for (const [catnr, expect, kind, wiki, stdMag, name] of EARTH) {
+  const id = `sat-${catnr}`;
+  // CelesTrak blocks addresses after many errors: after two in a row ask for nothing more.
+  if (errors >= 2) {
+    keepOld(earth, id, name, 'not asked after errors');
+    continue;
+  }
   let text;
   try {
     text = await get(`https://celestrak.org/NORAD/elements/gp.php?CATNR=${catnr}&FORMAT=csv`, `gp_${catnr}.csv`);
+    errors = 0;
   } catch (e) {
-    // No current elements (e.g. re-entered). Do not ask again: CelesTrak blocks addresses after many errors.
-    console.warn(`skip ${catnr} (${expect}): ${e.message}`);
+    // 404: no current elements (e.g. re-entered), so it is left out. Anything else: CelesTrak is not reachable.
+    if (e.message.startsWith('404')) console.warn(`skip ${name}: ${e.message}`);
+    else {
+      errors++;
+      keepOld(earth, id, name, e.message);
+    }
     continue;
   }
   const [row] = csv(text);
   if (!row || !row.OBJECT_NAME?.startsWith(expect)) {
-    console.warn(`skip ${catnr}: expected ${expect}, got ${row?.OBJECT_NAME ?? text.slice(0, 80)}`);
+    keepOld(earth, id, name, `expected ${expect}, got ${row?.OBJECT_NAME ?? text.slice(0, 80)}`);
     continue;
   }
   const num = k => +row[k];
   earth.push({
-    id: `sat-${catnr}`, name, kind, norad: catnr, wikiTitle: wiki, stdMag,
+    id, name, kind, norad: catnr, wikiTitle: wiki, stdMag,
     // OMM mean elements as CelesTrak gives them (TEME, for SGP4).
     omm: {
       OBJECT_NAME: row.OBJECT_NAME, OBJECT_ID: row.OBJECT_ID, EPOCH: row.EPOCH, MEAN_MOTION: num('MEAN_MOTION'),
@@ -85,49 +119,60 @@ for (const [catnr, expect, kind, wiki, stdMag, name] of EARTH) {
 const deep = [];
 for (const [id, name, kind, wiki, centre, at] of DEEP) {
   const center = centre === 'sun' ? '500@10' : '500@399';
-  const step = id === '-96' ? '6 h' : '2 d';
-  let start = FROM, stop = TO, text = '';
-  for (let attempt = 0; attempt < 3; attempt++) {
-    text = await get(horizonsUrl(id, center, start, stop, step), `hz_${id}_${start}_${stop}.txt`);
-    // Out of the spacecraft's ephemeris: Horizons names the span it has; ask again within it.
-    const before = text.match(/prior to A\.D\. (\d{4}-[A-Z]{3}-\d{2})/i), after = text.match(/after A\.D\. (\d{4}-[A-Z]{3}-\d{2})/i);
-    if (!before && !after) break;
-    const iso = s => new Date(s.replace(/-([A-Z]{3})-/i, ' $1 ') + ' UTC').toISOString().slice(0, 10);
-    const next = d => new Date(Date.parse(d) + 2 * 86400000).toISOString().slice(0, 10);
-    const prev = d => new Date(Date.parse(d) - 2 * 86400000).toISOString().slice(0, 10);
-    if (before) start = next(iso(before[1]));
-    if (after) stop = prev(iso(after[1]));
+  try {
+    deep.push(await probe());
+  } catch (e) {
+    keepOld(deep, `sc${id}`, name, e.message);
   }
-  const rows = horizonsRows(text);
-  if (!rows) {
-    console.warn(`skip ${name}: ${text.slice(0, 300).replace(/\s+/g, ' ')}`);
-    continue;
-  }
-  const jd0 = +rows[0][0];
-  const dt = rows.length > 1 ? +rows[1][0] - jd0 : 1;
-  const xyz = rows.flatMap(r => [Math.round(+r[2]), Math.round(+r[3]), Math.round(+r[4])]);
-  deep.push({ id: `sc${id}`, name, kind, horizons: id, wikiTitle: wiki, centre, jd0, step: +dt.toFixed(6), xyz });
-  if (at) {
-    const near = horizonsRows(await get(horizonsUrl(id, at.center, at.from, stop, at.step), `hz_${id}_near_${at.from}_${stop}.txt`));
-    if (!near) throw new Error(`no path of ${name} near ${at.body}`);
-    const days = +near[1][0] - +near[0][0];
-    // To the metre: the distances are a few dozen km.
-    deep.at(-1).near = { body: at.body, jd0: +near[0][0], step: +days.toFixed(9), xyz: near.flatMap(r => [2, 3, 4].map(k => +(+r[k]).toFixed(3))) };
+  async function probe() {
+    const step = id === '-96' ? '6 h' : '2 d';
+    let start = FROM, stop = TO, text = '';
+    for (let attempt = 0; attempt < 3; attempt++) {
+      text = await get(horizonsUrl(id, center, start, stop, step), `hz_${id}_${start}_${stop}.txt`);
+      // Out of the spacecraft's ephemeris: Horizons names the span it has; ask again within it.
+      const before = text.match(/prior to A\.D\. (\d{4}-[A-Z]{3}-\d{2})/i), after = text.match(/after A\.D\. (\d{4}-[A-Z]{3}-\d{2})/i);
+      if (!before && !after) break;
+      const iso = s => new Date(s.replace(/-([A-Z]{3})-/i, ' $1 ') + ' UTC').toISOString().slice(0, 10);
+      const next = d => new Date(Date.parse(d) + 2 * 86400000).toISOString().slice(0, 10);
+      const prev = d => new Date(Date.parse(d) - 2 * 86400000).toISOString().slice(0, 10);
+      if (before) start = next(iso(before[1]));
+      if (after) stop = prev(iso(after[1]));
+    }
+    const rows = horizonsRows(text);
+    if (!rows) throw new Error(text.slice(0, 300).replace(/\s+/g, ' '));
+    const jd0 = +rows[0][0];
+    const dt = rows.length > 1 ? +rows[1][0] - jd0 : 1;
+    const xyz = rows.flatMap(r => [Math.round(+r[2]), Math.round(+r[3]), Math.round(+r[4])]);
+    const out = { id: `sc${id}`, name, kind, horizons: id, wikiTitle: wiki, centre, jd0, step: +dt.toFixed(6), xyz };
+    if (at) {
+      const near = horizonsRows(await get(horizonsUrl(id, at.center, at.from, stop, at.step), `hz_${id}_near_${at.from}_${stop}.txt`));
+      if (!near) throw new Error(`no path of ${name} near ${at.body}`);
+      const days = +near[1][0] - +near[0][0];
+      // To the metre: the distances are a few dozen km.
+      out.near = { body: at.body, jd0: +near[0][0], step: +days.toFixed(9), xyz: near.flatMap(r => [2, 3, 4].map(k => +(+r[k]).toFixed(3))) };
+    }
+    return out;
   }
 }
 
-// ---------- Wikipedia ----------
+// ---------- Wikipedia (only for what is new: articles rarely move) ----------
 const all = [...earth, ...deep];
-const hits = await findArticles(all, x => [x.wikiTitle], 1);
-for (const x of all) {
+for (const x of all) x.wiki ??= old.get(x.id)?.wiki;
+const ask = all.filter(x => !x.wiki);
+const hits = ask.length ? await findArticles(ask, x => [x.wikiTitle], 1) : new Map();
+for (const x of ask) {
   const hit = hits.get(x);
   if (hit) x.wiki = wikiLink(hit);
   else console.warn('no Wikipedia article for', x.name);
-  delete x.wikiTitle;
 }
+for (const x of all) delete x.wikiTitle;
 
-const file = path.join(ROOT, 'public/data/spacecraft.json');
-const fetched = new Date().toISOString().slice(0, 10);
+// Day of the satellites' elements; unchanged when none could be fetched.
+const fetched = earth.some(x => !kept.includes(x.name)) ? new Date().toISOString().slice(0, 10) : before.fetched;
 writeJson(file, { fetched, earth, deep }, 'id');
 console.log(`wrote ${earth.length} Earth satellites (elements of ${fetched}) and ${deep.length} probes/telescopes: ` +
   deep.map(d => `${d.name} ${(d.xyz.length / 3)} points`).join(', '));
+if (kept.length) {
+  console.warn(`old data kept or missing for ${kept.length}: ${kept.join(', ')}`);
+  process.exitCode = 2;
+}

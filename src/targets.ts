@@ -1,5 +1,6 @@
 // Everything the camera can fly to: a body of the solar system, a star, or an exoplanet.
 import { exoPosition, planetRadius, semiMajorAxisAu, starPosKm, SUN_RADIUS_KM } from './astro/exo';
+import { activity } from './astro/comets';
 import { AU_KM, type V3, length, sub } from './astro/math';
 import type { Body, SolarSystem } from './astro/system';
 import type { ExoplanetData, StarData } from './data/types';
@@ -54,6 +55,16 @@ export function arrivalDistance(t: Target, system: SolarSystem, days: number): n
   }
   // At a small body: its path there (tens of km) in view.
   if (t.type === 'body' && t.body.craft?.near?.at(days)) return Math.max(5, length(system.rel[t.body.index]) * 4);
+  // A comet with a tail: the tail in view; one far out: its place among the planets' orbits.
+  if (t.type === 'body' && t.body.comet) {
+    const r = length(system.pos[t.body.index]);
+    return activity(t.body.comet, r) > 0.05 ? 1.8e8 : r * 1.6;
+  }
+  // Around the Sun: far enough back to see the path with the planets' orbits. At Sun–Earth L1 or L2: with the Earth.
+  const path = t.type === 'body' ? t.body.craft?.path : undefined;
+  if (t.type === 'body' && path && system.known(t.body)) {
+    return t.body.craft!.centre === 'earth' ? 4.5e6 : Math.max(3 * AU_KM, length(system.pos[t.body.index]) * 1.6);
+  }
   if (t.type === 'body' && t.body.kind === 'spacecraft') return t.body.parent === 'earth' ? 9000 : t.body.parent === 'mars' ? 250 : 2e7;
   return targetRadius(t) * 4;
 }

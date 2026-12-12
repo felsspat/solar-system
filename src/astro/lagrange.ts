@@ -70,7 +70,9 @@ export const isMainPair = (b: { kind: string; id: string }) => b.kind === 'plane
 
 /** Spacecraft and moons in our data that stay at a Lagrange point. */
 export const AT_LAGRANGE: Record<string, string> = {
-  'sc-170': 'earth-l2', 'sc-680': 'earth-l2', 'sc-211': 'earth-l2', hektor: 'jupiter-l4',
+  'sc-170': 'earth-l2', 'sc-680': 'earth-l2', 'sc-211': 'earth-l2',
+  'sc-21': 'earth-l1', 'sc-92': 'earth-l1', 'sc-8': 'earth-l1', 'sc-78': 'earth-l1', 'sc-156': 'earth-l1', 'sc-43': 'earth-l1', 'sc-231': 'earth-l1',
+  hektor: 'jupiter-l4',
   telesto: 'tethys-l4', calypso: 'tethys-l5', helene: 'dione-l4', polydeuces: 'dione-l5',
 };
 
