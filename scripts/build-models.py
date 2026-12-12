@@ -1,21 +1,24 @@
 """3D models of spacecraft → public/models/<name>.glb (Draco, WebP). Once by hand; the result is in git.
 
 NASA 3D Resources (github.com/nasa/NASA-3D-Resources, "free and without copyright"): ISS (D, IGOAL), Hubble (A), James Webb (B),
-Voyager (B); loaded once into .cache/models. Tiangong is built here from its published sizes (no free model was found).
+Voyager (B), Cassini–Huygens (A), Juno (A); loaded once into .cache/models. Tiangong and Orion are built here from their published sizes
+(no free models were found).
 
-Run from the project's folder:  blender -b --factory-startup -P scripts/build-models.py -- [iss hubble webb voyager tiangong]
+Run from the project's folder:  blender -b --factory-startup -P scripts/build-models.py -- [iss hubble webb voyager tiangong cassini juno orion]
 
 Every model in metres, in axes the page turns into place (src/view/models.ts). Here in Blender:
   stations: +X the way they fly, +Z away from the Earth, +Y to port (left).
-  hubble:   +Z the way it looks.   webb: −Z towards the Sun, −Y the way it looks.   voyager: +Z the way the dish points.
+  hubble:   +Z the way it looks.   webb: −Z towards the Sun, −Y the way it looks.   voyager, cassini, juno: +Z the way the dish points.
+  orion: +Z the way the capsule's tip points (away from the Sun while coasting).
 Solar wings are nodes of their own: `alpha_*` turn around the truss (Y), in them `beta_<where the cells look: pY, mY, pZ>_*` around
-their length (X).
+their length (X). `until_<date>`: shown only before that day (Huygens).
 """
 import math
 import os
 import sys
 import urllib.parse
 import urllib.request
+from types import SimpleNamespace
 
 import bmesh
 import bpy
@@ -30,6 +33,8 @@ FILES = {
     'hubble-a': 'Hubble Space Telescope (A)/Hubble Space Telescope (A).glb',
     'webb-b': 'James Webb Space Telescope (B)/James Webb Space Telescope (B).glb',
     'voyager-b': 'Voyager Probe (B)/Voyager Probe (B).glb',
+    'cassini-a': 'Cassini-Huygens (A)/Cassini-Huygens (A).glb',
+    'juno-a': 'Juno (A)/Juno (A).glb',
 }
 
 
@@ -264,9 +269,36 @@ def voyager():
     export('voyager')
 
 
-# ---------- Tiangong, built from its sizes ----------
-def tiangong():
-    """Tianhe 16.6 m long, 4.2 m wide; Wentian (starboard) and Mengtian (port) 17.9 m, 4.2 m; wings 12.6 m (Tianhe), 27 m (the two labs)."""
+def without_root(objects):
+    for o in [o for o in objects if o.name.startswith('_root')]:
+        objects.remove(o)
+        bpy.data.objects.remove(o)
+    return objects
+
+
+def cassini():
+    objects = without_root(load('cassini-a'))
+    settle(objects, Matrix())  # in metres already: the dish is 4 m wide
+    for m in list(bpy.data.materials):
+        plain(m, lambda i: 1024)
+    huygens = [o for o in objects if o.name.endswith('_h')]
+    join([o for o in objects if o not in huygens], 'body')
+    join(huygens, 'until_2004-12-25')  # set free that day, landed on Titan three weeks later
+    export('cassini')
+
+
+def juno():
+    objects = without_root(load('juno-a'))
+    settle(objects, Matrix())
+    for m in list(bpy.data.materials):
+        plain(m, lambda i: 1024)
+    join(objects, 'body')
+    export('juno')
+
+
+# ---------- built from published sizes ----------
+def kit():
+    """Tools and materials for models of our own."""
     bpy.ops.wm.read_factory_settings(use_empty=True)
     col = bpy.context.scene.collection
 
@@ -347,19 +379,20 @@ def tiangong():
         verts = [(a, b, c), (d, b, c), (d, e, c), (a, e, c), (a, b, f), (d, b, f), (d, e, f), (a, e, f)]
         return mesh('box', verts, [(0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)], mat)
 
-    def wing(start, along, across, length, width):
+    def wing(start, along, across, length, width, gap=0.18):
         """Flat wing, cells towards +Z, golden back; a mast and its box at the root."""
         s, a, c = Vector(start), Vector(along), Vector(across)
         out = []
         for side in (-1, 1):  # two blankets with the mast between them
-            lo, hi = side * 0.18, side * (width / 2)
+            lo, hi = side * gap, side * (width / 2)
             p = [s + a * 0.6 + c * lo, s + a * length + c * lo, s + a * length + c * hi, s + a * 0.6 + c * hi]
             if (p[1] - p[0]).cross(p[2] - p[1]).z < 0:
                 p = [p[0], p[3], p[2], p[1]]
             run = [((x - s).dot(a) / 4.0, (x - s).dot(c) / 4.0) for x in p]
             out.append(mesh('cells', p, [(0, 1, 2, 3)], sun, [run]))
             out.append(mesh('back', [x - Vector((0, 0, 0.03)) for x in p], [(3, 2, 1, 0)], back))
-        out.append(turned([(0, 0.11), (length, 0.11)], a, s, grey, 8))
+        if gap:
+            out.append(turned([(0, 0.11), (length, 0.11)], a, s, grey, 8))
         for at in (0.35, length):
             q, w = s + a * at, c * (width / 2)
             e = a * 0.14 + Vector((0, 0, 0.1))
@@ -367,6 +400,13 @@ def tiangong():
             out.append(box([min(x, y) for x, y in zip(lo, hi)], [max(x, y) for x, y in zip(lo, hi)], grey))
         return out
 
+    return SimpleNamespace(material=material, picture=picture, turned=turned, box=box, wing=wing, white=white, grey=grey, dark=dark, red=red, rng=rng)
+
+
+def tiangong():
+    """Tianhe 16.6 m long, 4.2 m wide; Wentian (starboard) and Mengtian (port) 17.9 m, 4.2 m; wings 12.6 m (Tianhe), 27 m (the two labs)."""
+    k = kit()
+    turned, box, wing, white, grey, dark, red = k.turned, k.box, k.wing, k.white, k.grey, k.dark, k.red
     body = []
     # Tianhe, along the way it flies: hub in front, narrow part, wide part, engines behind.
     body.append(turned([(0, 1.25), (1.9, 1.5), (2.0, 2.0), (2.15, 2.1), (8.1, 2.1), (8.3, 1.95), (9.0, 1.42), (13.6, 1.4), (13.8, 1.2)], 'x', (-8.3, 0, 0), white))
@@ -419,7 +459,58 @@ def tiangong():
     export('tiangong')
 
 
+def orion():
+    """Capsule 5.02 m wide, 3.3 m high, sides 32.5° steep; service module (ESA) 4.1 m wide, about 4 m with the engine; four wings of three
+    panels, 7 m long, 19 m from tip to tip. Built upside down (tip towards −Z, cells towards +Z), turned over at the end."""
+    k = kit()
+    turned, box, wing, white, grey, dark = k.turned, k.box, k.wing, k.white, k.grey, k.dark
+    n = 256
+    # The capsule's tiles under silver tape.
+    tiles = np.ones((n, n, 3)) * (0.50, 0.51, 0.54) * (0.85 + 0.3 * np.kron(k.rng.random((32, 32)), np.ones((8, 8))))[:, :, None]
+    tiles[::8, :] = tiles[:, ::8] = 0.24
+    silver = k.material('tape', (0.5, 0.5, 0.55), 0.45, image=k.picture('tiles', tiles))
+    foil = k.material('foil', (0.62, 0.60, 0.56), 0.45)
+    shield, up, down = k.material('heat shield', (0.30, 0.22, 0.17), 0.8), (0, 0, -1), (0, 0, 1)
+    body = [
+        turned([(0.0, 2.36), (0.10, 2.48), (0.28, 2.51)], up, (0, 0, 0), shield, 56),
+        turned([(0.28, 2.51), (0.42, 2.46), (2.50, 1.14), (2.62, 1.02)], up, (0, 0, 0), silver, 56),
+        turned([(2.62, 1.02), (2.95, 0.96), (3.0, 0.80)], up, (0, 0, 0), white, 40),
+        turned([(3.0, 0.80), (3.22, 0.78), (3.3, 0.66)], up, (0, 0, 0), grey, 40),
+        turned([(3.3, 0.60), (3.32, 0.50)], up, (0, 0, 0), dark, 40),
+        # Adapter, the cylinder with its radiators, the tanks' end under foil.
+        turned([(0.02, 2.34), (0.10, 2.50), (0.62, 2.50), (0.80, 2.12)], down, (0, 0, 0), white, 56),
+        turned([(0.80, 2.05), (2.75, 2.05)], down, (0, 0, 0), white, 56),
+        turned([(2.75, 2.05), (3.10, 2.02), (3.30, 1.75), (3.34, 0.60)], down, (0, 0, 0), foil, 56),
+        turned([(3.2, 0.26), (3.45, 0.24), (3.6, 0.36), (3.9, 0.52), (4.35, 0.64)], down, (0, 0, 0), dark, 32),
+    ]
+    for z in (0.80, 1.42, 2.06, 2.72):
+        body.append(turned([(0, 2.08), (0.05, 2.08)], down, (0, 0, z), grey, 56))
+    for q in range(4):
+        a = q * math.pi / 2
+        for d in (-0.17, 0.17):  # eight helper engines in pairs
+            at = (1.45 * math.cos(a + d), 1.45 * math.sin(a + d), 3.2)
+            body.append(turned([(0, 0.07), (0.15, 0.06), (0.42, 0.16)], down, at, dark, 14))
+    for q in range(6):  # small thrusters
+        pod = [box((2.04, -0.2, 2.35), (2.26, 0.2, 2.65), grey)] + [turned([(0, 0.05), (0.16, 0.09)], (0, s, 0), (2.16, s * 0.2, 2.5), dark, 10) for s in (-1, 1)]
+        settle(pod, Matrix.Rotation(math.radians(60 * q + 15), 4, 'Z'))
+        body += pod
+    for a in (-34, -12, 12, 34):  # windows
+        pane = turned([(0, 0.17), (0.03, 0.16)], (math.cos(math.radians(32.5)), 0, -math.sin(math.radians(32.5))), (1.80, 0, -1.42), dark, 20)
+        settle([pane], Matrix.Rotation(math.radians(a), 4, 'Z'))
+        body.append(pane)
+    for q in range(4):
+        arm = wing((2.0, 0, 2.5), (1, 0, 0), (0, 1, 0), 7.5, 2.0, gap=0.0)
+        arm.append(turned([(0, 0.07), (0.7, 0.07)], 'x', (2.0, 0, 2.5), grey, 10))
+        for x in (4.9, 7.2):  # between its three panels
+            arm.append(box((x - 0.04, -1.0, 2.46), (x + 0.04, 1.0, 2.52), grey))
+        settle(arm, Matrix.Rotation(math.radians(45 + 90 * q), 4, 'Z'))
+        body += arm
+    settle(body, Matrix.Rotation(math.pi, 4, 'X'))
+    join(body, 'body')
+    export('orion')
+
+
 wanted = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
-for f in (iss, hubble, webb, voyager, tiangong):
+for f in (iss, hubble, webb, voyager, tiangong, cassini, juno, orion):
     if not wanted or f.__name__ in wanted:
         f()

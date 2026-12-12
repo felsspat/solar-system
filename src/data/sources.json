@@ -316,8 +316,8 @@
         },
         {
           "what": {
-            "de": "3D-Modelle von ISS, Hubble, James Webb und Voyager (NASA 3D Resources, verkleinert). Tiangong ist ein eigenes Modell nach veröffentlichten Maßen",
-            "en": "3D models of the ISS, Hubble, James Webb and Voyager (NASA 3D Resources, reduced). Tiangong is a model of our own from published sizes"
+            "de": "3D-Modelle von ISS, Hubble, James Webb, Voyager, Cassini und Juno (NASA 3D Resources, verkleinert). Tiangong und Orion sind eigene Modelle nach veröffentlichten Maßen",
+            "en": "3D models of the ISS, Hubble, James Webb, Voyager, Cassini and Juno (NASA 3D Resources, reduced). Tiangong and Orion are models of our own from published sizes"
           },
           "by": "NASA",
           "license": "public-domain",

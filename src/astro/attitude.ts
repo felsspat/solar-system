@@ -1,5 +1,6 @@
 // How spacecraft lie in space. Stations: along the way they fly, underside to the Earth, as they really do. Voyager: dish to the
-// Earth; Webb: shield to the Sun; Hubble: cells to the Sun; how those three are turned around that axis is assumed.
+// Earth, also Cassini and Juno (which spins); Webb: shield to the Sun; Hubble: cells to the Sun; Orion: engine to the Sun, as it does while
+// coasting; how those are turned around that axis is assumed.
 import { type V3, cross, dot, length, normalize, scale, sub } from './math';
 import { SUN_KM, cover, EARTH_KM } from './shadow';
 
@@ -28,11 +29,12 @@ export function wingAngles(sun: V3, cells: 'pY' | 'mY' | 'pZ'): { truss: number;
   return { truss, length: Math.atan2(sun[2], across) - at };
 }
 
+const DISH = ['voyager', 'cassini', 'juno'];
 /** Attitude of the models whose axis points somewhere. In the models' axes (three.js): Blender's +Z is y, −Y is z. */
-export function pointing(model: 'hubble' | 'webb' | 'voyager', toSun: V3, toEarth: V3): Attitude {
+export function pointing(model: 'hubble' | 'webb' | 'voyager' | 'cassini' | 'juno' | 'orion', toSun: V3, toEarth: V3): Attitude {
   const north: V3 = [0, 0, 1];
-  // y away from the Sun (Webb's mirror, Hubble's opening), or to the Earth (Voyager's dish).
-  const y = normalize(model === 'voyager' ? toEarth : scale(toSun, -1));
+  // y away from the Sun (Webb's mirror, Hubble's opening, Orion's tip), or to the Earth (the probes' dishes).
+  const y = normalize(DISH.includes(model) ? toEarth : scale(toSun, -1));
   const [a, b] = along(y, north);
   return [a, y, scale(b, -1)];
 }

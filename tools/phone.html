@@ -27,7 +27,7 @@
   if (touch) {
     const out = document.createElement('pre');
     document.body.append(out);
-    const say = (name, ok, more = '') => { out.textContent += `${ok ? 'ok  ' : 'FAIL'} ${name} ${more}\n`; };
+    const say = (name, ok, more = '') => { out.textContent += `${ok ? 'ok  ' : 'FAIL'} ${name} ${more}\n`; console.log('STEP', name); };
     const wait = ms => new Promise(r => setTimeout(r, ms));
     await new Promise(r => (f.onload = r));
     const w = f.contentWindow, d = f.contentDocument;
@@ -214,7 +214,7 @@
     // 3D models of spacecraft, loaded by their button.
     if (touch === 'models' || touch === '1') {
       app.paused = false;
-      for (const id of touch === '1' ? ['sat-25544'] : ['sat-25544', 'sat-48274', 'sat-20580', 'sc-170', 'sc-31']) {
+      for (const id of touch === '1' ? ['sat-25544'] : ['sat-25544', 'sat-48274', 'sat-20580', 'sc-170', 'sc-31', 'sc-82', 'sc-61', 'sc-1024']) {
         app.setFocus({ type: 'body', body: app.system.get(id) });
         await wait(4500);
         const button = $('#info .clouds'), t0 = performance.now();

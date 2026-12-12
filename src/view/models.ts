@@ -3,12 +3,14 @@ import { Color, Group, Mesh, type MeshStandardMaterial, type Object3D, Vector3 }
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { type Attitude, flying, pointing, sunlight, wingAngles } from '../astro/attitude';
-import { type V3, add, cross, dot, normalize, scale, sub } from '../astro/math';
+import { type V3, add, cross, dot, length, normalize, scale, sub } from '../astro/math';
 import type { Body, SolarSystem } from '../astro/system';
+import { daysFromDate } from '../astro/time';
+import { flybyNow } from '../targets';
 import { relative } from './convert';
 
 export interface CraftModel {
-  file: 'iss' | 'tiangong' | 'hubble' | 'webb' | 'voyager';
+  file: 'iss' | 'tiangong' | 'hubble' | 'webb' | 'voyager' | 'cassini' | 'juno' | 'orion';
   /** Largest size, metres. */
   metres: number;
   /** Download, MB. */
@@ -21,6 +23,9 @@ export const CRAFT_MODELS: Record<string, CraftModel> = {
   'sc-170': { file: 'webb', metres: 21, mb: 1 },
   'sc-31': { file: 'voyager', metres: 16, mb: 0.2 },
   'sc-32': { file: 'voyager', metres: 16, mb: 0.2 },
+  'sc-82': { file: 'cassini', metres: 18, mb: 0.3 },
+  'sc-61': { file: 'juno', metres: 22, mb: 0.8 },
+  'sc-1024': { file: 'orion', metres: 19, mb: 0.1 },
 };
 /** A good distance to look from, km. */
 export const modelDistance = (m: CraftModel) => (m.metres * 1.5) / 1000;
@@ -36,6 +41,10 @@ export class ModelView {
   private wings: { node: Object3D; truss: boolean; cells: 'pY' | 'mY' | 'pZ' }[] = [];
   private materials: { m: MeshStandardMaterial; color: Color }[] = [];
   private lit = -1;
+  /** Parts there only until a day (Huygens on Cassini). */
+  private leaving: { node: Object3D; until: number }[] = [];
+  private spin = 0;
+  private days = NaN;
 
   constructor(readonly body: Body, readonly model: CraftModel) {
     this.group.visible = false;
@@ -57,6 +66,7 @@ export class ModelView {
       gltf.scene.traverse(o => {
         if (o.name.startsWith('alpha_')) this.wings.push({ node: o, truss: true, cells: 'pZ' });
         if (o.name.startsWith('beta_')) this.wings.push({ node: o, truss: false, cells: o.name.split('_')[1] as 'pY' });
+        if (o.name.startsWith('until_')) this.leaving.push({ node: o, until: daysFromDate(Date.parse(o.name.slice(6, 16) + 'T02:00Z')) });
         if (!(o instanceof Mesh)) return;
         for (const m of (Array.isArray(o.material) ? o.material : [o.material]) as MeshStandardMaterial[]) seen.add(m);
       });
@@ -89,6 +99,14 @@ export class ModelView {
     this.group.matrixWorldNeedsUpdate = true;
     const toSun = normalize(scale(pos, -1));
     const sun: V3 = [dot(toSun, att[0]), dot(toSun, att[1]), dot(toSun, att[2])];
+    for (const l of this.leaving) l.node.visible = system.days < l.until;
+    if (this.model.file === 'juno') {
+      // Twice a minute; in a time-lapse it would only flicker.
+      const s = (system.days - this.days) * 86400;
+      if (Math.abs(s) < 5) this.spin = (this.spin + (s * 2 * Math.PI) / 30) % (2 * Math.PI);
+      this.group.children[0].rotation.y = this.spin;
+      this.days = system.days;
+    }
     for (const w of this.wings) {
       const a = wingAngles(sun, w.cells);
       if (w.truss) w.node.rotation.z = a.truss;
@@ -122,6 +140,16 @@ export function attitude(b: Body, model: CraftModel, system: SolarSystem): Attit
 export function bestSide(b: Body, model: CraftModel, system: SolarSystem): V3 {
   const att = attitude(b, model, system), sun = normalize(scale(system.pos[b.index], -1));
   if (model.file === 'iss' || model.file === 'tiangong') return normalize(add(add(scale(att[1], 0.75), scale(att[0], 0.7)), scale(sun, 0.6)));
-  // Webb: the mirror's side, half from the Sun's side; Voyager and Hubble: obliquely.
-  return normalize(add(add(scale(att[2], model.file === 'webb' ? 0.9 : 0.7), scale(att[0], 0.5)), scale(sun, model.file === 'webb' ? -0.25 : 0.6)));
+  // Webb: the mirror's side, half from the Sun's side; the others: obliquely.
+  const best = normalize(add(add(scale(att[2], model.file === 'webb' ? 0.9 : 0.7), scale(att[0], 0.5)), scale(sun, model.file === 'webb' ? -0.25 : 0.6)));
+  // A mission close to its planet, on the day side: the planet's edge runs behind it.
+  const fly = b.craft?.mission && flybyNow(b, system.days), planet = fly && system.get(fly.body!);
+  if (planet) {
+    const rel = sub(system.pos[b.index], system.pos[planet.index]), out = normalize(rel), far = length(rel);
+    if (far < 12 * planet.radius! && dot(out, sun) > -0.2) {
+      const edge = Math.asin(Math.min(1, planet.radius! / far)), aside = normalize(sub(best, scale(out, dot(best, out))));
+      return add(scale(out, Math.cos(edge)), scale(aside, Math.sin(edge)));
+    }
+  }
+  return best;
 }

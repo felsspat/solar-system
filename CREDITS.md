@@ -82,7 +82,7 @@
 
 ## 3D models (`public/models/`, `scripts/build-models.py`)
 
-- ISS (D, IGOAL), Hubble (A), James Webb (B), Voyager (B): **NASA 3D Resources**, https://github.com/nasa/NASA-3D-Resources, "free and
+- ISS (D, IGOAL), Hubble (A), James Webb (B), Voyager (B), Cassini–Huygens (A), Juno (A): **NASA 3D Resources**, https://github.com/nasa/NASA-3D-Resources, "free and
   without copyright"; reduced, the ISS mirrored back (the file is the wrong way round). No endorsement by NASA is implied.
 - Tiangong: built for this page from published sizes.
 - Decoder for the compressed models (`public/draco/`): Draco, Google, Apache-2.0 (as shipped with three.js).

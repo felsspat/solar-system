@@ -2,7 +2,7 @@ import { type RoversFile, roverBodies } from './astro/rovers';
 import sites from './data/mars-sites.json';
 import type { Site } from './view/sites';
 import { type SpacecraftFile, spacecraftBodies } from './astro/spacecraft';
-import { SolarSystem } from './astro/system';
+import { type Body, SolarSystem } from './astro/system';
 import bodies from './data/bodies.json';
 import hypothetical from './data/hypothetical.json';
 import type { BodiesFile, BodyData, StarsFile } from './data/types';
@@ -63,6 +63,8 @@ function main() {
     if (!ok) return;
     app.setFocus(fromHash!, true);
     applyQuery(app);
+    const { body } = fromHash as { body: Body };
+    if (new URLSearchParams(location.search).has('model')) void app.showModel(body, () => {}, true).then(() => { applyQuery(app); ui.showInfo(); });
   });
   ui.renderAll();
   // The sky from a place: ?sky=lat,lon[,height]&sqm=19.5&natural=1&look=az,alt,fov

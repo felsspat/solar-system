@@ -37,6 +37,8 @@ describe('attitude of spacecraft', () => {
     proper(w);
     expect(dot(v[1], normalize(toEarth))).toBeCloseTo(1, 9);
     expect(dot(w[1], normalize(toSun))).toBeCloseTo(-1, 9);
+    for (const m of ['cassini', 'juno'] as const) expect(dot(pointing(m, toSun, toEarth)[1], normalize(toEarth))).toBeCloseTo(1, 9);
+    expect(dot(pointing('orion', toSun, toEarth)[1], normalize(toSun))).toBeCloseTo(-1, 9); // engine and cells to the Sun
   });
 
   it('is dark in the Earth\'s shadow only', () => {

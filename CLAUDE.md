@@ -110,11 +110,11 @@ pictures of the article (REST `page/media-list`).
 
 ## 3D models of spacecraft
 
-- `blender -b --factory-startup -P scripts/build-models.py -- [iss hubble webb voyager tiangong]` (Windows Blender, once by hand) →
+- `blender -b --factory-startup -P scripts/build-models.py -- [iss hubble webb voyager tiangong cassini juno orion]` (Windows Blender, once by hand) →
   `public/models/*.glb` (Draco; decoder in `public/draco/`). Metres; axes and node names (`alpha_*`, `beta_*` = solar wings): see its head.
   Lessons: NASA's ISS file is mirrored ("JAPAN" backwards); weld points before simplifying, and simplify only small parts (hulls and
-  radiators warp). Tiangong is our own, built in the script.
-- `src/astro/attitude.ts` (pure, tested): stations underside down, wings to the Sun, Earth's shadow; Webb, Voyager, Hubble by axis, the
+  radiators warp). Tiangong and Orion are our own, built in the script. `until_<date>` nodes disappear on that day (Huygens).
+- `src/astro/attitude.ts` (pure, tested): stations underside down, wings to the Sun, Earth's shadow; Webb, Voyager, Hubble, Cassini, Juno (spins), Orion by axis, the
   turn around it is assumed (the info panel says so). `src/view/models.ts`: table `CRAFT_MODELS`, loaded on the button or within 5 km.
 - `?model=1#body=sat-25544`; pictures of the ISS need `BUDGET=60000 tools/screenshot.sh …`. `tools/touch-test.sh models` tries them all.
 

@@ -8,9 +8,9 @@ log="$(mktemp)"
 "$chrome" --headless=new --window-size=1600,900 --enable-logging=stderr --v=0 --user-data-dir="$profile" \
   --remote-debugging-port=0 "http://localhost:5199/tools/phone.html?touch=${1:-1}" 2>"$log" &
 pid=$!
-for _ in $(seq 150); do sleep 1; grep -q '^done' "$log" && break; done
+for _ in $(seq 300); do sleep 1; grep -q '^done' "$log" && break; done
 kill "$pid" 2>/dev/null
 sed -n '/RESULT/,/^done/p' "$log" | tail -n +2
-grep -q '^done' "$log" || { echo 'no result:'; grep CONSOLE "$log" | tail -5; }
-grep CONSOLE "$log" | grep -iv 'RESULT\|vite\|GL Driver' | head -5
+grep -q '^done' "$log" || { echo 'no result:'; grep CONSOLE "$log" | tail -8; }
+grep CONSOLE "$log" | grep -iv 'RESULT\|STEP\|vite\|GL Driver' | head -5
 rm -f "$log"
