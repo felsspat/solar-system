@@ -4,6 +4,7 @@ import { SolarSystem } from './astro/system';
 import bodies from './data/bodies.json';
 import hypothetical from './data/hypothetical.json';
 import type { BodiesFile, BodyData, StarsFile } from './data/types';
+import { catchAll, checkWebGl, loadJson } from './errors';
 import { lang, setLang } from './i18n';
 import { parseHash, Ui } from './ui';
 import { daysFromDate } from './astro/time';
@@ -28,82 +29,84 @@ function applyQuery(app: App) {
 }
 
 setLang(lang);
-// Real bodies plus the proposed planets (shown apart, with their papers).
-const system = new SolarSystem([...(bodies as BodiesFile).bodies, ...(hypothetical.bodies as BodyData[])]);
-const app = new App(system, document.getElementById('view')!, document.getElementById('labels') as HTMLCanvasElement);
-const ui = new Ui(app);
+catchAll();
+if (checkWebGl()) main();
 
-const fromHash = parseHash(app);
-if (fromHash) app.setFocus(fromHash, true);
-applyQuery(app);
-ui.renderAll();
-// The sky from a place: ?sky=lat,lon[,height]&sqm=19.5&natural=1&look=az,alt,fov
-const skyQuery = new URLSearchParams(location.search);
-fetch(`${import.meta.env.BASE_URL}data/constellations.json`)
-  .then(r => r.json() as Promise<{ constellations: Constellation[] }>)
-  .then(d => {
-    app.setConstellations(d.constellations);
-    const q = skyQuery.get('sky');
-    if (!q) return;
-    const [lat, lon, height] = q.split(',').map(Number);
-    const state = loadSkyState();
-    if (Number.isFinite(lat) && Number.isFinite(lon)) state.place = { lat, lon, height: Number.isFinite(height) ? height : 0 };
-    if (skyQuery.has('sqm')) state.sqm = +skyQuery.get('sqm')!;
-    state.natural = skyQuery.get('natural') === '1';
-    const [az, alt, fov] = (skyQuery.get('look') ?? '180,30,70').split(',').map(Number);
-    ui.sky.open(state, { az, alt, fov });
-  });
-const about = new URLSearchParams(location.search).get('about');
-if (about) ui.about.open(about === '1' ? undefined : about);
-app.start();
+function main() {
+  // Real bodies plus the proposed planets (shown apart, with their papers).
+  const system = new SolarSystem([...(bodies as BodiesFile).bodies, ...(hypothetical.bodies as BodyData[])]);
+  const app = new App(system, document.getElementById('view')!, document.getElementById('labels') as HTMLCanvasElement);
+  const ui = new Ui(app);
 
-// Stars and exoplanets (2–3 MB) come after the first picture.
-fetch(`${import.meta.env.BASE_URL}data/stars.json`)
-  .then(r => r.json() as Promise<StarsFile>)
-  .then(data => {
-    app.setStars(data.stars);
-    ui.renderTree();
-    if (!fromHash) {
-      // Only stars and exoplanets needed this file; other late targets focus themselves when they load.
+  const fromHash = parseHash(app);
+  if (fromHash) app.setFocus(fromHash, true);
+  applyQuery(app);
+  ui.renderAll();
+  // The sky from a place: ?sky=lat,lon[,height]&sqm=19.5&natural=1&look=az,alt,fov
+  const skyQuery = new URLSearchParams(location.search);
+  loadJson<{ constellations: Constellation[] }>(`${import.meta.env.BASE_URL}data/constellations.json`, 'constellations')
+    .then(d => {
+      if (!d) return;
+      app.setConstellations(d.constellations);
+      const q = skyQuery.get('sky');
+      if (!q) return;
+      const [lat, lon, height] = q.split(',').map(Number);
+      const state = loadSkyState();
+      if (Number.isFinite(lat) && Number.isFinite(lon)) state.place = { lat, lon, height: Number.isFinite(height) ? height : 0 };
+      if (skyQuery.has('sqm')) state.sqm = +skyQuery.get('sqm')!;
+      state.natural = skyQuery.get('natural') === '1';
+      const [az, alt, fov] = (skyQuery.get('look') ?? '180,30,70').split(',').map(Number);
+      ui.sky.open(state, { az, alt, fov });
+    });
+  const about = new URLSearchParams(location.search).get('about');
+  if (about) ui.about.open(about === '1' ? undefined : about);
+  app.start();
+
+  // Stars and exoplanets (2–3 MB) come after the first picture.
+  loadJson<StarsFile>(`${import.meta.env.BASE_URL}data/stars.json`, 'stars')
+    .then(data => {
+      if (!data) return;
+      app.setStars(data.stars);
+      ui.renderTree();
+      if (!fromHash) {
+        // Only stars and exoplanets needed this file; other late targets focus themselves when they load.
+        const t = parseHash(app);
+        if (t && t.type !== 'body') app.setFocus(t, true);
+      }
+    });
+
+  // Satellites and probes (built once by scripts/build-satellites.mjs; the page asks no one else).
+  loadJson<SpacecraftFile>(`${import.meta.env.BASE_URL}data/spacecraft.json`, 'spacecraft')
+    .then(data => {
+      if (!data) return;
+      system.add(spacecraftBodies(data));
+      app.spacecraftFetched = data.fetched;
+      ui.renderTree();
       const t = parseHash(app);
-      if (t && t.type !== 'body') app.setFocus(t, true);
-    }
-  })
-  .catch(e => console.error('stars failed to load', e));
+      if (t && t.type === 'body' && t.body.kind === 'spacecraft') {
+        app.setFocus(t, true);
+        applyQuery(app); // dist/yaw/pitch from the address still count for a target that came later
+      }
+    });
 
-// Satellites and probes (built once by scripts/build-satellites.mjs; the page asks no one else).
-fetch(`${import.meta.env.BASE_URL}data/spacecraft.json`)
-  .then(r => r.json() as Promise<SpacecraftFile>)
-  .then(data => {
-    system.add(spacecraftBodies(data));
-    app.spacecraftFetched = data.fetched;
-    ui.renderTree();
+  // Rovers on Mars (scripts/build-rovers.mjs) with their driven paths.
+  loadJson<RoversFile>(`${import.meta.env.BASE_URL}data/rovers.json`, 'rovers')
+    .then(data => {
+      if (!data) return;
+      system.add(roverBodies(data));
+      app.setRoverTracks(data.rovers);
+      ui.renderTree();
+      const t = parseHash(app);
+      if (t && t.type === 'body' && t.body.parent === 'mars' && t.body.kind === 'spacecraft') {
+        app.setFocus(t, true);
+        applyQuery(app);
+      }
+    });
+
+  window.addEventListener('hashchange', () => {
     const t = parseHash(app);
-    if (t && t.type === 'body' && t.body.kind === 'spacecraft') {
-      app.setFocus(t, true);
-      applyQuery(app); // dist/yaw/pitch from the address still count for a target that came later
-    }
-  })
-  .catch(e => console.error('spacecraft failed to load', e));
+    if (t) app.setFocus(t);
+  });
 
-// Rovers on Mars (scripts/build-rovers.mjs) with their driven paths.
-fetch(`${import.meta.env.BASE_URL}data/rovers.json`)
-  .then(r => r.json() as Promise<RoversFile>)
-  .then(data => {
-    system.add(roverBodies(data));
-    app.setRoverTracks(data.rovers);
-    ui.renderTree();
-    const t = parseHash(app);
-    if (t && t.type === 'body' && t.body.parent === 'mars' && t.body.kind === 'spacecraft') {
-      app.setFocus(t, true);
-      applyQuery(app);
-    }
-  })
-  .catch(e => console.error('rovers failed to load', e));
-
-window.addEventListener('hashchange', () => {
-  const t = parseHash(app);
-  if (t) app.setFocus(t);
-});
-
-if (import.meta.env.DEV) (window as unknown as { app: App }).app = app;
+  if (import.meta.env.DEV) (window as unknown as { app: App }).app = app;
+}

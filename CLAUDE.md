@@ -79,6 +79,13 @@ pictures of the article (REST `page/media-list`).
 - Labels behind a body that fills much of the view are hidden by a line-of-sight test against the sphere (the flat
   disk estimate is too small up close).
 
+## Error messages
+
+- `src/errors.ts`: visible messages (German/English) instead of an empty page: `loadJson` for every data file (says
+  which data are missing), `checkWebGl` before anything is built, `catchAll` for uncaught errors and rejections. The
+  Wikipedia summary and rover pictures say when Wikimedia cannot be reached. `public/404.html` for wrong addresses.
+  If the site itself is not deployed yet, GitHub shows its own 404 – nothing of ours can run there.
+
 ## Sky from the ground (light pollution)
 
 - `src/astro/sky.ts`: observer (WGS84 on the IAU Earth), altitude/azimuth, Schaefer model (1998; Krisciunas & Schaefer

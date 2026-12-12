@@ -456,7 +456,7 @@ export class Ui {
       .then(r => (r.ok ? r.json() : null)).catch(() => null).then(j => {
         const items = ((j?.items ?? []) as { title: string; type: string; srcset?: { src: string }[] }[])
           .filter(i => i.type === 'image' && /\.jpe?g$/i.test(i.title) && i.srcset?.length).slice(0, 6);
-        if (!items.length) grid.append(el('p', { class: 'note' }, t('rover.noPictures')));
+        if (!items.length) grid.append(el('p', { class: 'note' }, t(j ? 'rover.noPictures' : 'rover.picturesFailed')));
         for (const i of items) {
           grid.append(el('a', { href: `https://en.wikipedia.org/wiki/${encodeURIComponent(i.title.replace(/ /g, '_'))}`, target: '_blank',
             rel: 'noopener', title: i.title.replace(/^File:/, '') },
@@ -487,10 +487,11 @@ export class Ui {
     const key = site + ':' + title;
     if (!this.summaries.has(key)) {
       this.summaries.set(key, fetch(`https://${site}.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title.replace(/ /g, '_'))}`)
-        .then(r => (r.ok ? r.json() : null)).catch(() => null));
+        .then(r => (r.ok ? r.json() : r.status === 404 ? {} : null)).catch(() => null)); // null: not reachable
     }
     this.summaries.get(key)!.then(s => {
       text.replaceChildren();
+      if (s === null) text.append(el('p', { class: 'note' }, t('wiki.failed')));
       if (!s?.extract) return;
       if (s.thumbnail?.source) text.append(el('img', { src: s.thumbnail.source, alt: '' }));
       text.append(el('p', {}, s.extract));

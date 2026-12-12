@@ -230,5 +230,17 @@
   "rover.noPictures": "Keine Bilder geladen.",
   "rover.noteNasa": "Ort und Fahrspur aus den Missionskarten der NASA, Stand {date}. Die Seite holt sie nicht selbst; sie werden beim Bauen der Seite erneuert. Die Linie zeigt den ganzen Weg seit der Landung.",
   "rover.noteNasaEnded": "Letzter Ort und alle Flüge aus den Missionskarten der NASA. Die Linie zeigt alle Flugwege.",
-  "rover.noteWikidata": "Letzter Ort aus Wikidata; der Rover steht dort seit dem Ende der Mission. Bei frühen Landungen ist der Ort auf einige hundert Meter genau bekannt."
+  "rover.noteWikidata": "Letzter Ort aus Wikidata; der Rover steht dort seit dem Ende der Mission. Bei frühen Landungen ist der Ort auf einige hundert Meter genau bekannt.",
+  "error.title": "Etwas hat nicht geklappt",
+  "error.close": "Schließen",
+  "error.reload": "Seite neu laden",
+  "error.load": "{what} konnten nicht geladen werden.",
+  "error.what.stars": "Die Sterne und Exoplaneten",
+  "error.what.spacecraft": "Die Satelliten und Raumsonden",
+  "error.what.rovers": "Die Mars-Rover",
+  "error.what.constellations": "Die Sternbilder",
+  "error.webgl": "Dein Browser kann kein WebGL (3D-Grafik). Ohne WebGL lässt sich das Sonnensystem nicht zeichnen. Versuch einen aktuellen Browser oder schalte die Hardwarebeschleunigung in den Einstellungen ein.",
+  "error.unexpected": "Ein unerwarteter Fehler ist aufgetreten; Teile der Seite funktionieren vielleicht nicht.",
+  "wiki.failed": "Wikipedia ist gerade nicht erreichbar.",
+  "rover.picturesFailed": "Die Bilder konnten nicht geladen werden."
 }
