@@ -7,10 +7,11 @@
 //   planets  – JPL "Approximate Positions of the Planets", table 1 (1800–2050), ssd.jpl.nasa.gov/planets/approx_pos.html
 //   moons    – JPL planetary satellite mean elements and physical parameters, ssd.jpl.nasa.gov/sats/
 //   small    – JPL Small-Body Database query API (osculating elements, diameters)
+//   Didymos  – JPL Horizons, trajectory of the Hera flight project (orbit, sizes, Dimorphos' path since the DART impact)
 //   links    – Wikipedia (English article, German language link), sizes of small moons from Wikidata
 //   rotation – IAU WGCCRE 2015 (Archinal et al. 2018), hard-coded below
 import path from 'node:path';
-import { ROOT, get, num, round, slug, findArticles, wikiLink, writeJson } from './lib.mjs';
+import { ROOT, get, horizonsRows, horizonsUrl, num, round, slug, findArticles, wikiLink, writeJson } from './lib.mjs';
 
 const OUT = path.join(ROOT, 'src/data/bodies.json');
 const AU_KM = 149597870.7;
@@ -178,6 +179,63 @@ async function smallBodies() {
   return out;
 }
 
+// ---------- Didymos and Dimorphos (target of DART and Hera) ----------
+// Both from the Hera project's trajectory in Horizons, so the probe's path fits them. Dimorphos: its osculating elements
+// mislead (Didymos' flattening makes the nearly circular orbit look like an ellipse whose periapsis runs along with the
+// moon), so a circle is fitted to its positions.
+const DIDYMOS_EPOCH = '2026-12-01';
+async function didymos() {
+  const day = '2026-12-02', last = '2027-01-12';
+  const [el] = horizonsRows(await get(horizonsUrl('20065803', '500@10', DIDYMOS_EPOCH, day, '1 d', 'ELEMENTS'), `hz_didymos_${DIDYMOS_EPOCH}.txt`));
+  const text = await get(horizonsUrl('120065803', '500@920065803', DIDYMOS_EPOCH, last, '1 h'), `hz_dimorphos_${DIDYMOS_EPOCH}_${last}.txt`);
+  const rows = horizonsRows(text);
+  // Radii in the page's head: "Center radii : .3917, .3917, .2919 km {Equator_a, b, pole_c}".
+  const radii = text.match(/Center radii\s*:\s*([\d.]+),\s*([\d.]+),\s*([\d.]+) km/)?.slice(1).map(Number);
+  if (!el || !rows || !radii) throw new Error('Horizons answer for Didymos not understood');
+
+  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const unit = v => v.map(x => x / Math.hypot(...v));
+  const deg = 180 / Math.PI;
+  const p = rows.map(r => [+r[2], +r[3], +r[4]]), jd = rows.map(r => +r[0]);
+  const n = unit(p.slice(1).reduce((s, q, k) => cross(p[k], q).map((x, c) => x + s[c]), [0, 0, 0]));
+  const node = unit([-n[1], n[0], 0]), ahead = cross(n, node);
+  // Angle from the ascending node, unwrapped (31.7° per step), and a straight line through it.
+  let turns = 0;
+  const ang = p.map(q => Math.atan2(dot(q, ahead), dot(q, node)) * deg);
+  const u = ang.map((a, k) => { if (k && a < ang[k - 1]) turns += 360; return a + turns; });
+  const t = jd.map(d => d - jd[0]), mean = a => a.reduce((s, x) => s + x, 0) / a.length;
+  const tm = mean(t), um = mean(u);
+  const rate = t.reduce((s, x, k) => s + (x - tm) * (u[k] - um), 0) / t.reduce((s, x) => s + (x - tm) ** 2, 0);
+  const a = mean(p.map(q => Math.hypot(...q)));
+  const worst = Math.max(...p.map((q, k) => {
+    const w = (um + rate * (t[k] - tm)) / deg;
+    return Math.hypot(...q.map((x, c) => x - a * (Math.cos(w) * node[c] + Math.sin(w) * ahead[c])));
+  }));
+  console.log(`Dimorphos: circle of ${a.toFixed(4)} km, ${(8640 / rate).toFixed(3)} h, at most ${(worst * 1000).toFixed(0)} m from Horizons`);
+
+  // Didymos turns the way Dimorphos circles (same pole); its prime meridian is not known to us (no map, so it shows nowhere).
+  const eps = 84381.448 / 3600 / deg;
+  const eq = [n[0], n[1] * Math.cos(eps) - n[2] * Math.sin(eps), n[1] * Math.sin(eps) + n[2] * Math.cos(eps)];
+  const rotationHours = 2.2593; // SBDB
+  return [{
+    id: 'didymos', name: 'Didymos', number: 65803, designation: '1996 GT', kind: 'asteroid', class: 'APO', parent: 'sun',
+    radius: round(Math.cbrt(radii[0] * radii[1] * radii[2]), 4), radiusEq: radii[0], radiusPolar: radii[2],
+    gm: 3.54405e-8, rotationHours, // GM: "Keplerian GM" of the pair in the same Horizons trajectory
+    pole: { ra: round((Math.atan2(eq[1], eq[0]) * deg + 360) % 360, 6), dec: round(Math.asin(eq[2]) * deg, 6), w0: 0, wd: round(8640 / rotationHours) },
+    orbit: {
+      frame: 'ecliptic', epoch: +el[0], a: round(+el[11]), e: round(+el[2]), i: round(+el[4]), node: round(+el[5]), peri: round(+el[6]),
+      M: round(+el[9]), n: round(+el[8] * 86400),
+    },
+  }, {
+    id: 'dimorphos', name: 'Dimorphos', kind: 'moon', parent: 'didymos', radius: 0.0755, gm: null, // 151 m across (Horizons, Hera page)
+    orbit: {
+      frame: 'ecliptic', epoch: jd[0], a: round(a, 6), e: 0, i: round(Math.acos(n[2]) * deg, 6),
+      node: round((Math.atan2(node[1], node[0]) * deg + 360) % 360, 6), peri: 0, M: round((((um - rate * tm) % 360) + 360) % 360, 6), n: round(rate),
+    },
+  }];
+}
+
 // ---------- Wikipedia / Wikidata ----------
 function wikiCandidates(b) {
   if (WIKI_GUESS[b.id]) return WIKI_GUESS[b.id];
@@ -245,7 +303,7 @@ const TEXTURES = new Set(['sun', 'mercury', 'venus', 'earth', 'moon', 'mars', 'j
 
 async function main() {
   const sun = { id: 'sun', name: 'Sun', nameDe: 'Sonne', kind: 'star', parent: null };
-  const list = [sun, ...await planets(), ...await moons(), ...await smallBodies()];
+  const list = [sun, ...await planets(), ...await moons(), ...await smallBodies(), ...await didymos()];
   const ids = new Set();
   for (const b of list) {
     if (ids.has(b.id) && b.number) b.id = `${b.number}-${b.id}`; // asteroid 52 Europa next to the moon Europa

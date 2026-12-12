@@ -3,7 +3,7 @@
 //   node scripts/build-satellites.mjs [--fresh]       (--fresh: new elements; Earth orbits go stale within weeks)
 // CelesTrak asks for one download per update (every 2 hours) and no more: this script, not the page, fetches.
 import path from 'node:path';
-import { csv, findArticles, get, ROOT, wikiLink, writeJson } from './lib.mjs';
+import { csv, findArticles, get, horizonsRows, horizonsUrl, ROOT, wikiLink, writeJson } from './lib.mjs';
 
 // NORAD catalogue number, expected name start (checked), kind, Wikipedia title, display name last; standard magnitude (at 1000 km, half
 // lit). Only the ISS has one: −1.8 is the value observers commonly use; the others are left without (unknown).
@@ -30,7 +30,9 @@ const EARTH = [
   [54743, 'METEOSAT-12', 'weather', 'MTG-I1', null, 'Meteosat-12'],
 ];
 
-// Horizons id, name, kind, Wikipedia title, centre (Sun, or the Earth for those that circle near it).
+// Horizons id, name, kind, Wikipedia title, centre (Sun, or the Earth for those that circle near it). Optional: the small
+// body it stays at (our id, Horizons centre, from when): there it gets a second, fine path relative to that body, because
+// 2-day steps around the Sun cannot show a flight a few dozen km from an asteroid.
 const DEEP = [
   ['-31', 'Voyager 1', 'probe', 'Voyager 1', 'sun'],
   ['-32', 'Voyager 2', 'probe', 'Voyager 2', 'sun'],
@@ -42,8 +44,10 @@ const DEEP = [
   ['-159', 'Europa Clipper', 'probe', 'Europa Clipper', 'sun'],
   ['-49', 'Lucy', 'probe', 'Lucy (spacecraft)', 'sun'],
   ['-255', 'Psyche', 'probe', 'Psyche (spacecraft)', 'sun'],
+  ['-91', 'Hera', 'probe', 'Hera (space mission)', 'sun', { body: 'didymos', center: '500@920065803', from: '2026-10-16', step: '2 h' }],
   ['-170', 'James Webb Space Telescope', 'telescope', 'James Webb Space Telescope', 'earth'],
   ['-680', 'Euclid', 'telescope', 'Euclid (spacecraft)', 'earth'],
+  ['-211', 'Nancy Grace Roman Space Telescope', 'telescope', 'Nancy Grace Roman Space Telescope', 'earth'],
 ];
 const FROM = '2020-01-01', TO = '2036-01-01';
 
@@ -78,16 +82,8 @@ for (const [catnr, expect, kind, wiki, stdMag, name] of EARTH) {
 }
 
 // ---------- far out: positions every 2 days (6 hours for Parker, which passes the Sun in days) ----------
-function horizonsUrl(id, center, start, stop, step) {
-  const q = new URLSearchParams({
-    format: 'text', COMMAND: `'${id}'`, EPHEM_TYPE: 'VECTORS', CENTER: `'${center}'`, START_TIME: `'${start}'`,
-    STOP_TIME: `'${stop}'`, STEP_SIZE: `'${step}'`, REF_PLANE: 'ECLIPTIC', REF_SYSTEM: 'ICRF', VEC_TABLE: '1',
-    CSV_FORMAT: 'YES', OUT_UNITS: 'KM-S', OBJ_DATA: 'NO', MAKE_EPHEM: 'YES',
-  });
-  return 'https://ssd.jpl.nasa.gov/api/horizons.api?' + q;
-}
 const deep = [];
-for (const [id, name, kind, wiki, centre] of DEEP) {
+for (const [id, name, kind, wiki, centre, at] of DEEP) {
   const center = centre === 'sun' ? '500@10' : '500@399';
   const step = id === '-96' ? '6 h' : '2 d';
   let start = FROM, stop = TO, text = '';
@@ -102,16 +98,22 @@ for (const [id, name, kind, wiki, centre] of DEEP) {
     if (before) start = next(iso(before[1]));
     if (after) stop = prev(iso(after[1]));
   }
-  const body = text.split('$$SOE')[1]?.split('$$EOE')[0];
-  if (!body) {
+  const rows = horizonsRows(text);
+  if (!rows) {
     console.warn(`skip ${name}: ${text.slice(0, 300).replace(/\s+/g, ' ')}`);
     continue;
   }
-  const rows = body.trim().split('\n').map(l => l.split(',').map(s => s.trim()));
   const jd0 = +rows[0][0];
   const dt = rows.length > 1 ? +rows[1][0] - jd0 : 1;
   const xyz = rows.flatMap(r => [Math.round(+r[2]), Math.round(+r[3]), Math.round(+r[4])]);
   deep.push({ id: `sc${id}`, name, kind, horizons: id, wikiTitle: wiki, centre, jd0, step: +dt.toFixed(6), xyz });
+  if (at) {
+    const near = horizonsRows(await get(horizonsUrl(id, at.center, at.from, stop, at.step), `hz_${id}_near_${at.from}_${stop}.txt`));
+    if (!near) throw new Error(`no path of ${name} near ${at.body}`);
+    const days = +near[1][0] - +near[0][0];
+    // To the metre: the distances are a few dozen km.
+    deep.at(-1).near = { body: at.body, jd0: +near[0][0], step: +days.toFixed(9), xyz: near.flatMap(r => [2, 3, 4].map(k => +(+r[k]).toFixed(3))) };
+  }
 }
 
 // ---------- Wikipedia ----------

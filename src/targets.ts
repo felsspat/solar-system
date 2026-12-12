@@ -1,6 +1,6 @@
 // Everything the camera can fly to: a body of the solar system, a star, or an exoplanet.
 import { exoPosition, planetRadius, semiMajorAxisAu, starPosKm, SUN_RADIUS_KM } from './astro/exo';
-import { AU_KM, type V3 } from './astro/math';
+import { AU_KM, type V3, length, sub } from './astro/math';
 import type { Body, SolarSystem } from './astro/system';
 import type { ExoplanetData, StarData } from './data/types';
 import { lang } from './i18n';
@@ -40,13 +40,20 @@ export function targetRadius(t: Target): number {
 }
 
 /** A good camera distance on arrival: the whole body, or a star's whole planetary system. */
-export function arrivalDistance(t: Target): number {
+export function arrivalDistance(t: Target, system: SolarSystem, days: number): number {
   if (t.type === 'star') {
     const widest = Math.max(0, ...(t.star.planets ?? []).map(p => semiMajorAxisAu(p, t.star) ?? 0));
     return widest > 0 ? widest * AU_KM * 3 : 3 * AU_KM;
   }
   if (t.type === 'body' && t.body.kind === 'star') return 40 * AU_KM;
   // Spacecraft: near the Earth the Earth in view; far out a wide look around.
+  if (t.type === 'body' && t.body.lagrange) {
+    // Far enough to see the point with its planet (L3–L5 are far from it: show the arc of the orbit).
+    const d = length(sub(system.pos[t.body.index], system.pos[system.get(t.body.lagrange.of)!.index]));
+    return d * (t.body.lagrange.point <= 2 ? 3 : 1.3);
+  }
+  // At a small body: its path there (tens of km) in view.
+  if (t.type === 'body' && t.body.craft?.near?.at(days)) return Math.max(5, length(system.rel[t.body.index]) * 4);
   if (t.type === 'body' && t.body.kind === 'spacecraft') return t.body.parent === 'earth' ? 9000 : t.body.parent === 'mars' ? 250 : 2e7;
   return targetRadius(t) * 4;
 }

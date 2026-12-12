@@ -74,8 +74,10 @@
 
 - Satellite orbital elements (OMM mean elements): CelesTrak, T. S. Kelso, https://celestrak.org/NORAD/elements/ (data of
   the U.S. Space Force). Fetched once per build, one request per satellite, as CelesTrak's usage rules ask.
-- Space probes and Webb/Euclid: JPL Horizons, NASA/JPL Solar System Dynamics, https://ssd.jpl.nasa.gov/horizons/
-  (state vectors every 2 days, Parker Solar Probe every 6 hours, 2020–2035).
+- Space probes and Webb/Euclid/Roman: JPL Horizons, NASA/JPL Solar System Dynamics, https://ssd.jpl.nasa.gov/horizons/
+  (state vectors every 2 days, Parker Solar Probe every 6 hours, Hera at Didymos every 2 hours, 2020–2035).
+- Didymos and Dimorphos (`src/data/bodies.json`): orbits, sizes and mass from the Hera trajectory in JPL Horizons;
+  rotation of Didymos from the JPL Small-Body Database.
 - SGP4: satellite.js (MIT), https://github.com/shashwatak/satellite-js, after D. A. Vallado et al. (2006), "Revisiting
   Spacetrack Report #3", AIAA 2006-6753.
 

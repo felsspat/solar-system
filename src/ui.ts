@@ -3,6 +3,7 @@ import { About } from './about';
 import { SkyPanel } from './skypanel';
 import { periodDays, planetRadius, semiMajorAxisAu, starPosKm, EARTH_RADIUS_KM } from './astro/exo';
 import { AU_KM, PC_LY, length, sub } from './astro/math';
+import { AT_LAGRANGE, MU_STABLE, isMainPair, massShare } from './astro/lagrange';
 import type { Body } from './astro/system';
 import { dateFromDays, daysFromDate } from './astro/time';
 import type { ExoplanetData, WikiLink } from './data/types';
@@ -79,7 +80,8 @@ export class Ui {
       });
       return a;
     };
-    const body = (b: Body) => item({ type: 'body', body: b }, bodyName(b));
+    const numbered = new Set(['asteroid', 'trojan', 'centaur']);
+    const body = (b: Body) => item({ type: 'body', body: b }, bodyName(b), numbered.has(b.kind) && b.number ? `(${b.number})` : '');
     const bySize = (a: Body, b: Body) => (b.radius ?? 0) - (a.radius ?? 0);
     const withMoons = (b: Body) => {
       const moons = b.children.filter(c => c.kind === 'moon').sort(bySize);
@@ -99,9 +101,15 @@ export class Ui {
     tree.append(section(t('tree.planets'), top.filter(b => b.kind === 'planet').map(withMoons), true));
     tree.append(section(t('tree.dwarfs'), top.filter(b => b.kind === 'dwarf').map(withMoons)));
     tree.append(section(t('tree.asteroids'), top.filter(b => ['asteroid', 'trojan', 'centaur'].includes(b.kind))
-      .sort((a, b) => (a.number ?? 1e9) - (b.number ?? 1e9)).map(b => item({ type: 'body', body: b }, bodyName(b), b.number ? `(${b.number})` : ''))));
+      .sort((a, b) => (a.number ?? 1e9) - (b.number ?? 1e9)).map(withMoons)));
     tree.append(section(t('tree.tnos'), top.filter(b => b.kind === 'tno').map(withMoons)));
     tree.append(section(t('tree.hypothetical'), top.filter(b => b.kind === 'hypothetical').map(body)));
+    const pairs = app.system.bodies.filter(isMainPair);
+    tree.append(section(t('tree.lagrange'), pairs.map(of => {
+      const d = el('details', { class: 'moons' }, el('summary', {}, `${bodyName(of.parentBody!)}–${bodyName(of)}`));
+      d.append(...this.lagrangeOf(of).map(body));
+      return d;
+    })));
     const craft = app.system.bodies.filter(b => b.kind === 'spacecraft');
     if (craft.length) {
       const kinds = ['station', 'telescope', 'probe', 'mars', 'earth', 'weather'];
@@ -133,7 +141,7 @@ export class Ui {
   private renderSwitches() {
     const box = $('switches');
     box.replaceChildren();
-    for (const key of ['orbits', 'labels', 'moons', 'small', 'stars', 'milkyWay', 'hypothetical', 'constellations', 'spacecraft'] as (keyof Settings)[]) {
+    for (const key of ['orbits', 'labels', 'moons', 'small', 'stars', 'milkyWay', 'hypothetical', 'constellations', 'spacecraft', 'lagrange'] as (keyof Settings)[]) {
       const input = el('input', { type: 'checkbox' }) as HTMLInputElement;
       input.checked = this.app.settings[key];
       input.addEventListener('change', () => {
@@ -142,6 +150,11 @@ export class Ui {
       });
       box.append(el('label', {}, input, t(`show.${key}`)));
     }
+  }
+
+  /** The five Lagrange points a body has with what it orbits (none when a mass is unknown). */
+  private lagrangeOf(b: Body): Body[] {
+    return [1, 2, 3, 4, 5].map(p => this.app.system.get(`${b.id}-l${p}`)).filter((p): p is Body => !!p?.lagrange);
   }
 
   // ---------- search ----------
@@ -166,7 +179,7 @@ export class Ui {
       };
       for (const b of this.app.system.bodies) {
         consider({ type: 'body', body: b }, [b.name, b.nameDe, b.designation, b.number ? `${b.number}` : undefined], bodyName(b),
-          t(`kind.${b.kind}`), b.kind === 'planet' ? 5 : b.kind === 'moon' ? 2 : 3);
+          t(`kind.${b.kind}`), b.kind === 'planet' ? 5 : b.kind === 'moon' ? 2 : b.lagrange ? -12 : 3); // the many Lagrange points last
       }
       for (const s of this.app.stars) {
         consider({ type: 'star', star: s }, [s.name, s.proper], s.name, t(s.planets ? 'kind.host' : 'kind.star'), s.planets ? 2 : 1);
@@ -273,6 +286,36 @@ export class Ui {
       box.append(b);
     }
     if (f.type === 'body' && f.body.papers) box.append(this.paperBox(f.body));
+    // Who is at a Lagrange point, and from a spacecraft there: why.
+    if (f.type === 'body') {
+      const go = (id: string, text: string) => {
+        const target = this.app.system.get(id);
+        if (!target) return;
+        const btn = el('button', { class: 'item' }, text);
+        btn.addEventListener('click', () => this.app.setFocus({ type: 'body', body: target }));
+        box.append(btn);
+      };
+      const points = this.lagrangeOf(f.body);
+      if (points.length) {
+        const row = el('div', { class: 'lpoints' });
+        for (const p of points) {
+          const btn = el('button', { title: bodyName(p) }, `L${p.lagrange!.point}`);
+          btn.addEventListener('click', () => this.app.setFocus({ type: 'body', body: p }));
+          row.append(btn);
+        }
+        box.append(el('h3', {}, `${t('tree.lagrange')} ${bodyName(f.body.parentBody!)}–${bodyName(f.body)}`), row);
+      }
+      const here = Object.entries(AT_LAGRANGE).filter(([, l]) => l === f.body.id).map(([id]) => id);
+      if (here.length) {
+        box.append(el('h3', {}, t('lagrange.here')));
+        for (const id of here) go(id, '→ ' + bodyName(this.app.system.get(id) ?? f.body));
+      }
+      const home = AT_LAGRANGE[f.body.id];
+      if (home) {
+        box.append(el('p', { class: 'note' }, t(f.body.craft ? 'lagrange.craftNote' : 'lagrange.trojanNote', { point: bodyName(this.app.system.get(home)!) })));
+        go(home, '→ ' + bodyName(this.app.system.get(home)!));
+      }
+    }
     box.append(this.wikiBox(this.wikiOf(f), f.type === 'body' && f.body.wikiOverview));
     if (f.type === 'body' && f.body.craft?.rover) box.append(this.picturesBox(f.body.wiki?.en, f.body.craft.rover.commons));
     const host = f.type === 'body' ? null : f.star.host;
@@ -289,6 +332,7 @@ export class Ui {
     const b = f.body;
     if (b.kind === 'moon' && b.parentBody) return t('moonOf', { name: bodyName(b.parentBody) });
     if (b.craft) return t(`craft.kind.${b.craft.kind}`);
+    if (b.lagrange) return t('kind.lagrange');
     return t(`kind.${b.kind}`);
   }
 
@@ -303,13 +347,24 @@ export class Ui {
     if (f.type === 'star') return f.star.planets ? [t('exo.note')] : [];
     const b = f.body;
     const out: string[] = [];
+    if (b.lagrange) {
+      const { of, point } = b.lagrange;
+      const small = this.app.system.get(of)!;
+      const own = ['earth', 'jupiter', 'moon'].includes(of); // texts of their own
+      const key = own ? `${of}.l${point}` : point >= 4 && massShare(small) > MU_STABLE ? 'unstable' : `l${point}`;
+      const names = { primary: bodyName(small.parentBody!), body: bodyName(small) };
+      return [t('lagrange.note.general', names), t(`lagrange.note.${key}`, names)];
+    }
     if (b.kind === 'hypothetical') return [t('hypo.note'), ...(b.assumed ?? []).map(a => t(`hypo.assumed.${a}`))];
     if (b.craft?.rover) {
       const r = b.craft.rover;
       return [t(r.source === 'nasa' ? (r.ended ? 'rover.noteNasaEnded' : 'rover.noteNasa') : 'rover.noteWikidata', { date: r.date ? dateText(daysFromDate(Date.parse(r.date))) : '' })];
     }
     if (b.craft?.epoch) return [t('craft.noteSgp4')];
-    if (b.craft) return [t('craft.noteHorizons', { from: dateText(b.craft.from!), to: dateText(b.craft.to!) })];
+    if (b.craft) {
+      const source = t('craft.noteHorizons', { from: dateText(b.craft.from!), to: dateText(b.craft.to!) });
+      return b.id === 'sc-91' ? [t('craft.noteHera'), source, t('craft.noteNear', { name: bodyName(b.parentBody!), from: dateText(b.craft.near!.from) })] : [source];
+    }
     if (b.radius == null) out.push(t('note.noSize'));
     else if (!b.texture && b.kind !== 'star') out.push(t('note.noTexture'));
     if (b.kind === 'moon') out.push(t('note.meanElements'));
@@ -334,6 +389,15 @@ export class Ui {
     };
     if (f.type === 'body') {
       const b = f.body;
+      if (b.lagrange) {
+        const p = app.system.pos[b.index];
+        const planet = app.system.get(b.lagrange.of)!;
+        // The distance from the Earth comes below anyway.
+        if (planet.id !== 'earth') rows.push([planet.id === 'moon' ? t('lagrange.dist.moon') : t('craft.distNear', { name: bodyName(planet) }), fmtDistance(length(sub(p, app.system.pos[planet.index])))]);
+        rows.push([t('lagrange.stable'), t(b.lagrange.point >= 4 && massShare(planet) < MU_STABLE ? 'lagrange.yes' : 'lagrange.no')]);
+        distRows(p);
+        return rows;
+      }
       if (b.craft) {
         const earthPos = app.system.pos[app.system.get('earth')!.index];
         const p = app.system.pos[b.index];
@@ -355,12 +419,15 @@ export class Ui {
           const age = dateFromDays(app.days) - Date.parse(b.craft.epoch);
           rows.push([t('craft.elements'), `${new Date(b.craft.epoch).toLocaleDateString(lang)} (${t('craft.age', { days: fmt(Math.abs(age) / 86400000, 2) })})`]);
           rows.push(['NORAD', String(b.craft.norad)]);
-        } else distRows(p);
+        } else {
+          if (b.craft.near?.at(app.days)) rows.push([t('craft.distNear', { name: bodyName(b.parentBody!) }), fmtDistance(length(app.system.rel[b.index]))]);
+          distRows(p);
+        }
         return rows;
       }
       if (b.number) rows.push([t('fact.number'), String(b.number)]);
       if (b.designation && b.designation !== b.name) rows.push([t('fact.designation'), b.designation]);
-      if (b.radiusEq && b.radiusPolar && Math.abs(b.radiusEq - b.radiusPolar) > 1) {
+      if (b.radiusEq && b.radiusPolar && Math.abs(b.radiusEq - b.radiusPolar) > Math.min(1, 0.05 * b.radiusEq)) {
         rows.push([t('fact.radiusEqPol'), `${fmt(b.radiusEq)} / ${fmt(b.radiusPolar)} km`]);
       } else {
         rows.push([t('fact.radius'), b.radius != null ? `${fmt(b.radius)} km${b.radiusEstimated ? ` (${t('hypo.radius')})` : ''}` : t('unknown')]);
@@ -368,7 +435,8 @@ export class Ui {
       if (b.massEarth) rows.push([t('fact.mass'), `${fmt(b.massEarth)} ${t('earthMasses')}`]);
       if (b.gm) {
         const kg = b.gm / G;
-        rows.push([t('fact.mass'), `${fmtSci(kg)} kg (${fmt(kg / EARTH_MASS)} ${t('earthMasses')})`]);
+        const earths = kg / EARTH_MASS;
+        rows.push([t('fact.mass'), `${fmtSci(kg)} kg${earths > 1e-6 ? ` (${fmt(earths)} ${t('earthMasses')})` : ''}`]);
       }
       const o = b.orbit;
       if (o && b.parentBody) {

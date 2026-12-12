@@ -140,3 +140,6 @@ body.sky-noinfo #info { display: none; }
 #errors .detail { color: #d9a8a4; }
 #errors .close { position: absolute; top: 6px; right: 8px; background: none; border: 0; color: inherit; font-size: 18px; cursor: pointer; }
 #errors .reload { background: #5a2228; border: 1px solid #c0504d; color: inherit; border-radius: 4px; padding: 3px 10px; cursor: pointer; }
+.lpoints { display: flex; gap: 6px; margin: 4px 0 8px; }
+.lpoints button { flex: 1; padding: 4px 0; cursor: pointer; color: #b9f0a0; background: rgba(255,255,255,.06); border: 1px solid rgba(185,240,160,.3); border-radius: 6px; }
+.lpoints button:hover { background: rgba(185,240,160,.15); }

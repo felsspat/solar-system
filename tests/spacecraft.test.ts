@@ -67,7 +67,7 @@ describe('probes and telescopes far out', () => {
 
   it('interpolate between samples: leaving out every other sample, the curve still meets it', () => {
     for (const s of file.deep) {
-      const half = { ...s, xyz: s.xyz.filter((_, k) => Math.floor(k / 3) % 2 === 0), step: s.step * 2, jd0: s.jd0 };
+      const half = { ...s, near: undefined, xyz: s.xyz.filter((_, k) => Math.floor(k / 3) % 2 === 0), step: s.step * 2, jd0: s.jd0 };
       const [body] = spacecraftBodies({ fetched: '', earth: [], deep: [half] });
       let worst = 0;
       const n = s.xyz.length / 3;
@@ -90,5 +90,70 @@ describe('probes and telescopes far out', () => {
     expect(system.known(system.get('sc-170')!)).toBe(false); // Webb launched in December 2021
     system.update(daysFromDate(Date.parse('2026-12-12T00:00:00Z')));
     expect(system.known(system.get('sc-170')!)).toBe(true);
+  });
+});
+
+describe('Hera at Didymos', () => {
+  const at = (iso: string) => {
+    system.update(daysFromDate(Date.parse(iso)));
+    return { hera: system.get('sc-91')!, didymos: system.get('didymos')!, dimorphos: system.get('dimorphos')! };
+  };
+  const day = (d: number) => system.get('sc-91')!.craft!.near!.at(d)!;
+
+  it('is a few dozen km away, on the sunward side, while Dimorphos circles at 1.16 km', () => {
+    for (let k = 1; k <= 31; k++) {
+      const { hera, didymos, dimorphos } = at(`2026-12-${String(k).padStart(2, '0')}T00:00:00Z`);
+      const r = sub(system.pos[hera.index], system.pos[didymos.index]);
+      expect(length(r)).toBeGreaterThan(15);
+      expect(length(r)).toBeLessThan(45);
+      expect(dot(r, system.pos[didymos.index])).toBeLessThan(0);
+      expect(length(sub(system.pos[dimorphos.index], system.pos[didymos.index]))).toBeCloseTo(1.16, 1);
+    }
+  });
+
+  it('flies faster than the escape speed, straight with corners', () => {
+    const { didymos } = at('2026-12-01T00:00:00Z');
+    const d0 = daysFromDate(Date.parse('2026-11-08T00:00:00Z'));
+    let corners = 0, fast = 0, n = 0, wasCorner = false;
+    for (let h = 0; h < 30 * 24; h += 2, n++) {
+      const d = d0 + h / 24;
+      const a = sub(day(d), day(d - 2 / 24)), b = sub(day(d + 2 / 24), day(d));
+      const speed = length(b) / 7200; // km/s
+      if (speed > Math.sqrt((2 * didymos.gm!) / length(day(d)))) fast++;
+      const corner = Math.acos(Math.min(1, dot(a, b) / length(a) / length(b))) / DEG > 20;
+      if (corner && !wasCorner) corners++;
+      wasCorner = corner;
+    }
+    console.log(`Hera: ${corners} corners in 30 days, faster than escape speed ${((100 * fast) / n).toFixed(0)} % of the time`);
+    expect(fast / n).toBeGreaterThan(0.9);
+    expect(corners).toBeGreaterThanOrEqual(7);
+    expect(corners).toBeLessThanOrEqual(11);
+  });
+
+  it('comes from the path around the Sun without a visible jump and ends with the data', () => {
+    const { hera } = at('2026-12-01T00:00:00Z');
+    const { from, to } = hera.craft!.near!;
+    system.update(from - 1e-6);
+    const before = system.pos[hera.index];
+    system.update(from + 1e-6);
+    const jump = length(sub(system.pos[hera.index], before));
+    console.log('Hera, jump where the two paths meet (km):', jump.toFixed(0));
+    expect(jump).toBeLessThan(5000); // about 40 000 km from Didymos, seen from millions of km
+    system.update(to + 1);
+    expect(system.known(hera)).toBe(false);
+  });
+});
+
+describe('Roman telescope', () => {
+  it('is near Sun–Earth L2 since its launch on 30 August 2026', () => {
+    system.update(daysFromDate(Date.parse('2026-08-29T00:00:00Z')));
+    const b = system.get('sc-211')!;
+    expect(system.known(b)).toBe(false);
+    system.update(daysFromDate(Date.parse('2026-12-12T00:00:00Z')));
+    const earth = system.pos[system.get('earth')!.index];
+    const r = sub(system.pos[b.index], earth);
+    expect(length(r)).toBeGreaterThan(1.0e6);
+    expect(length(r)).toBeLessThan(2.0e6);
+    expect(dot(r, earth) / length(r) / length(earth)).toBeGreaterThan(0.7); // away from the Sun
   });
 });

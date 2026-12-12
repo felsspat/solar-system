@@ -47,6 +47,9 @@ pictures of the article (REST `page/media-list`).
 - `src/data/hypothetical.json` (by hand, no script): proposed planets (Planet Nine, Planet X2) with the original papers
   (DOI + arXiv), published ranges and `assumed` (what the view makes up: place on the orbit, orientation of the orbit).
   Own kind `hypothetical`, own colour, own switch, name with "(?)". Never show any of it as fact.
+- Didymos/Dimorphos (`didymos()` in `build-data.mjs`) come from the Hera project's trajectory in Horizons (ids 920065803,
+  120065803), so Hera fits them. Dimorphos' osculating elements mislead (they say e ≈ 0.04 with the periapsis running along
+  with the moon, because of Didymos' flattening): a circle is fitted to the positions instead (within 1 m).
 - New source → keep `CREDITS.md`, `src/data/sources.json` (window "Quellen und Tests" / "Sources and tests") and the
   footer (`credits` in `locales`) up to date.
 - **Check against an independent computation:** `tests/verify.test.ts` compares with Astronomy Engine (devDependency
@@ -70,7 +73,10 @@ pictures of the article (REST `page/media-list`).
 
 - `src/astro/spacecraft.ts`: kind `spacecraft`, no sphere and no Kepler orbit, position through `track(days)`: SGP4
   (satellite.js, JS part only; `worker.format = 'es'` in vite.config because of its WASM worker) → Earth-fixed via GMST
-  → our IAU Earth; probes Catmull–Rom between Horizons points. Outside the data NaN → `system.known(b)` false.
+  → our IAU Earth; probes Catmull–Rom between Horizons points. A probe that stays at a small
+  body (`near`: Hera at Didymos) has that body as parent and a second path relative to it every 2 h; `PathLine` draws
+  14 days back, 7 ahead, and choosing it looks from the Sun. Hera's data end 2027-01-11: renew from Horizons (the file
+  grows there). Outside the data NaN → `system.known(b)` false.
   Added after start with `system.add` (positions NaN until the next `update`). Tests: `tests/spacecraft.test.ts`.
 - `src/astro/rovers.ts`: rovers are `spacecraft` with `craft.rover`, parent `mars`; place = planetocentric lat/east
   lon on Mars' ellipsoid in its IAU frame, unknown before landing. Paths are `Line`s inside the Mars `BodyView.spin`
@@ -78,6 +84,11 @@ pictures of the article (REST `page/media-list`).
   straight down. Checked by eye: Curiosity's path lies on Mount Sharp in Gale crater. Tests: `tests/rovers.test.ts`.
 - Labels behind a body that fills much of the view are hidden by a line-of-sight test against the sphere (the flat
   disk estimate is too small up close).
+
+- `src/astro/lagrange.ts`: five points (kind `lagrange`, id `<body>-l1` … `-l5`) for every body whose mass and parent's mass
+  are known. Shown for the chosen body always (also when one of its points, or what is there, is chosen); the switch
+  `lagrange` (off by default) shows those of all planets with the Sun. Earth, Jupiter and the Moon have texts of their own.
+  Checked: Webb, Hektor, Saturn's trojan moons (`tests/lagrange.test.ts`).
 
 ## Error messages
 

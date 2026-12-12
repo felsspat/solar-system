@@ -235,8 +235,8 @@
         },
         {
           "what": {
-            "de": "Orte der Raumsonden und der Teleskope Webb und Euclid (2020–2035, alle 2 Tage)",
-            "en": "Positions of the space probes and of the Webb and Euclid telescopes (2020–2035, every 2 days)"
+            "de": "Orte der Raumsonden und der Teleskope Webb, Euclid und Roman (2020–2035, alle 2 Tage; Hera bei Didymos alle 2 Stunden), Bahnen von Didymos und Dimorphos",
+            "en": "Positions of the space probes and of the Webb, Euclid and Roman telescopes (2020–2035, every 2 days; Hera at Didymos every 2 hours), orbits of Didymos and Dimorphos"
           },
           "by": "JPL Horizons, NASA/JPL Solar System Dynamics",
           "license": "public-domain",
@@ -385,8 +385,8 @@
       "en": "Picture: after every change to the rendering we look at screenshots (day and night on Earth, Saturn's ring plane, the Milky Way against the stars, e.g. the Pleiades and the Magellanic Clouds)."
     },
     {
-      "de": "Raumfahrt (tests/spacecraft.test.ts): Die ISS steht in unserer gedrehten Erde über demselben Punkt der Erdoberfläche und in derselben Höhe, die SGP4 angibt (Abweichung unter 0,15°); Wettersatelliten bleiben in rund 35 800 km Höhe; Voyager 1 ist Ende 2026 rund 170 AE von der Sonne entfernt, Webb rund 1,5 Mio. km von der Erde; die Glättung zwischen den Horizons-Punkten trifft weggelassene Punkte.",
-      "en": "Spacecraft (tests/spacecraft.test.ts): in our turning Earth the ISS stands over the same point of the ground and at the same height that SGP4 gives (within 0.15°); weather satellites stay at about 35,800 km; Voyager 1 is about 170 AU from the Sun at the end of 2026, Webb about 1.5 million km from the Earth; the smoothing between Horizons points meets points left out."
+      "de": "Raumfahrt (tests/spacecraft.test.ts): Die ISS steht in unserer gedrehten Erde über demselben Punkt der Erdoberfläche und in derselben Höhe, die SGP4 angibt (Abweichung unter 0,15°); Wettersatelliten bleiben in rund 35 800 km Höhe; Voyager 1 ist Ende 2026 rund 170 AE von der Sonne entfernt, Webb rund 1,5 Mio. km von der Erde; die Glättung zwischen den Horizons-Punkten trifft weggelassene Punkte; Hera ist im Dezember 2026 rund 25–40 km von Didymos entfernt, fliegt gerade Strecken mit Ecken und kommt ohne Sprung aus der Reisebahn an.",
+      "en": "Spacecraft (tests/spacecraft.test.ts): in our turning Earth the ISS stands over the same point of the ground and at the same height that SGP4 gives (within 0.15°); weather satellites stay at about 35,800 km; Voyager 1 is about 170 AU from the Sun at the end of 2026, Webb about 1.5 million km from the Earth; the smoothing between Horizons points meets points left out; Hera is about 25–40 km from Didymos in December 2026, flies straight stretches with corners and arrives from its cruise without a jump."
     },
     {
       "de": "Mars-Rover (tests/rovers.test.ts): Jeder Rover steht auf der Marsoberfläche an seiner Breite und Länge im Mars-eigenen Koordinatensystem, auch wenn sich der Mars dreht; vor der Landung ist er nicht da; die Fahrspur endet am Rover; Curiosity steht im Gale-Krater, Perseverance im Jezero-Krater. Im Bild geprüft: Curiosity's Spur liegt auf der Karte am Mount Sharp.",
@@ -419,8 +419,8 @@
       "en": "Proposed planets have never been seen."
     },
     {
-      "de": "Satelliten: Die Bahndaten altern. Nach etwa einer Woche stimmt der Ort einer niedrigen Bahn (ISS, Hubble) nur noch ungefähr, nach Wochen nicht mehr; die Daten werden nur beim Bauen der Seite erneuert. Raumsonden sind nur von 2020 bis 2035 enthalten, künftige Orte sind die geplante Bahn. Swift und TESS fehlen, weil CelesTrak für sie derzeit keine Bahndaten hat.",
-      "en": "Satellites: orbit data age. After about a week the position of a low orbit (ISS, Hubble) is only rough, after weeks it is wrong; the data are only renewed when the page is built. Space probes are included only from 2020 to 2035; future positions are the planned path. Swift and TESS are missing because CelesTrak currently has no orbit data for them."
+      "de": "Satelliten: Die Bahndaten altern. Nach etwa einer Woche stimmt der Ort einer niedrigen Bahn (ISS, Hubble) nur noch ungefähr, nach Wochen nicht mehr; die Daten werden nur beim Bauen der Seite erneuert. Raumsonden sind nur von 2020 bis 2035 enthalten, künftige Orte sind die geplante Bahn. Für Hera reichen die Daten bisher nur bis zum 11. Januar 2027. Swift und TESS fehlen, weil CelesTrak für sie derzeit keine Bahndaten hat.",
+      "en": "Satellites: orbit data age. After about a week the position of a low orbit (ISS, Hubble) is only rough, after weeks it is wrong; the data are only renewed when the page is built. Space probes are included only from 2020 to 2035; future positions are the planned path. For Hera the data so far end on 11 January 2027. Swift and TESS are missing because CelesTrak currently has no orbit data for them."
     }
   ],
   "planned": [

@@ -4,7 +4,7 @@
 import { eciToEcf, gstime, json2satrec, propagate } from 'satellite.js';
 import type { OMMJsonObject } from 'satellite.js';
 import type { BodyData, WikiLink } from '../data/types';
-import { type V3, add, scale } from './math';
+import { type V3, add, scale, sub } from './math';
 import type { SolarSystem } from './system';
 import { J2000_JD, dateFromDays } from './time';
 
@@ -22,14 +22,33 @@ export interface CraftInfo {
   horizons?: string;
   from?: number;
   to?: number;
+  /** Stays at a small body (Hera at Didymos): since when there is a fine path relative to it, and that path. */
+  near?: NearPath;
   /** On Mars: everything about the rover (src/astro/rovers.ts). */
   rover?: import('./rovers').RoverData;
+}
+
+export interface NearPath {
+  /** Our id of the body. */
+  body: string;
+  /** Days since J2000. */
+  from: number;
+  to: number;
+  /** Position relative to the body (ecliptic J2000, km); null outside the span. */
+  at: (days: number) => V3 | null;
+}
+
+/** Equally spaced positions: x, y, z in km, one after the other; jd0 and step in days. */
+interface Samples {
+  jd0: number;
+  step: number;
+  xyz: number[];
 }
 
 export interface SpacecraftFile {
   fetched: string;
   earth: { id: string; name: string; kind: CraftKind; norad: number; stdMag: number | null; omm: OMMJsonObject; wiki?: WikiLink }[];
-  deep: { id: string; name: string; kind: CraftKind; horizons: string; centre: 'sun' | 'earth'; jd0: number; step: number; xyz: number[]; wiki?: WikiLink }[];
+  deep: ({ id: string; name: string; kind: CraftKind; horizons: string; centre: 'sun' | 'earth'; near?: Samples & { body: string }; wiki?: WikiLink } & Samples)[];
 }
 
 /** Catmull–Rom through equally spaced samples; t in sample units. */
@@ -44,6 +63,13 @@ function sample(xyz: number[], t: number): V3 {
     out[c] = 0.5 * (2 * p1 + (-p0 + p2) * u + (2 * p0 - 5 * p1 + 4 * p2 - p3) * u * u + (-p0 + 3 * p1 - 3 * p2 + p3) * u * u * u);
   }
   return out;
+}
+
+/** Span and curve of equally spaced samples. */
+function curve(s: Samples) {
+  const from = s.jd0 - J2000_JD;
+  const to = from + (s.xyz.length / 3 - 1) * s.step;
+  return { from, to, at: (days: number) => (days < from || days > to ? null : sample(s.xyz, (days - from) / s.step)) };
 }
 
 export function spacecraftBodies(file: SpacecraftFile): BodyData[] {
@@ -64,12 +90,20 @@ export function spacecraftBodies(file: SpacecraftFile): BodyData[] {
     });
   }
   for (const s of file.deep) {
-    const from = s.jd0 - J2000_JD;
-    const to = from + (s.xyz.length / 3 - 1) * s.step;
+    const far = curve(s);
+    const near = s.near && { body: s.near.body, ...curve(s.near) };
     out.push({
-      id: s.id, name: s.name, kind: 'spacecraft', parent: s.centre, radius: null, wiki: s.wiki,
-      craft: { kind: s.kind, horizons: s.horizons, from, to },
-      track: (days: number) => (days < from || days > to ? null : sample(s.xyz, (days - from) / s.step)),
+      // One that stays at a small body belongs to it; on the way there its path is the one around the Sun.
+      id: s.id, name: s.name, kind: 'spacecraft', parent: near?.body ?? s.centre, radius: null, wiki: s.wiki,
+      craft: { kind: s.kind, horizons: s.horizons, from: far.from, to: near?.to ?? far.to, near },
+      track: near
+        ? (days: number, system: SolarSystem) => {
+          const close = near.at(days);
+          if (close) return close;
+          const p = far.at(days);
+          return p && days < near.from ? sub(p, system.rel[system.get(near.body)!.index]) : null;
+        }
+        : far.at,
     });
   }
   return out;

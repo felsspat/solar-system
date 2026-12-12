@@ -7,6 +7,7 @@ import { exoPosition, planetRadius, starPosKm } from '../astro/exo';
 import { AU_KM, LY_KM, PC_LY, type V3, add, eclipticFromEquatorial, equatorialDirection, length, scale, sub } from '../astro/math';
 import { lang as currentLang, t } from '../i18n';
 import { apparentMagnitude } from '../astro/magnitude';
+import { AT_LAGRANGE } from '../astro/lagrange';
 import { type RoverData, surfacePoint } from '../astro/rovers';
 import { type Place, type SkyNow, altAz, artificialFromSqm, direction, observer, skyNow } from '../astro/sky';
 import type { Body, SolarSystem } from '../astro/system';
@@ -19,7 +20,7 @@ import { relative, toThree } from './convert';
 import { OrbitCamera } from './controls';
 import { ExoSystemView } from './exosystem';
 import { type LabelItem, Labels } from './labels';
-import { OrbitLine } from './orbits';
+import { OrbitLine, PathLine } from './orbits';
 import { StarField } from './stars';
 import { type Constellation, SkyView } from './sky';
 
@@ -33,6 +34,7 @@ export interface Settings {
   hypothetical: boolean;
   constellations: boolean;
   spacecraft: boolean;
+  lagrange: boolean;
 }
 
 /** Looking at the sky from a place on Earth. */
@@ -59,7 +61,7 @@ const COMPASS: [number, string][] = [[0, 'N'], [45, 'NE'], [90, 'E'], [135, 'SE'
 
 const KIND_LABEL_COLOR: Record<string, string> = {
   star: '#ffd27a', planet: '#cfe3ff', dwarf: '#e8cfa8', moon: '#b8b8b8', asteroid: '#c7b29a', trojan: '#c7b29a',
-  centaur: '#c7b29a', tno: '#d9c2a8', hypothetical: '#d6a8ff', spacecraft: '#7fe0ff',
+  centaur: '#c7b29a', tno: '#d9c2a8', hypothetical: '#d6a8ff', spacecraft: '#7fe0ff', lagrange: '#b9f0a0',
 };
 const KIND_ORBIT_COLOR: Record<string, number> = {
   planet: 0x5d8fd6, dwarf: 0xc09a6b, moon: 0x8a8a8a, asteroid: 0x8c7660, trojan: 0x8c7660, centaur: 0x8c7660, tno: 0x9c8a74,
@@ -102,6 +104,8 @@ export class App {
   private focalPx = 1;
   private listeners: { focus: ((t: Target) => void)[] } = { focus: [] };
   private roverTracks: Line[] = [];
+  /** Paths of spacecraft at a small body (Hera at Didymos). */
+  private nearPaths = new Map<Body, PathLine>();
   /** Day the satellite elements were fetched (ISO date), once loaded. */
   spacecraftFetched = '';
   /** Set while looking from the ground. */
@@ -119,7 +123,7 @@ export class App {
     container.appendChild(this.renderer.domElement);
     this.controls = new OrbitCamera(this.camera, this.renderer.domElement);
     this.labels = new Labels(labelCanvas);
-    this.settings = { orbits: true, labels: true, moons: true, small: true, stars: true, milkyWay: true, hypothetical: true, constellations: true, spacecraft: true,
+    this.settings = { orbits: true, labels: true, moons: true, small: true, stars: true, milkyWay: true, hypothetical: true, constellations: true, spacecraft: true, lagrange: false,
       ...JSON.parse(localStorage.getItem('settings') ?? '{}') };
 
     this.scene.add(this.sunLight, new AmbientLight(0xffffff, 0.015));
@@ -396,11 +400,13 @@ export class App {
       for (const f of this.listeners.focus) f(t);
       return;
     }
-    const d1 = arrivalDistance(t);
-    // Something standing on a surface (a rover): look straight down on it.
     this.system.update(this.days); // bodies added since the last frame have no place yet
-    if (t.type === 'body' && t.body.craft?.rover && t.body.parentBody && this.system.known(t.body)) {
-      const up = sub(this.system.pos[t.body.index], this.system.pos[t.body.parentBody.index]);
+    const d1 = arrivalDistance(t, this.system, this.days);
+    // Something standing on a surface (a rover): look straight down on it. At a small body (Hera): look from the Sun, so
+    // its angular path (in front of the asteroid's day side) is seen face on.
+    const near = t.type === 'body' && t.body.craft?.near?.at(this.days);
+    if (t.type === 'body' && (t.body.craft?.rover || near) && t.body.parentBody && this.system.known(t.body)) {
+      const up = near ? scale(this.system.pos[t.body.index], -1) : sub(this.system.pos[t.body.index], this.system.pos[t.body.parentBody.index]);
       const r = length(up);
       const yaw = Math.atan2(up[1], up[0]), pitch = Math.asin(up[2] / r);
       if (instant) this.controls.setAngles(yaw, pitch);
@@ -482,6 +488,7 @@ export class App {
     this.sunLight.position.copy(sunRel);
     for (const v of this.bodyViews) v.update(this.system, this.origin, this.camera, this.focalPx, sunRel);
     this.updateOrbits();
+    this.updateNearPaths();
     this.updateExo();
     const camDist = this.controls.distance;
     if (this.starField) {
@@ -552,11 +559,20 @@ export class App {
     }
   }
 
+  /** The body whose Lagrange points belong to what is chosen: the body itself, or the pair of a point or of what is there. */
+  private lagrangePair(): string | null {
+    if (this.focus.type !== 'body') return null;
+    const b = this.focus.body;
+    return (b.lagrange ?? this.system.get(AT_LAGRANGE[b.id] ?? '')?.lagrange)?.of ?? b.id;
+  }
+
   private bodyShown(b: Body): boolean {
     if (b.kind === 'moon' && !this.settings.moons) return false;
     if (SMALL.has(b.kind) && !this.settings.small) return false;
     if (b.kind === 'hypothetical' && !this.settings.hypothetical) return false;
     if (b.kind === 'spacecraft' && !this.settings.spacecraft) return false;
+    // Lagrange points: those of the chosen body always, all of the Sun and the planets with the switch.
+    if (b.lagrange && b.lagrange.of !== this.lagrangePair() && !(this.settings.lagrange && b.parent === 'sun' && this.system.get(b.lagrange.of)!.kind === 'planet')) return false;
     return this.system.known(b);
   }
 
@@ -596,6 +612,23 @@ export class App {
     }
   }
 
+  private updateNearPaths() {
+    for (const b of this.system.bodies) {
+      const near = b.craft?.near;
+      if (!near) continue;
+      let line = this.nearPaths.get(b);
+      if (!line) {
+        line = new PathLine(KIND_LABEL_COLOR.spacecraft);
+        this.nearPaths.set(b, line);
+        this.scene.add(line.line);
+      }
+      const center = this.system.pos[b.parentBody!.index];
+      const px = (length(this.system.rel[b.index]) / this.distanceFromCamera(center)) * this.focalPx;
+      if (this.settings.orbits && this.bodyShown(b) && near.at(this.days) && px > 14) line.update(near, this.days, center, this.origin);
+      else line.hide();
+    }
+  }
+
   private activeHost(): StarData | null {
     if (this.focus.type === 'star' && this.focus.star.planets) return this.focus.star;
     if (this.focus.type === 'exo') return this.focus.star;
@@ -621,6 +654,7 @@ export class App {
     const chain = this.focusChain();
     const sp = { x: 0, y: 0 }, pp = { x: 0, y: 0 };
     const focusKey = targetKey(this.focus);
+    const pair = this.lagrangePair();
     const viewByBody = new Map(this.bodyViews.map(v => [v.body, v]));
     // Disks on screen that hide what is behind them.
     const disks: { x: number; y: number; r: number; d: number; body: Body }[] = [];
@@ -652,14 +686,16 @@ export class App {
       const isFocus = this.focus.type === 'body' && this.focus.body === b;
       if (b.parentBody && !chain.has(b)) {
         if (b.orbit && this.zoomFit(b.orbit.a) < 0.3) continue;
-        const p = this.screen(this.system.pos[b.parentBody.index], pp);
+        // A Lagrange point belongs to its planet: hide it while it sits on the planet on screen.
+        const anchor = b.lagrange ? this.system.get(b.lagrange.of)! : b.parentBody;
+        const p = this.screen(this.system.pos[anchor.index], pp);
         if (p && Math.hypot(p.x - s.x, p.y - s.y) < 16) continue;
       }
       if (hidden(s.x, s.y, this.distanceFromCamera(this.system.pos[b.index]), b, this.system.pos[b.index])) continue;
       const disk = viewByBody.get(b)?.pixels ?? 0;
       const r = b.radius ?? 1;
       const priority = isFocus ? 1000 : chain.has(b) ? 600 : b.kind === 'star' ? 700 : b.kind === 'planet' ? 500
-        : b.kind === 'dwarf' || b.kind === 'hypothetical' ? 400 : b.kind === 'spacecraft' ? 140 : b.kind === 'moon' ? 100 + Math.log10(r + 1) * 60 : 150 + Math.log10(r + 1) * 20;
+        : b.kind === 'dwarf' || b.kind === 'hypothetical' ? 400 : b.kind === 'spacecraft' ? 140 : b.lagrange ? (b.lagrange.of === pair ? 580 : 135) : b.kind === 'moon' ? 100 + Math.log10(r + 1) * 60 : 150 + Math.log10(r + 1) * 20;
       items.push({ x: s.x, y: s.y, text: b.kind === 'hypothetical' ? `${bodyName(b)} (?)` : bodyName(b), color: KIND_LABEL_COLOR[b.kind] ?? '#ccc', priority,
         target: { type: 'body', body: b }, dot: disk < 2.5 && b.kind !== 'star', disk: Math.min(disk, 4000), focus: isFocus });
     }

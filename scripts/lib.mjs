@@ -106,3 +106,19 @@ export function csv(text) {
   const head = split(lines[0]);
   return lines.slice(1).map(l => Object.fromEntries(split(l).map((v, k) => [head[k], v])));
 }
+
+const HORIZONS = 'https://ssd.jpl.nasa.gov/api/horizons.api?';
+/** JPL Horizons request: state vectors (positions, km) or osculating elements (`type` ELEMENTS), ecliptic J2000. */
+export function horizonsUrl(id, center, start, stop, step, type = 'VECTORS') {
+  const q = new URLSearchParams({
+    format: 'text', COMMAND: `'${id}'`, EPHEM_TYPE: type, CENTER: `'${center}'`, START_TIME: `'${start}'`,
+    STOP_TIME: `'${stop}'`, STEP_SIZE: `'${step}'`, REF_PLANE: 'ECLIPTIC', REF_SYSTEM: 'ICRF', VEC_TABLE: '1',
+    CSV_FORMAT: 'YES', OUT_UNITS: 'KM-S', OBJ_DATA: 'NO', MAKE_EPHEM: 'YES',
+  });
+  return HORIZONS + q;
+}
+/** Table rows of a Horizons answer (first column: Julian date TDB); null when it has none. */
+export function horizonsRows(text) {
+  const body = text.split('$$SOE')[1]?.split('$$EOE')[0];
+  return body ? body.trim().split('\n').map(l => l.split(',').map(s => s.trim())) : null;
+}

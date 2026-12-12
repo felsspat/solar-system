@@ -5,6 +5,7 @@ import bodies from './data/bodies.json';
 import hypothetical from './data/hypothetical.json';
 import type { BodiesFile, BodyData, StarsFile } from './data/types';
 import { catchAll, checkWebGl, loadJson } from './errors';
+import { lagrangeBodies } from './astro/lagrange';
 import { lang, setLang } from './i18n';
 import { parseHash, Ui } from './ui';
 import { daysFromDate } from './astro/time';
@@ -34,7 +35,9 @@ if (checkWebGl()) main();
 
 function main() {
   // Real bodies plus the proposed planets (shown apart, with their papers).
-  const system = new SolarSystem([...(bodies as BodiesFile).bodies, ...(hypothetical.bodies as BodyData[])]);
+  // Lagrange points last: their place comes from the planets' orbits, computed before them.
+  const system = new SolarSystem([...(bodies as BodiesFile).bodies, ...(hypothetical.bodies as BodyData[]),
+    ...lagrangeBodies((bodies as BodiesFile).bodies)]);
   const app = new App(system, document.getElementById('view')!, document.getElementById('labels') as HTMLCanvasElement);
   const ui = new Ui(app);
 
