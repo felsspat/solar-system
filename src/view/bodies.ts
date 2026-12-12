@@ -206,9 +206,9 @@ export class BodyView {
  */
 const CENTRE_180 = new Set(['europa', 'ganymede', 'callisto', 'mimas', 'enceladus', 'tethys', 'dione', 'rhea', 'titan', 'iapetus', 'pluto', 'ceres']);
 
-function loadTexture(url: string, renderer: WebGLRenderer, done: (t: Texture) => void) {
+export function loadTexture(url: string, renderer: WebGLRenderer, done: (t: Texture) => void, mostTouch = 4096) {
   // The largest maps (8192 px) take 170 MB each: too much for phones, and some cannot show them at all.
-  const most = Math.min(renderer.capabilities.maxTextureSize, window.matchMedia('(pointer: coarse)').matches ? 4096 : Infinity);
+  const most = Math.min(renderer.capabilities.maxTextureSize, window.matchMedia('(pointer: coarse)').matches ? mostTouch : Infinity);
   loader.load(url, (t: Texture) => {
     const image = t.image as HTMLImageElement;
     if (image.width > most) {

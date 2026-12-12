@@ -1,4 +1,6 @@
 import { type RoversFile, roverBodies } from './astro/rovers';
+import sites from './data/mars-sites.json';
+import type { Site } from './view/sites';
 import { type SpacecraftFile, spacecraftBodies } from './astro/spacecraft';
 import { SolarSystem } from './astro/system';
 import bodies from './data/bodies.json';
@@ -135,6 +137,7 @@ function main() {
       if (!data) return;
       system.add(roverBodies(data));
       app.setRoverTracks(data.rovers);
+      app.setRoverSites(sites as Site[]);
       ui.renderTree();
       const t = parseHash(app);
       if (t && t.type === 'body' && t.body.parent === 'mars' && t.body.kind === 'spacecraft') {

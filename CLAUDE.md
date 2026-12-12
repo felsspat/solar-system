@@ -90,6 +90,13 @@ pictures of the article (REST `page/media-list`).
   lon on Mars' ellipsoid in its IAU frame, unknown before landing. Paths are `Line`s inside the Mars `BodyView.spin`
   (local axes x prime meridian, y north, z = −90° east), 0.3 km above the map. Choosing a rover turns the camera to look
   straight down. Checked by eye: Curiosity's path lies on Mount Sharp in Gale crater. Tests: `tests/rovers.test.ts`.
+- Spirit and Opportunity: paths from `scripts/mer-paths.json` (`build-mer-paths.py`, once; Wikidata has their landing places only).
+- Sharp ground at the rovers: `scripts/build-mars-sites.py [site …]` (WSL, Pillow + numpy; once by hand) reads only the parts it
+  needs of the huge USGS GeoTIFFs by range requests → `public/textures/mars/<rover>-<1…4>.jpg` (192, 24, 6 m CTX; 1 m HiRISE
+  around the two active rovers) and `src/data/mars-sites.json`. `src/view/sites.ts` lays them on the sphere as patches with soft
+  edges, loaded when near. Lessons: the TIFFs store differences (predictor 2), empty parts are −32768 **or 0**. When an active
+  rover has driven more than ~1 km from the middle of its 1 m picture, run the script again (nothing reports it: a failing test
+  would block the weekly refresh).
 - Labels behind a body that fills much of the view are hidden by a line-of-sight test against the sphere (the flat
   disk estimate is too small up close).
 

@@ -30,6 +30,7 @@ import { OrbitCamera } from './controls';
 import { ExoSystemView } from './exosystem';
 import { type LabelItem, Labels } from './labels';
 import { OrbitLine, PathLine } from './orbits';
+import { type Site, SitePatch, TRACK_LIFT } from './sites';
 import { StarField } from './stars';
 import { type Constellation, SkyView } from './sky';
 
@@ -115,6 +116,7 @@ export class App {
   private focalPx = 1;
   private listeners: { focus: ((t: Target) => void)[] } = { focus: [] };
   private roverTracks: Line[] = [];
+  private sitePatches: SitePatch[] = [];
   /** Paths of spacecraft, and those around Sun–Earth L1 and L2 in the frame that turns with the Earth. */
   private paths = new Map<string, PathLine>();
   private comets: { body: Body; orbit: CometOrbit; tail: CometTail }[] = [];
@@ -666,6 +668,8 @@ export class App {
     const sunRel = relative([0, 0, 0], this.origin);
     this.sunLight.position.copy(sunRel);
     for (const v of this.bodyViews) v.update(this.system, this.origin, this.camera, this.focalPx, sunRel);
+    const mars = this.sitePatches.length ? this.bodyViews.find(v => v.body.id === 'mars')! : null;
+    for (const p of this.sitePatches) p.update(this.camera, this.focalPx, mars!.group.visible && mars!.pixels > 200);
     this.updateOrbits();
     this.updatePaths();
     this.updateComets();
@@ -719,6 +723,19 @@ export class App {
     return Math.max(0, Math.min(1, (Math.log10(r) + 2.3) / 0.7));
   }
 
+  /** Sharper pictures of the ground around the rovers. They belong to the map of Mars, so no switch hides them. */
+  setRoverSites(sites: Site[]) {
+    const view = this.bodyViews.find(v => v.body.id === 'mars');
+    if (!view) return;
+    for (const s of sites) {
+      s.views.forEach((v, level) => {
+        const p = new SitePatch(view.body, v, level, this.renderer);
+        view.spin.add(p.mesh);
+        this.sitePatches.push(p);
+      });
+    }
+  }
+
   /** Driven paths of the rovers, drawn on Mars' turning sphere a little above the map. */
   setRoverTracks(rovers: RoverData[]) {
     const view = this.bodyViews.find(v => v.body.id === 'mars');
@@ -728,7 +745,7 @@ export class App {
       const pts = new Float32Array((r.track.length / 2) * 3);
       for (let k = 0; k < r.track.length / 2; k++) {
         // Body axes (x prime meridian, y 90° east, z north) → the sphere's local axes (x, y north, z = −east).
-        const [x, y, z] = surfacePoint(view.body, r.track[2 * k + 1], r.track[2 * k], 0.3);
+        const [x, y, z] = surfacePoint(view.body, r.track[2 * k + 1], r.track[2 * k], TRACK_LIFT);
         pts.set([x, z, -y], k * 3);
       }
       const geo = new BufferGeometry();

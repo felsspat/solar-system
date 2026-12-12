@@ -1,0 +1,192 @@
+[
+ {
+  "id": "rover-sojourner",
+  "views": [
+   {
+    "file": "sojourner-1.jpg",
+    "lon": -33.22,
+    "lat": 19.13,
+    "half": 3.316896,
+    "metres": 192.0,
+    "from": "ctx"
+   },
+   {
+    "file": "sojourner-2.jpg",
+    "lon": -33.22,
+    "lat": 19.13,
+    "half": 0.414612,
+    "metres": 24.0,
+    "from": "ctx"
+   },
+   {
+    "file": "sojourner-3.jpg",
+    "lon": -33.22,
+    "lat": 19.13,
+    "half": 0.103653,
+    "metres": 6.0,
+    "from": "ctx"
+   }
+  ]
+ },
+ {
+  "id": "rover-spirit",
+  "views": [
+   {
+    "file": "spirit-1.jpg",
+    "lon": 175.501981,
+    "lat": -14.581996,
+    "half": 3.316896,
+    "metres": 192.0,
+    "from": "ctx"
+   },
+   {
+    "file": "spirit-2.jpg",
+    "lon": 175.501981,
+    "lat": -14.581996,
+    "half": 0.414612,
+    "metres": 24.0,
+    "from": "ctx"
+   },
+   {
+    "file": "spirit-3.jpg",
+    "lon": 175.501981,
+    "lat": -14.581996,
+    "half": 0.155479,
+    "metres": 6.0,
+    "from": "ctx"
+   }
+  ]
+ },
+ {
+  "id": "rover-opportunity",
+  "views": [
+   {
+    "file": "opportunity-1.jpg",
+    "lon": -5.44507,
+    "lat": -2.137831,
+    "half": 3.316896,
+    "metres": 192.0,
+    "from": "ctx"
+   },
+   {
+    "file": "opportunity-2.jpg",
+    "lon": -5.44507,
+    "lat": -2.137831,
+    "half": 0.414612,
+    "metres": 24.0,
+    "from": "ctx"
+   },
+   {
+    "file": "opportunity-3.jpg",
+    "lon": -5.350057,
+    "lat": -2.328953,
+    "half": 0.155479,
+    "metres": 6.0,
+    "from": "ctx"
+   }
+  ]
+ },
+ {
+  "id": "rover-curiosity",
+  "views": [
+   {
+    "file": "curiosity-1.jpg",
+    "lon": 137.40106,
+    "lat": -4.708622,
+    "half": 3.316896,
+    "metres": 192.0,
+    "from": "ctx"
+   },
+   {
+    "file": "curiosity-2.jpg",
+    "lon": 137.40106,
+    "lat": -4.708622,
+    "half": 0.414612,
+    "metres": 24.0,
+    "from": "ctx"
+   },
+   {
+    "file": "curiosity-3.jpg",
+    "lon": 137.40106,
+    "lat": -4.708622,
+    "half": 0.155479,
+    "metres": 6.0,
+    "from": "ctx"
+   },
+   {
+    "file": "curiosity-4.jpg",
+    "lon": 137.389173,
+    "lat": -4.827965,
+    "half": 0.025913,
+    "metres": 1.0,
+    "from": "hirise"
+   }
+  ]
+ },
+ {
+  "id": "rover-perseverance",
+  "views": [
+   {
+    "file": "perseverance-1.jpg",
+    "lon": 77.339959,
+    "lat": 18.459611,
+    "half": 3.316896,
+    "metres": 192.0,
+    "from": "ctx"
+   },
+   {
+    "file": "perseverance-2.jpg",
+    "lon": 77.339959,
+    "lat": 18.459611,
+    "half": 0.414612,
+    "metres": 24.0,
+    "from": "ctx"
+   },
+   {
+    "file": "perseverance-3.jpg",
+    "lon": 77.339959,
+    "lat": 18.459611,
+    "half": 0.155479,
+    "metres": 6.0,
+    "from": "ctx"
+   },
+   {
+    "file": "perseverance-4.jpg",
+    "lon": 77.232748,
+    "lat": 18.435551,
+    "half": 0.025913,
+    "metres": 1.0,
+    "from": "hirise"
+   }
+  ]
+ },
+ {
+  "id": "rover-zhurong",
+  "views": [
+   {
+    "file": "zhurong-1.jpg",
+    "lon": 109.925,
+    "lat": 25.066,
+    "half": 3.316896,
+    "metres": 192.0,
+    "from": "ctx"
+   },
+   {
+    "file": "zhurong-2.jpg",
+    "lon": 109.925,
+    "lat": 25.066,
+    "half": 0.414612,
+    "metres": 24.0,
+    "from": "ctx"
+   },
+   {
+    "file": "zhurong-3.jpg",
+    "lon": 109.925,
+    "lat": 25.066,
+    "half": 0.103653,
+    "metres": 6.0,
+    "from": "ctx"
+   }
+  ]
+ }
+]

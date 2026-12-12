@@ -1,7 +1,9 @@
 // Rovers (and the Ingenuity helicopter) on Mars → public/data/rovers.json
 //   node scripts/build-rovers.mjs [--fresh]
 // Curiosity and Perseverance: current place and driven path from NASA's mission maps (MMGIS; fetched once here, never
-// by the page). Rovers that ended: their last place from Wikidata (CC0). Mission dates written by hand below.
+// by the page). Spirit and Opportunity: scripts/mer-paths.json (made once by build-mer-paths.py; Wikidata gives their landing
+// places). The others that ended: their last place from Wikidata (CC0). Mission dates written by hand below.
+import fs from 'node:fs';
 import path from 'node:path';
 import { findArticles, get, ROOT, wikiLink, writeJson } from './lib.mjs';
 
@@ -57,6 +59,9 @@ for (const [id, mission] of [['perseverance', 'M20'], ['curiosity', 'MSL']]) {
   const km = flights.features.reduce((s, f) => s + (f.properties.Length_m ?? 0), 0) / 1000;
   live.ingenuity = { lat: lastStop.Lat, lon: lastStop.Lon, flights: lastStop.Flight, distKm: +km.toFixed(2), track: thin(flights.features, 10), source: 'nasa' };
 }
+
+const mer = JSON.parse(fs.readFileSync(path.join(ROOT, 'scripts/mer-paths.json'), 'utf8'));
+for (const id in mer) live[id] = { ...mer[id], source: 'mer' };
 
 // ---------- Wikidata: last place of the others (only when Wikidata has exactly one place on Mars) ----------
 const titles = ROVERS.filter(r => !live[r[0]]).map(r => r[3]);

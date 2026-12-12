@@ -73,6 +73,6 @@ export function arrivalDistance(t: Target, system: SolarSystem, days: number): n
   if (t.type === 'body' && path && system.known(t.body)) {
     return t.body.craft!.centre === 'earth' ? 4.5e6 : Math.max(3 * AU_KM, length(system.pos[t.body.index]) * 1.6);
   }
-  if (t.type === 'body' && t.body.kind === 'spacecraft') return t.body.parent === 'earth' ? 9000 : t.body.parent === 'mars' ? 250 : 2e7;
+  if (t.type === 'body' && t.body.kind === 'spacecraft') return t.body.parent === 'earth' ? 9000 : t.body.parent === 'mars' ? 40 : 2e7;
   return targetRadius(t) * 4;
 }

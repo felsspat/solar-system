@@ -345,7 +345,7 @@
         },
         {
           "title": { "de": "Sojourner: der Kleine", "en": "Sojourner: the little one" },
-          "date": "1997-07-06T02:50Z", "target": "body=rover-sojourner", "dist": 900,
+          "date": "1997-07-06T02:50Z", "target": "body=rover-sojourner", "dist": 120,
           "text": {
             "de": "Am 4. Juli 1997 landet der erste Marsrover. Sojourner wiegt kaum mehr als zehn Kilogramm. Knapp drei Monate fährt er um seine Landestation herum, insgesamt gut 100 Meter. Mehr sollte er auch nicht: Er zeigt, dass es geht.",
             "en": "On 4 July 1997 the first Mars rover lands. Sojourner weighs little more than ten kilograms. For almost three months it drives around its landing station, just over 100 metres in all. It was not meant to do more: it shows that it can be done."
@@ -353,7 +353,7 @@
         },
         {
           "title": { "de": "Opportunity: 90 Tage geplant", "en": "Opportunity: planned for 90 days" },
-          "date": "2018-05-01T12:00Z", "target": "body=rover-opportunity", "dist": 900,
+          "date": "2018-05-01T12:00Z", "target": "body=rover-opportunity", "dist": 70,
           "text": {
             "de": "Die Zwillinge Spirit und Opportunity landen im Januar 2004 und sollen 90 Marstage durchhalten. Opportunity schafft über 14 Jahre und 45,16 km, mehr als einen Marathon. Im Juni 2018 verdunkelt ein riesiger Staubsturm den Himmel, die Solarzellen liefern keinen Strom mehr. Seitdem schweigt der Rover.",
             "en": "The twins Spirit and Opportunity land in January 2004 and are meant to last 90 Martian days. Opportunity manages more than 14 years and 45.16 km, longer than a marathon. In June 2018 a huge dust storm darkens the sky and the solar cells give no more power. The rover has been silent ever since."
@@ -369,7 +369,7 @@
         },
         {
           "title": { "de": "Curiosity: den Berg hinauf", "en": "Curiosity: up the mountain" },
-          "date": "2026-12-10T06:50Z", "target": "body=rover-curiosity", "dist": 75,
+          "date": "2026-12-10T06:50Z", "target": "body=rover-curiosity", "dist": 25,
           "text": {
             "de": "Die Linie ist der echte Weg, den Curiosity gefahren ist: mehr als 38 km, vom flachen Kraterboden bis auf die Hänge des Mount Sharp. Je höher er kommt, desto jünger ist das Gestein. Hier gab es einmal Seen, in denen Leben möglich gewesen wäre. 2024 fuhr er über einen Stein, der zerbrach, und darin lagen gelbe Kristalle aus reinem Schwefel.",
             "en": "The line is the real path Curiosity has driven: more than 38 km, from the flat floor of the crater up the slopes of Mount Sharp. The higher it gets, the younger the rock. There were once lakes here in which life would have been possible. In 2024 it drove over a stone that broke, and inside were yellow crystals of pure sulphur."
@@ -377,7 +377,7 @@
         },
         {
           "title": { "de": "Perseverance: Suche im Flussdelta", "en": "Perseverance: searching a river delta" },
-          "date": "2026-12-10T11:00Z", "target": "body=rover-perseverance", "dist": 130,
+          "date": "2026-12-10T11:00Z", "target": "body=rover-perseverance", "dist": 30,
           "text": {
             "de": "Perseverance landet am 18. Februar 2021 im Krater Jezero. Vor Milliarden Jahren war hier ein See, in den ein Fluss mündete. Seither hat der Rover mehr als 45 km zurückgelegt, das Delta hinauf und über den Kraterrand. Er sammelt Gesteinsproben in Röhrchen. Ein Stein von 2024 hat Flecken, wie sie auf der Erde oft von Mikroben stammen. Ein Beweis für Leben ist das nicht.",
             "en": "Perseverance lands in Jezero crater on 18 February 2021. Billions of years ago there was a lake here, fed by a river. Since then the rover has covered more than 45 km, up the delta and over the rim of the crater. It collects samples of rock in tubes. A stone found in 2024 has spots of a kind that on Earth often come from microbes. That is no proof of life."

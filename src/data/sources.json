@@ -307,8 +307,35 @@
         },
         {
           "what": {
-            "de": "Letzter Ort von Sojourner, Spirit, Opportunity und Zhurong",
-            "en": "Last place of Sojourner, Spirit, Opportunity and Zhurong"
+            "de": "Scharfe Bilder vom Boden rund um die Mars-Rover, 6 m pro Bildpunkt (Kamera CTX des Mars Reconnaissance Orbiter), eingefärbt nach der Marskarte",
+            "en": "Sharp pictures of the ground around the Mars rovers, 6 m per pixel (camera CTX of the Mars Reconnaissance Orbiter), coloured after the map of Mars"
+          },
+          "by": "Robbins, Kirchoff & Hoover (2023), NASA/JPL/MSSS, USGS",
+          "license": "public-domain",
+          "url": "https://doi.org/10.1029/2022EA002443"
+        },
+        {
+          "what": {
+            "de": "Noch schärfere Bilder bei Curiosity und Perseverance, verkleinert auf 1 m pro Bildpunkt (Kamera HiRISE)",
+            "en": "Even sharper pictures at Curiosity and Perseverance, reduced to 1 m per pixel (camera HiRISE)"
+          },
+          "by": "NASA/JPL/University of Arizona, USGS",
+          "license": "public-domain",
+          "url": "https://astrogeology.usgs.gov/search/map/mars_msl_gale_merged_orthophoto_mosaic_25cm"
+        },
+        {
+          "what": {
+            "de": "Fahrspur und letzter Ort von Spirit und Opportunity",
+            "en": "Path and last place of Spirit and Opportunity"
+          },
+          "by": "Tim Parker (NASA/JPL), PDS Geosciences Node (Washington University in St. Louis)",
+          "license": "acknowledgement",
+          "url": "https://an.rsl.wustl.edu/mera/AN/pages/mer/mer_traverse.htm"
+        },
+        {
+          "what": {
+            "de": "Letzter Ort von Sojourner und Zhurong",
+            "en": "Last place of Sojourner and Zhurong"
           },
           "by": "Wikidata",
           "license": "CC0",
@@ -434,8 +461,8 @@
       "en": "Spacecraft (tests/spacecraft.test.ts): in our turning Earth the ISS stands over the same point of the ground and at the same height that SGP4 gives (within 0.15°); weather satellites stay at about 35,800 km; Voyager 1 is about 170 AU from the Sun at the end of 2026, Webb about 1.5 million km from the Earth; the smoothing between Horizons points meets points left out; Hera is about 25–40 km from Didymos in December 2026, flies straight stretches with corners and arrives from its cruise without a jump."
     },
     {
-      "de": "Mars-Rover (tests/rovers.test.ts): Jeder Rover steht auf der Marsoberfläche an seiner Breite und Länge im Mars-eigenen Koordinatensystem, auch wenn sich der Mars dreht; vor der Landung ist er nicht da; die Fahrspur endet am Rover; Curiosity steht im Gale-Krater, Perseverance im Jezero-Krater. Im Bild geprüft: Curiosity's Spur liegt auf der Karte am Mount Sharp.",
-      "en": "Mars rovers (tests/rovers.test.ts): every rover stands on the surface of Mars at its latitude and longitude in Mars' own frame, while Mars turns; before landing it is not there; the path ends at the rover; Curiosity is in Gale crater, Perseverance in Jezero crater. Checked in the picture: Curiosity's path lies on Mount Sharp on the map."
+      "de": "Mars-Rover (tests/rovers.test.ts): Jeder Rover steht auf der Marsoberfläche an seiner Breite und Länge im Mars-eigenen Koordinatensystem, auch wenn sich der Mars dreht; vor der Landung ist er nicht da; die Fahrspur endet am Rover; Curiosity steht im Gale-Krater, Perseverance im Jezero-Krater. Spirit und Opportunity stehen dort, wo sie endeten, nicht am Landeplatz; um jeden Rover liegen die scharfen Bilder an der richtigen Stelle. Im Bild geprüft: Curiositys Spur führt um die Dünen am Mount Sharp, die von Opportunity am Rand des Kraters Endeavour entlang.",
+      "en": "Mars rovers (tests/rovers.test.ts): every rover stands on the surface of Mars at its latitude and longitude in Mars' own frame, while Mars turns; before landing it is not there; the path ends at the rover; Curiosity is in Gale crater, Perseverance in Jezero crater. Spirit and Opportunity stand where they ended, not where they landed; the sharp pictures lie at the right place around every rover. Checked in the picture: Curiosity's path leads around the dunes at Mount Sharp, Opportunity's along the rim of Endeavour crater."
     }
   ],
   "limits": [

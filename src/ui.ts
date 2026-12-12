@@ -420,7 +420,8 @@ export class Ui {
     if (b.kind === 'hypothetical') return [t('hypo.note'), ...(b.assumed ?? []).map(a => t(`hypo.assumed.${a}`))];
     if (b.craft?.rover) {
       const r = b.craft.rover;
-      return [t(r.source === 'nasa' ? (r.ended ? 'rover.noteNasaEnded' : 'rover.noteNasa') : 'rover.noteWikidata', { date: r.date ? dateText(daysFromDate(Date.parse(r.date))) : '' })];
+      return [t(r.source === 'mer' ? 'rover.noteMer' : r.source === 'nasa' ? (r.ended ? 'rover.noteNasaEnded' : 'rover.noteNasa') : 'rover.noteWikidata', { date: r.date ? dateText(daysFromDate(Date.parse(r.date))) : '' }),
+        t(r.ended ? 'rover.noteGround' : 'rover.noteGroundNear')];
     }
     if (b.craft?.epoch) return [t('craft.noteSgp4')];
     if (b.craft) {

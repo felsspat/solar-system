@@ -94,7 +94,15 @@
 
 - Curiosity and Perseverance (current place, driven path, distance) and Ingenuity (last stop, flight paths): NASA/JPL-
   Caltech mission maps (MMGIS), https://mars.nasa.gov/mmgis-maps/ (public domain, fetched once per build).
-- Last places of Sojourner, Spirit, Opportunity and Zhurong: Wikidata (CC0), property P625 on Mars.
+- Paths and last places of Spirit and Opportunity (`scripts/mer-paths.json`): traverses by Tim Parker (NASA/JPL), interpolated
+  by the PDS Geosciences Node, https://an.rsl.wustl.edu/mera/AN/pages/mer/mer_traverse.htm.
+- Last places of Sojourner and Zhurong: Wikidata (CC0), property P625 on Mars.
+- Ground around the rovers (`public/textures/mars/`, `scripts/build-mars-sites.py`), coloured after the global map:
+  - CTX, 6 m per pixel: Robbins, S. J., Kirchoff, M. R. and Hoover, R. H. (2023), "Fully controlled 6 meters per pixel
+    equatorial mosaic of Mars from Mars Reconnaissance Orbiter Context Camera images, version 1", Earth and Space
+    Science 10, e2022EA002443, https://doi.org/10.1029/2022EA002443. NASA/JPL/MSSS, USGS Astrogeology (public domain).
+  - HiRISE, 25 cm per pixel, averaged to 1 m: USGS mosaics of Gale (MSL Gale Merged Orthophoto Mosaic) and west of
+    Jezero (Mars Sample Return Terrain Relative Navigation, 2024). NASA/JPL/University of Arizona, USGS (public domain).
 - Pictures in the rover panel: loaded live from the English Wikipedia article's media list (Wikimedia Commons); each
   picture links to its file page with author and licence.
 

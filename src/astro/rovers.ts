@@ -14,7 +14,7 @@ export interface RoverData {
   commons: string;
   lat: number;
   lon: number;
-  source: 'nasa' | 'wikidata';
+  source: 'nasa' | 'mer' | 'wikidata';
   /** NASA's latest place: mission day, its Earth date, distance driven (helicopter: flown) and flights. */
   sol?: number;
   date?: string;
