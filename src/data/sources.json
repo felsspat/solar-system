@@ -1,0 +1,405 @@
+{
+  "note": "Shown in the 'Sources and tests' window. Keep in step with CREDITS.md.",
+  "groups": [
+    {
+      "title": {
+        "de": "Bahnen, Größen, Drehung",
+        "en": "Orbits, sizes, rotation"
+      },
+      "items": [
+        {
+          "what": {
+            "de": "Bahnen der Planeten (Kepler-Elemente mit Änderungsraten, gültig 1800–2050)",
+            "en": "Orbits of the planets (Keplerian elements with rates, valid 1800–2050)"
+          },
+          "by": "E. M. Standish, NASA/JPL Solar System Dynamics",
+          "license": "public-domain",
+          "url": "https://ssd.jpl.nasa.gov/planets/approx_pos.html"
+        },
+        {
+          "what": {
+            "de": "Größe und Masse der Planeten",
+            "en": "Size and mass of the planets"
+          },
+          "by": "NASA/JPL Solar System Dynamics",
+          "license": "public-domain",
+          "url": "https://ssd.jpl.nasa.gov/planets/phys_par.html"
+        },
+        {
+          "what": {
+            "de": "Alle Monde: mittlere Bahnelemente, Masse (GM), Radius",
+            "en": "All moons: mean orbital elements, mass (GM), radius"
+          },
+          "by": "NASA/JPL Solar System Dynamics",
+          "license": "public-domain",
+          "url": "https://ssd.jpl.nasa.gov/sats/elem/"
+        },
+        {
+          "what": {
+            "de": "Asteroiden, Zentauren und Objekte jenseits von Neptun (Durchmesser über 200 km und die großen TNOs)",
+            "en": "Asteroids, centaurs and trans-Neptunian objects (diameter over 200 km and the large TNOs)"
+          },
+          "by": "NASA/JPL Small-Body Database",
+          "license": "public-domain",
+          "url": "https://ssd-api.jpl.nasa.gov/doc/sbdb_query.html"
+        },
+        {
+          "what": {
+            "de": "Drehachsen und Drehung von Sonne, Planeten, Mond, Pluto, Ceres, Vesta",
+            "en": "Spin axes and rotation of the Sun, planets, Moon, Pluto, Ceres, Vesta"
+          },
+          "by": "B. A. Archinal et al. (2018): Report of the IAU Working Group on Cartographic Coordinates and Rotational Elements: 2015, Celestial Mechanics and Dynamical Astronomy 130:22",
+          "license": "citation",
+          "url": "https://doi.org/10.1007/s10569-017-9805-5"
+        },
+        {
+          "what": {
+            "de": "Schaltsekunden (Unterschied der Uhrzeit zur gleichmäßigen Zeit der Bahnrechnung)",
+            "en": "Leap seconds (difference between clock time and the uniform time of the orbits)"
+          },
+          "by": "IERS Bulletin C",
+          "license": "facts",
+          "url": "https://www.iers.org/IERS/EN/Publications/Bulletins/bulletins.html"
+        },
+        {
+          "what": {
+            "de": "ΔT vor 1972",
+            "en": "ΔT before 1972"
+          },
+          "by": "F. Espenak, J. Meeus: Polynomial Expressions for Delta T (NASA eclipse web site)",
+          "license": "facts",
+          "url": "https://eclipse.gsfc.nasa.gov/SEhelp/deltatpoly2004.html"
+        }
+      ]
+    },
+    {
+      "title": {
+        "de": "Sterne und Exoplaneten",
+        "en": "Stars and exoplanets"
+      },
+      "items": [
+        {
+          "what": {
+            "de": "Sterne (alle mit bloßem Auge sichtbaren, alle bis 65 Lichtjahre, alle mit Planeten)",
+            "en": "Stars (all visible to the naked eye, all within 65 light years, all with planets)"
+          },
+          "by": "HYG database v4.1, David Nash (astronexus)",
+          "license": "CC BY-SA 4.0",
+          "url": "https://github.com/astronexus/HYG-Database",
+          "note": {
+            "de": "Deshalb steht auch unsere Sternliste (data/stars.json) unter CC BY-SA 4.0.",
+            "en": "Our star list (data/stars.json) is therefore shared under CC BY-SA 4.0 as well."
+          }
+        },
+        {
+          "what": {
+            "de": "Alle bestätigten Exoplaneten",
+            "en": "All confirmed exoplanets"
+          },
+          "by": "NASA Exoplanet Archive (Caltech/IPAC), Planetary Systems Composite Parameters",
+          "license": "acknowledgement",
+          "url": "https://exoplanetarchive.ipac.caltech.edu/",
+          "note": {
+            "de": "„This research has made use of the NASA Exoplanet Archive, which is operated by the California Institute of Technology, under contract with NASA.“",
+            "en": "“This research has made use of the NASA Exoplanet Archive, which is operated by the California Institute of Technology, under contract with NASA.”"
+          }
+        }
+      ]
+    },
+    {
+      "title": {
+        "de": "Himmel vom Boden aus",
+        "en": "The sky from the ground"
+      },
+      "items": [
+        {
+          "what": {
+            "de": "Himmelshelligkeit (Grundleuchten, Mond, Dämmerung, Tag), Lichtschwächung durch die Luft, schwächste sichtbare Sterne",
+            "en": "Sky brightness (airglow, Moon, twilight, day), extinction by the air, faintest visible stars"
+          },
+          "by": "B. E. Schaefer: To the Visual Limits, Sky & Telescope 95/5 (1998) 57–60; K. Krisciunas, B. E. Schaefer: A model of the brightness of moonlight, PASP 103 (1991) 1033",
+          "license": "citation",
+          "url": "https://doi.org/10.1086/132921",
+          "note": {
+            "de": "Die Formeln sind neu geschrieben (src/astro/sky.ts). Lichtverschmutzung wird als gemessene Himmelshelligkeit im Zenit eingegeben und wie das natürliche Leuchten über den Himmel verteilt.",
+            "en": "The formulas are written anew (src/astro/sky.ts). Light pollution is entered as a measured zenith sky brightness and spread over the sky like the natural glow."
+          }
+        },
+        {
+          "what": {
+            "de": "Helligkeit der Planeten",
+            "en": "Brightness of the planets"
+          },
+          "by": "Explanatory Supplement to the Astronomical Almanac (1992); J. Meeus: Astronomical Algorithms, 2nd ed. (1998), ch. 41",
+          "license": "citation",
+          "url": "https://www.willbell.com/math/mc1.htm"
+        },
+        {
+          "what": {
+            "de": "Sternbilder: Linien und Namen (Linienpunkte den HYG-Sternen zugeordnet)",
+            "en": "Constellations: lines and names (line points matched to HYG stars)"
+          },
+          "by": "d3-celestial, © 2015 Olaf Frohn",
+          "license": "BSD-3-Clause",
+          "url": "https://github.com/ofrohn/d3-celestial",
+          "note": {
+            "de": "Lizenztext in CREDITS.md.",
+            "en": "Licence text in CREDITS.md."
+          }
+        }
+      ]
+    },
+    {
+      "title": {
+        "de": "Karten (Texturen)",
+        "en": "Maps (textures)"
+      },
+      "items": [
+        {
+          "what": {
+            "de": "Sonne, Merkur, Venus, Erde (Tag, Nacht, Wolken), Mond, Mars, Jupiter, Saturn und Ringe, Uranus, Neptun, Milchstraße",
+            "en": "Sun, Mercury, Venus, Earth (day, night, clouds), Moon, Mars, Jupiter, Saturn and rings, Uranus, Neptune, Milky Way"
+          },
+          "by": "Solar System Scope (INOVE)",
+          "license": "CC BY 4.0",
+          "url": "https://www.solarsystemscope.com/textures/",
+          "note": {
+            "de": "Nach NASA-Aufnahmen; verkleinert.",
+            "en": "Based on NASA imagery; resized."
+          }
+        },
+        {
+          "what": {
+            "de": "Io, Europa, Ganymed, Kallisto, Titan, Triton, Pluto, Charon, Vesta",
+            "en": "Io, Europa, Ganymede, Callisto, Titan, Triton, Pluto, Charon, Vesta"
+          },
+          "by": "USGS Astrogeology Science Center",
+          "license": "public-domain",
+          "url": "https://planetarymaps.usgs.gov/mosaic/",
+          "note": {
+            "de": "Umprojiziert; Gebiete, die keine Sonde gesehen hat, sind mit anderen Teilen des Körpers gefüllt.",
+            "en": "Reprojected; regions no spacecraft has seen are filled from elsewhere on the body."
+          }
+        },
+        {
+          "what": {
+            "de": "Mimas, Enceladus, Tethys, Dione, Rhea, Iapetus, Ceres",
+            "en": "Mimas, Enceladus, Tethys, Dione, Rhea, Iapetus, Ceres"
+          },
+          "by": "NASA/JPL-Caltech, Photojournal PIA18434–PIA18439, PIA20354",
+          "license": "public-domain",
+          "url": "https://photojournal.jpl.nasa.gov/"
+        }
+      ]
+    },
+    {
+      "title": {
+        "de": "Vermutete Planeten",
+        "en": "Proposed planets"
+      },
+      "items": [
+        {
+          "what": {
+            "de": "Planet Neun",
+            "en": "Planet Nine"
+          },
+          "by": "K. Batygin, M. E. Brown (2016), The Astronomical Journal 151, 22; M. E. Brown, K. Batygin (2021), The Astronomical Journal 162, 219",
+          "license": "citation",
+          "url": "https://doi.org/10.3847/1538-3881/ac2056"
+        },
+        {
+          "what": {
+            "de": "Planet X2",
+            "en": "Planet X2"
+          },
+          "by": "P. S. Lykawka, P. Bernardinelli, J. Horner (2026), Monthly Notices of the Royal Astronomical Society 553, stag2033",
+          "license": "citation",
+          "url": "https://doi.org/10.1093/mnras/stag2033"
+        }
+      ]
+    },
+    {
+      "title": {
+        "de": "Raumfahrt",
+        "en": "Spacecraft"
+      },
+      "items": [
+        {
+          "what": {
+            "de": "Bahnelemente der Satelliten (mittlere Elemente für SGP4), einmal beim Bauen geladen",
+            "en": "Orbital elements of the satellites (mean elements for SGP4), fetched once when building"
+          },
+          "by": "CelesTrak (T. S. Kelso), Daten der U.S. Space Force",
+          "license": "facts",
+          "url": "https://celestrak.org/NORAD/elements/"
+        },
+        {
+          "what": {
+            "de": "Orte der Raumsonden und der Teleskope Webb und Euclid (2020–2035, alle 2 Tage)",
+            "en": "Positions of the space probes and of the Webb and Euclid telescopes (2020–2035, every 2 days)"
+          },
+          "by": "JPL Horizons, NASA/JPL Solar System Dynamics",
+          "license": "public-domain",
+          "url": "https://ssd.jpl.nasa.gov/horizons/"
+        },
+        {
+          "what": {
+            "de": "Bahnrechnung SGP4 im Browser",
+            "en": "SGP4 orbit propagation in the browser"
+          },
+          "by": "satellite.js (nach D. Vallado, Revisiting Spacetrack Report #3, 2006)",
+          "license": "MIT",
+          "url": "https://github.com/shashwatak/satellite-js"
+        }
+      ]
+    },
+    {
+      "title": {
+        "de": "Texte und Verweise",
+        "en": "Texts and links"
+      },
+      "items": [
+        {
+          "what": {
+            "de": "Wikipedia-Artikel (Verweise) und Kurzfassungen im Infofenster",
+            "en": "Wikipedia articles (links) and the summaries in the info panel"
+          },
+          "by": "Wikipedia",
+          "license": "CC BY-SA 4.0",
+          "url": "https://www.wikipedia.org/",
+          "note": {
+            "de": "Die Kurzfassung wird beim Anzeigen direkt von Wikipedia geladen; Autoren siehe verlinkter Artikel.",
+            "en": "The summary is loaded from Wikipedia when shown; authors see the linked article."
+          }
+        },
+        {
+          "what": {
+            "de": "Zuordnung zu Wikipedia-Artikeln, Größen kleiner Monde",
+            "en": "Matching to Wikipedia articles, sizes of small moons"
+          },
+          "by": "Wikidata",
+          "license": "CC0",
+          "url": "https://www.wikidata.org/"
+        }
+      ]
+    },
+    {
+      "title": {
+        "de": "Software",
+        "en": "Software"
+      },
+      "items": [
+        {
+          "what": {
+            "de": "3D-Darstellung",
+            "en": "3D rendering"
+          },
+          "by": "three.js",
+          "license": "MIT",
+          "url": "https://threejs.org/"
+        },
+        {
+          "what": {
+            "de": "Bauen und Entwicklungsserver",
+            "en": "Build and dev server"
+          },
+          "by": "Vite, TypeScript",
+          "license": "MIT, Apache-2.0",
+          "url": "https://vite.dev/"
+        },
+        {
+          "what": {
+            "de": "Tests",
+            "en": "Tests"
+          },
+          "by": "Vitest",
+          "license": "MIT",
+          "url": "https://vitest.dev/"
+        },
+        {
+          "what": {
+            "de": "Unabhängige Vergleichsrechnung (nur in den Tests, nicht in der Seite)",
+            "en": "Independent reference ephemeris (tests only, not in the page)"
+          },
+          "by": "Astronomy Engine, Don Cross",
+          "license": "MIT",
+          "url": "https://github.com/cosinekitty/astronomy"
+        }
+      ]
+    }
+  ],
+  "checks": [
+    {
+      "de": "Vergleich mit einer unabhängigen Rechnung: Astronomy Engine (gegen JPL Horizons und NOVAS des US Naval Observatory geprüft). An 16 Tagen zwischen 1950 und 2050 vergleichen wir, wo die Planeten, die Sonne, der Mond und die Jupitermonde stehen – von der Sonne aus und so, wie man sie von der Erde am Himmel sähe – und wie die Erde gedreht ist. Die Tabelle unten zeigt den größten Fehler.",
+      "en": "Comparison with an independent calculation: Astronomy Engine (itself checked against JPL Horizons and the US Naval Observatory's NOVAS). On 16 days between 1950 and 2050 we compare where the planets, the Sun, the Moon and Jupiter's moons are – seen from the Sun and as you would see them in the sky from Earth – and how the Earth is turned. The table below shows the largest error."
+    },
+    {
+      "de": "Einzelwerte aus JPL Horizons: Ort von Erde und Jupiter am 1. 1. 2000.",
+      "en": "Single values from JPL Horizons: position of the Earth and Jupiter on 1 Jan 2000."
+    },
+    {
+      "de": "Physikalische Plausibilität: Mittags (12 Uhr Weltzeit) steht die Sonne über Greenwich (bis auf die Zeitgleichung); der Mond zeigt der Erde immer dieselbe Seite; Io liegt in Jupiters Äquatorebene, Triton läuft rückwärts; der Schwerpunkt von Pluto und Charon liegt zwischen beiden.",
+      "en": "Physical sanity: at noon (12:00 UT) the Sun stands over Greenwich (up to the equation of time); the Moon always shows the Earth the same side; Io lies in Jupiter's equatorial plane, Triton runs backwards; the barycentre of Pluto and Charon lies between them."
+    },
+    {
+      "de": "Himmel vom Boden: An drei Orten (München, Sydney, Mauna Kea) und drei Zeitpunkten stehen Sonne, Jupiter und Sirius höchstens 0,12° neben dem Ort, den Astronomy Engine für Höhe und Himmelsrichtung angibt; die Planetenhelligkeiten weichen höchstens 0,2 mag ab. Das Helligkeitsmodell trifft die Werte aus Schaefers Artikel und gemessene Himmel: dunkler Himmel 21,6–22 mag/″², Vollmond 17–19 mag/″², Ende der Dämmerung bei −18°, Stadthimmel (18 mag/″²) lässt Sterne bis etwa 4 mag sehen.",
+      "en": "Sky from the ground: at three places (Munich, Sydney, Mauna Kea) and three times the Sun, Jupiter and Sirius stand at most 0.12° from where Astronomy Engine puts them in altitude and azimuth; planet magnitudes differ by at most 0.2 mag. The brightness model meets the values of Schaefer's article and measured skies: dark sky 21.6–22 mag/″², full moon 17–19 mag/″², twilight ends at −18°, a city sky (18 mag/″²) shows stars to about 4 mag."
+    },
+    {
+      "de": "Ereignis: Bei der totalen Sonnenfinsternis vom 12. 8. 2026 stehen Sonne und Mond hintereinander.",
+      "en": "Event: at the total solar eclipse of 12 Aug 2026 the Sun and the Moon line up."
+    },
+    {
+      "de": "Daten: alle Körper haben eindeutige Namen und gültige Bahnen, fast alle einen Wikipedia-Artikel; jede genannte Karte existiert; jede Exoplanetenbahn ist endlich; die vermuteten Planeten haben die veröffentlichten Bahngrößen und nennen ihre Arbeiten; deutsche und englische Texte haben dieselben Schlüssel.",
+      "en": "Data: every body has a unique name and a valid orbit, nearly all a Wikipedia article; every named map exists; every exoplanet orbit is finite; the proposed planets have the published orbit sizes and cite their papers; German and English texts have the same keys."
+    },
+    {
+      "de": "Bild: Nach jeder Änderung an der Darstellung sehen wir Bildschirmfotos an (Tag und Nacht auf der Erde, Lage der Saturnringe, Milchstraße gegen die Sterne, z. B. Plejaden und Magellansche Wolken).",
+      "en": "Picture: after every change to the rendering we look at screenshots (day and night on Earth, Saturn's ring plane, the Milky Way against the stars, e.g. the Pleiades and the Magellanic Clouds)."
+    },
+    {
+      "de": "Raumfahrt (tests/spacecraft.test.ts): Die ISS steht in unserer gedrehten Erde über demselben Punkt der Erdoberfläche und in derselben Höhe, die SGP4 angibt (Abweichung unter 0,15°); Wettersatelliten bleiben in rund 35 800 km Höhe; Voyager 1 ist Ende 2026 rund 170 AE von der Sonne entfernt, Webb rund 1,5 Mio. km von der Erde; die Glättung zwischen den Horizons-Punkten trifft weggelassene Punkte.",
+      "en": "Spacecraft (tests/spacecraft.test.ts): in our turning Earth the ISS stands over the same point of the ground and at the same height that SGP4 gives (within 0.15°); weather satellites stay at about 35,800 km; Voyager 1 is about 170 AU from the Sun at the end of 2026, Webb about 1.5 million km from the Earth; the smoothing between Horizons points meets points left out."
+    }
+  ],
+  "limits": [
+    {
+      "de": "Der Mond folgt mittleren Bahnelementen ohne die großen Störungen durch die Sonne: er kann bis etwa 5° (zehn Monddurchmesser) neben seinem echten Ort stehen. Für Finsternisse reicht das nicht.",
+      "en": "The Moon follows mean orbital elements without the large solar perturbations: it can be up to about 5° (ten Moon diameters) off. Not good enough for eclipses."
+    },
+    {
+      "de": "Himmel vom Boden: Wolken, Dunst, Schnee und Lampen in der Nähe sind nicht berücksichtigt; Lichtverschmutzung wird als ein Wert für den Zenit eingegeben (noch kein Atlas); Sternkatalog bis etwa 6,5 mag (an sehr dunklen Orten sieht man etwas mehr); keine Lichtbrechung am Horizont (etwa ½°).",
+      "en": "Sky from the ground: clouds, haze, snow and nearby lamps are not modelled; light pollution is entered as one zenith value (no atlas yet); star catalogue to about 6.5 mag (very dark sites show a little more); no refraction at the horizon (about ½°)."
+    },
+    {
+      "de": "Die übrigen Monde folgen ebenfalls mittleren Elementen; bei engen Resonanzen (Io, Europa) ein bis drei Grad Fehler auf der Bahn.",
+      "en": "The other moons follow mean elements as well; with close resonances (Io, Europa) one to three degrees off along the orbit."
+    },
+    {
+      "de": "Kleinkörper (Pluto, Asteroiden, TNOs) laufen auf festen Bahnen eines Zeitpunkts; Jahrzehnte davon entfernt wächst der Fehler.",
+      "en": "Small bodies (Pluto, asteroids, TNOs) follow fixed orbits of one epoch; decades away the error grows."
+    },
+    {
+      "de": "Bei Exoplaneten sind Lage der Bahn und Ort auf der Bahn meist unbekannt und angenommen; das Infofenster sagt es.",
+      "en": "For exoplanets the orientation of the orbit and the place on it are mostly unknown and assumed; the info panel says so."
+    },
+    {
+      "de": "Vermutete Planeten wurden nie gesehen.",
+      "en": "Proposed planets have never been seen."
+    },
+    {
+      "de": "Satelliten: Die Bahndaten altern. Nach etwa einer Woche stimmt der Ort einer niedrigen Bahn (ISS, Hubble) nur noch ungefähr, nach Wochen nicht mehr; die Daten werden nur beim Bauen der Seite erneuert. Raumsonden sind nur von 2020 bis 2035 enthalten, künftige Orte sind die geplante Bahn. Swift und TESS fehlen, weil CelesTrak für sie derzeit keine Bahndaten hat.",
+      "en": "Satellites: orbit data age. After about a week the position of a low orbit (ISS, Hubble) is only rough, after weeks it is wrong; the data are only renewed when the page is built. Space probes are included only from 2020 to 2035; future positions are the planned path. Swift and TESS are missing because CelesTrak currently has no orbit data for them."
+    }
+  ],
+  "planned": [
+    {
+      "de": "Echtes Wetter auf der Erde: aktuelle Wolken, Blitze und die Bewegung der Atmosphäre. Dafür braucht es einen eigenen Server, der die Daten einmal holt und an alle verteilt – damit nicht jeder Besucher die Server der Wetterdienste belastet. Kommt später, sobald es einen solchen Server gibt.",
+      "en": "Real weather on Earth: current clouds, lightning and the motion of the atmosphere. This needs a server of our own that fetches the data once and hands it to everyone – so that visitors do not load the weather services' servers. Comes later, once there is such a server."
+    },
+    {
+      "de": "Lichtverschmutzung je Ort aus einem Weltatlas statt einer Eingabe (Datenquelle mit passender Lizenz wird noch geklärt).",
+      "en": "Light pollution for each place from a world atlas instead of typing a value (a data source with a suitable licence is still being sorted out)."
+    }
+  ]
+}

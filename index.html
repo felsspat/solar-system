@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Sonnensystem</title>
+  <link rel="stylesheet" href="./src/style.css" />
+</head>
+<body>
+  <div id="view"></div>
+  <canvas id="labels"></canvas>
+  <button id="menu" aria-label="Menu">☰</button>
+  <aside id="side">
+    <input id="search" type="search" autocomplete="off" />
+    <div id="results"></div>
+    <nav id="tree"></nav>
+    <div id="switches"></div>
+  </aside>
+  <section id="info"></section>
+  <footer id="bar">
+    <div id="time">
+      <button id="t-reverse">⇄</button>
+      <button id="t-slower">⏪</button>
+      <button id="t-play">⏸</button>
+      <button id="t-faster">⏩</button>
+      <button id="t-now"></button>
+      <span id="t-text"></span>
+      <input id="t-date" type="datetime-local" step="60" />
+      <span id="t-rate"></span>
+    </div>
+    <div id="status"><span id="distance"></span> · <span id="scale-note"></span></div>
+    <div id="help"></div>
+    <div id="credits"></div>
+  </footer>
+  <button id="lang"></button>
+  <script type="module" src="./src/main.ts"></script>
+</body>
+</html>

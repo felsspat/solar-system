@@ -1,0 +1,52 @@
+// Everything the camera can fly to: a body of the solar system, a star, or an exoplanet.
+import { exoPosition, planetRadius, semiMajorAxisAu, starPosKm, SUN_RADIUS_KM } from './astro/exo';
+import { AU_KM, type V3 } from './astro/math';
+import type { Body, SolarSystem } from './astro/system';
+import type { ExoplanetData, StarData } from './data/types';
+import { lang } from './i18n';
+
+export type Target =
+  | { type: 'body'; body: Body }
+  | { type: 'star'; star: StarData }
+  | { type: 'exo'; star: StarData; planet: ExoplanetData };
+
+export function targetKey(t: Target): string {
+  if (t.type === 'body') return 'body=' + t.body.id;
+  if (t.type === 'star') return 'star=' + t.star.name;
+  return 'planet=' + t.planet.name;
+}
+
+export function bodyName(b: Body | { name: string; nameDe?: string }): string {
+  return lang === 'de' && b.nameDe ? b.nameDe : b.name;
+}
+
+export function targetName(t: Target): string {
+  if (t.type === 'body') return bodyName(t.body);
+  if (t.type === 'star') return t.star.name;
+  return t.planet.name;
+}
+
+export function targetPosition(t: Target, system: SolarSystem, days: number): V3 {
+  if (t.type === 'body') return system.pos[t.body.index];
+  if (t.type === 'star') return starPosKm(t.star);
+  return exoPosition(t.planet, t.star, days);
+}
+
+/** Radius in km (for the closest the camera may come); small default when unknown. */
+export function targetRadius(t: Target): number {
+  if (t.type === 'body') return t.body.radiusEq ?? t.body.radius ?? 1;
+  if (t.type === 'star') return (t.star.radius ?? 1) * SUN_RADIUS_KM;
+  return planetRadius(t.planet)?.km ?? 6000;
+}
+
+/** A good camera distance on arrival: the whole body, or a star's whole planetary system. */
+export function arrivalDistance(t: Target): number {
+  if (t.type === 'star') {
+    const widest = Math.max(0, ...(t.star.planets ?? []).map(p => semiMajorAxisAu(p, t.star) ?? 0));
+    return widest > 0 ? widest * AU_KM * 3 : 3 * AU_KM;
+  }
+  if (t.type === 'body' && t.body.kind === 'star') return 40 * AU_KM;
+  // Spacecraft: near the Earth the Earth in view; far out a wide look around.
+  if (t.type === 'body' && t.body.kind === 'spacecraft') return t.body.parent === 'earth' ? 9000 : 2e7;
+  return targetRadius(t) * 4;
+}

@@ -1,0 +1,170 @@
+// The panel for the sky from the ground: place (typed in or from the browser), light pollution, and what one can see.
+// The place stays in the browser (localStorage); nothing is sent anywhere.
+import { eclipticFromEquatorial, equatorialDirection } from './astro/math';
+import { altAz, daylight, nLFromMag, NATURAL_REFERENCE_MAG } from './astro/sky';
+import { fmt, lang, t } from './i18n';
+import type { App, SkyState } from './view/app';
+
+/** Zenith sky brightness (mag/arcsec²) on a clear moonless night, roughly, for kinds of places. */
+export const PRESETS: [number, string][] = [
+  [22.0, 'natural'], [21.7, 'remote'], [21.3, 'rural'], [20.8, 'ruralGlow'], [20.0, 'village'], [19.2, 'suburb'],
+  [18.3, 'city'], [17.5, 'centre'],
+];
+
+const el = <K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Record<string, string> = {}, ...kids: (Node | string)[]) => {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === 'class') e.className = v;
+    else e.setAttribute(k, v);
+  }
+  e.append(...kids);
+  return e;
+};
+
+export function loadSkyState(): SkyState {
+  const d: SkyState = { place: { lat: 50.11, lon: 8.68, height: 110 }, sqm: 20.0, natural: false };
+  try {
+    return { ...d, ...JSON.parse(localStorage.getItem('sky') ?? '{}') };
+  } catch {
+    return d;
+  }
+}
+
+export class SkyPanel {
+  private box: HTMLElement;
+  private stats: HTMLElement;
+  private list: HTMLElement;
+  private state: SkyState;
+  private message = '';
+
+  constructor(private app: App, side: HTMLElement) {
+    this.state = loadSkyState();
+    // A click on a name in the sky shows its info panel.
+    app.onFocus(f => { if (app.sky && !(f.type === 'body' && f.body.id === 'earth')) document.body.classList.remove('sky-noinfo'); });
+    this.box = el('div', { id: 'skypanel' });
+    this.stats = el('table', { class: 'facts' });
+    this.list = el('div', { class: 'sky-cons' });
+    side.prepend(this.box);
+    this.render();
+  }
+
+  open(state?: SkyState, look?: { az: number; alt: number; fov: number }) {
+    if (state) this.state = state;
+    document.body.classList.add('sky-mode', 'sky-noinfo');
+    this.app.enterSky(this.state, look);
+    this.render();
+  }
+
+  close() {
+    document.body.classList.remove('sky-mode', 'sky-noinfo');
+    this.app.leaveSky();
+    this.render();
+  }
+
+  private save() {
+    localStorage.setItem('sky', JSON.stringify(this.state));
+    if (this.app.sky) this.app.updateSky({ ...this.state });
+  }
+
+  render() {
+    const s = this.state;
+    if (!this.app.sky) {
+      const open = el('button', { class: 'sky-open' }, '🔭 ' + t('sky.open'));
+      open.addEventListener('click', () => this.open());
+      this.box.replaceChildren(open);
+      return;
+    }
+    const num = (value: number, step: string, onChange: (v: number) => void) => {
+      const i = el('input', { type: 'number', step, value: String(value) }) as HTMLInputElement;
+      i.addEventListener('change', () => { if (Number.isFinite(+i.value)) onChange(+i.value); });
+      return i;
+    };
+    const lat = num(s.place.lat, '0.01', v => { s.place.lat = Math.max(-90, Math.min(90, v)); this.save(); });
+    const lon = num(s.place.lon, '0.01', v => { s.place.lon = ((v + 540) % 360) - 180; this.save(); });
+    const height = num(s.place.height, '10', v => { s.place.height = Math.max(-400, Math.min(8800, v)); this.save(); });
+    const locate = el('button', {}, '📍 ' + t('sky.locate'));
+    locate.addEventListener('click', () => {
+      if (!navigator.geolocation) return;
+      this.message = t('sky.locating');
+      this.render();
+      navigator.geolocation.getCurrentPosition(p => {
+        s.place = { lat: +p.coords.latitude.toFixed(3), lon: +p.coords.longitude.toFixed(3), height: Math.round(p.coords.altitude ?? s.place.height) };
+        this.message = '';
+        this.save();
+        this.render();
+      }, () => { this.message = t('sky.locateFailed'); this.render(); });
+    });
+
+    const select = el('select') as HTMLSelectElement;
+    for (const [v, key] of PRESETS) select.append(el('option', { value: String(v) }, `${t(`sky.preset.${key}`)} (${fmt(v)})`));
+    select.append(el('option', { value: 'own' }, t('sky.preset.own')));
+    const preset = PRESETS.find(p => p[0] === s.sqm);
+    select.value = preset ? String(preset[0]) : 'own';
+    const sqm = num(s.sqm, '0.1', v => { s.sqm = Math.max(14, Math.min(22.5, v)); this.save(); this.render(); });
+    select.addEventListener('change', () => {
+      if (select.value !== 'own') { s.sqm = +select.value; this.save(); this.render(); }
+    });
+    const natural = el('input', { type: 'checkbox' }) as HTMLInputElement;
+    natural.checked = s.natural;
+    natural.addEventListener('change', () => { s.natural = natural.checked; this.save(); });
+    const back = el('button', { class: 'sky-back' }, '← ' + t('sky.back'));
+    back.addEventListener('click', () => this.close());
+    const ratio = nLFromMag(s.sqm) / nLFromMag(NATURAL_REFERENCE_MAG) - 1;
+
+    this.box.replaceChildren(
+      el('h3', {}, t('sky.title')),
+      el('div', { class: 'sky-grid' },
+        el('label', {}, t('sky.lat'), lat), el('label', {}, t('sky.lon'), lon), el('label', {}, t('sky.height'), height)),
+      el('div', {}, locate, this.message ? el('span', { class: 'extra' }, ' ' + this.message) : ''),
+      el('label', { class: 'sky-row' }, t('sky.pollution'), select),
+      el('label', { class: 'sky-row' }, t('sky.sqm'), sqm,
+        el('span', { class: 'extra' }, ratio > 0.01 ? t('sky.ratio', { x: fmt(ratio * 100, 2) }) : t('sky.noArtificial'))),
+      el('label', { class: 'sky-check' }, natural, t('sky.natural')),
+      this.stats, this.list,
+      el('p', { class: 'note' }, t('sky.note')),
+      back,
+    );
+    this.update();
+  }
+
+  /** Refreshes the numbers (called by the UI tick). */
+  update() {
+    const st = this.app.skyStats;
+    if (!this.app.sky || !st) return;
+    const n = st.now;
+    const light = daylight(n.sun.alt);
+    const rows: [string, string][] = [
+      [t('sky.sun'), `${fmt(n.sun.alt, 2)}° · ${t(`sky.light.${light}`)}`],
+      [t('sky.moon'), `${fmt(n.moon.alt, 2)}° · ${t('sky.lit', { x: fmt(n.moon.illuminated * 100, 2) })}`],
+      [t('sky.zenith'), `${fmt(st.zenithMag, 3)} mag/″²`],
+      [t('sky.limit'), `${fmt(st.zenithLimit, 2)} mag`],
+      [t('sky.stars'), t('sky.starsOf', { seen: fmt(st.starsSeen), up: fmt(st.starsUp) })],
+      [t('sky.milkyWay'), t(st.milkyWay > 0.7 ? 'sky.mw.clear' : st.milkyWay > 0.15 ? 'sky.mw.faint' : 'sky.mw.no')],
+    ];
+    this.stats.replaceChildren(...rows.map(([k, v]) => el('tr', {}, el('th', {}, k), el('td', {}, v))));
+
+    const name = (c: (typeof st.constellations)[number]['c']) => (lang === 'de' ? c.de : c.en) || c.la;
+    const up = st.constellations.filter(x => x.up >= 0.5);
+    const full = up.filter(x => x.seen >= 0.8).sort((a, b) => name(a.c).localeCompare(name(b.c)));
+    const part = up.filter(x => x.seen >= 0.25 && x.seen < 0.8).sort((a, b) => name(a.c).localeCompare(name(b.c)));
+    const button = (x: (typeof up)[number]) => {
+      const b = el('button', { class: 'chip' }, name(x.c));
+      b.addEventListener('click', () => this.lookAtConstellation(x.c.label));
+      return b;
+    };
+    const key = `${full.map(x => x.c.id).join()}|${part.map(x => x.c.id).join()}|${lang}`;
+    if (this.list.dataset.key === key) return;
+    this.list.dataset.key = key;
+    this.list.replaceChildren(
+      el('h4', {}, t('sky.consFull', { n: String(full.length), up: String(up.length) })), el('div', {}, ...full.map(button)),
+      el('h4', {}, t('sky.consPart', { n: String(part.length) })), el('div', {}, ...part.map(button)),
+    );
+  }
+
+  private lookAtConstellation(label: [number, number]) {
+    const st = this.app.skyStats;
+    if (!st) return;
+    const { alt, az } = altAz(st.now.observer, eclipticFromEquatorial(equatorialDirection(label[0], label[1])));
+    this.app.lookAt(alt, az);
+  }
+}

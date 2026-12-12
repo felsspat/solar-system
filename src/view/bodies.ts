@@ -1,0 +1,177 @@
+// Spheres of the Sun, planets, moons and small bodies, with their real maps where they exist.
+import {
+  AdditiveBlending, CanvasTexture, Color, DoubleSide, Group, LinearMipmapLinearFilter, Mesh, MeshBasicMaterial,
+  MeshStandardMaterial, RingGeometry, SphereGeometry, SRGBColorSpace, Sprite, SpriteMaterial, type Texture, TextureLoader,
+  Vector3, type WebGLRenderer, type PerspectiveCamera,
+} from 'three';
+import type { V3 } from '../astro/math';
+import type { Body, SolarSystem } from '../astro/system';
+import { frameQuaternion, relative } from './convert';
+
+export const TEXTURE_BASE = `${import.meta.env.BASE_URL}textures/`;
+
+const KIND_COLOR: Record<string, number> = {
+  moon: 0x9a948c, asteroid: 0x8a7f73, trojan: 0x7d6f63, centaur: 0x9c8574, tno: 0xb4a090, dwarf: 0xb4a090, planet: 0xaaaaaa,
+  hypothetical: 0x9c8cb8,
+};
+
+const loader = new TextureLoader();
+const sphere = new SphereGeometry(1, 96, 48);
+
+export class BodyView {
+  readonly group = new Group();
+  /** Turned with the body: x to the prime meridian, y to the north pole. Holds the sphere and the rings. */
+  private spin = new Group();
+  readonly mesh: Mesh;
+  readonly material: MeshStandardMaterial | MeshBasicMaterial;
+  private clouds?: Mesh;
+  private glow?: Sprite;
+  private nightUniform?: { value: Vector3 };
+  /** 0: none, 1: small map, 2: large map. */
+  private mapLevel = 0;
+  /** Screen radius in pixels, last frame. */
+  pixels = 0;
+
+  constructor(readonly body: Body, private renderer: WebGLRenderer) {
+    const r = body.radiusEq ?? body.radius ?? 1;
+    const rp = body.radiusPolar ?? r;
+    if (body.kind === 'star') {
+      this.material = new MeshBasicMaterial({ color: new Color(1.0, 0.95, 0.85) });
+      this.glow = new Sprite(new SpriteMaterial({ map: glowTexture(), blending: AdditiveBlending, depthWrite: false, transparent: true,
+        sizeAttenuation: false, color: new Color(1, 0.9, 0.7) }));
+      this.glow.renderOrder = 2;
+      this.group.add(this.glow);
+    } else {
+      this.material = new MeshStandardMaterial({ color: body.texture ? 0xffffff : KIND_COLOR[body.kind] ?? 0x999999,
+        roughness: 1, metalness: 0 });
+    }
+    this.mesh = new Mesh(sphere, this.material);
+    this.mesh.scale.set(r, rp, r);
+    this.spin.add(this.mesh);
+    this.group.add(this.spin);
+    if (body.id === 'earth') this.setupEarth(r);
+    if (body.rings) this.setupRings(body.rings.inner, body.rings.outer, body.rings.texture);
+  }
+
+  private setupEarth(r: number) {
+    const m = this.material as MeshStandardMaterial;
+    m.emissive = new Color(1.0, 0.85, 0.6);
+    m.emissiveIntensity = 1.2;
+    const sunDir = { value: new Vector3(1, 0, 0) };
+    this.nightUniform = sunDir;
+    m.onBeforeCompile = shader => {
+      shader.uniforms.sunDirView = sunDir;
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', '#include <common>\nuniform vec3 sunDirView;')
+        .replace('#include <emissivemap_fragment>',
+          '#include <emissivemap_fragment>\n totalEmissiveRadiance *= smoothstep(0.1, -0.15, dot(normal, sunDirView));');
+    };
+    const clouds = new Mesh(sphere, new MeshStandardMaterial({ color: 0xffffff, transparent: true, roughness: 1, metalness: 0,
+      depthWrite: false }));
+    clouds.scale.set(r * 1.003, (this.body.radiusPolar ?? r) * 1.003, r * 1.003);
+    clouds.visible = false;
+    this.clouds = clouds;
+    this.mesh.add(clouds);
+    clouds.scale.divide(this.mesh.scale);
+  }
+
+  private setupRings(inner: number, outer: number, texture: string) {
+    const geo = new RingGeometry(inner, outer, 256, 1);
+    // u along the radius: the ring map is a strip from the inner to the outer edge.
+    const pos = geo.attributes.position, uv = geo.attributes.uv;
+    for (let k = 0; k < pos.count; k++) {
+      const r = Math.hypot(pos.getX(k), pos.getY(k));
+      uv.setXY(k, (r - inner) / (outer - inner), 0.5);
+    }
+    // Ice rings scatter light forward and back, they are far from a matt surface: unlit, a little dimmed.
+    const mat = new MeshBasicMaterial({ side: DoubleSide, transparent: true, depthWrite: false, color: new Color(0.75, 0.72, 0.68) });
+    loadTexture(`${TEXTURE_BASE}${texture}-small.png`, this.renderer, t => { mat.map = t; mat.needsUpdate = true; });
+    const ring = new Mesh(geo, mat);
+    ring.rotation.x = -Math.PI / 2; // RingGeometry lies in xy; the equator is the local xz plane
+    ring.renderOrder = 1;
+    this.spin.add(ring);
+    this.ringMaterial = mat;
+    this.ringTexture = texture;
+  }
+  private ringMaterial?: MeshBasicMaterial;
+  private ringTexture?: string;
+
+  /** Places and turns the body; loads maps as it grows on screen. */
+  update(system: SolarSystem, origin: V3, camera: PerspectiveCamera, focalPx: number, sunRel: Vector3) {
+    const p = system.pos[this.body.index];
+    relative(p, origin, this.group.position);
+    const dist = this.group.position.distanceTo(camera.position);
+    const r = this.body.radiusEq ?? this.body.radius ?? 1;
+    this.pixels = (r / Math.max(dist, 1e-9)) * focalPx;
+    this.group.visible = this.pixels > 0.2 || this.body.kind === 'star';
+    if (!this.group.visible) return;
+    frameQuaternion(system.frame(this.body), this.spin.quaternion);
+    if (this.glow) {
+      // Glare of fixed apparent size, growing a bit as you come closer; never smaller than the disk.
+      const s = Math.max(0.05, Math.min(1.2, this.pixels * 6 / focalPx));
+      this.glow.scale.set(s, s, 1);
+    }
+    if (this.nightUniform) {
+      const toSun = sunRel.clone().sub(this.group.position).normalize();
+      this.nightUniform.value.copy(toSun.transformDirection(camera.matrixWorldInverse));
+    }
+    const want = this.pixels > 300 ? 2 : this.pixels > 1.5 ? 1 : 0;
+    if (want > this.mapLevel) this.loadMaps(want);
+  }
+
+  private loadMaps(level: number) {
+    this.mapLevel = level;
+    const id = this.body.texture;
+    const suffix = level === 1 ? '-small' : '';
+    if (id) {
+      // Venus: the clouds are what you would see.
+      const mapId = id === 'venus' ? 'venus-atmosphere' : id;
+      loadTexture(`${TEXTURE_BASE}${mapId}${suffix}.jpg`, this.renderer, t => {
+        this.material.map = t;
+        this.material.color.set(this.body.kind === 'star' ? new Color(1.15, 1.05, 0.95) : 0xffffff);
+        this.material.needsUpdate = true;
+      });
+    }
+    if (this.body.id === 'earth') {
+      const m = this.material as MeshStandardMaterial;
+      loadTexture(`${TEXTURE_BASE}earth-night${suffix}.jpg`, this.renderer, t => { m.emissiveMap = t; m.needsUpdate = true; });
+      loadTexture(`${TEXTURE_BASE}earth-clouds${suffix}.jpg`, this.renderer, t => {
+        const cm = this.clouds!.material as MeshStandardMaterial;
+        t.colorSpace = '';
+        cm.alphaMap = t;
+        cm.needsUpdate = true;
+        this.clouds!.visible = true;
+      });
+    }
+    if (this.ringMaterial && level === 2) {
+      loadTexture(`${TEXTURE_BASE}${this.ringTexture}.png`, this.renderer, t => { this.ringMaterial!.map = t; this.ringMaterial!.needsUpdate = true; });
+    }
+  }
+}
+
+function loadTexture(url: string, renderer: WebGLRenderer, done: (t: Texture) => void) {
+  loader.load(url, t => {
+    t.colorSpace = SRGBColorSpace;
+    t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+    t.minFilter = LinearMipmapLinearFilter;
+    done(t);
+  }, undefined, () => console.warn('texture failed', url));
+}
+
+let glow: CanvasTexture | null = null;
+export function glowTexture(): CanvasTexture {
+  if (glow) return glow;
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const g = c.getContext('2d')!;
+  const grad = g.createRadialGradient(128, 128, 0, 128, 128, 128);
+  grad.addColorStop(0, 'rgba(255,255,255,1)');
+  grad.addColorStop(0.08, 'rgba(255,240,210,0.9)');
+  grad.addColorStop(0.25, 'rgba(255,200,140,0.25)');
+  grad.addColorStop(1, 'rgba(255,180,120,0)');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 256, 256);
+  glow = new CanvasTexture(c);
+  glow.colorSpace = SRGBColorSpace;
+  return glow;
+}

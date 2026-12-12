@@ -1,0 +1,86 @@
+# Sources and licences
+
+## Data
+
+- **Orbits of the planets**: E. M. Standish, "Keplerian Elements for Approximate Positions of the Major Planets",
+  NASA/JPL Solar System Dynamics, https://ssd.jpl.nasa.gov/planets/approx_pos.html (public domain).
+- **Moons** (mean orbital elements, GM and radii): NASA/JPL Solar System Dynamics, https://ssd.jpl.nasa.gov/sats/elem/ and
+  https://ssd.jpl.nasa.gov/sats/phys_par/ (public domain).
+- **Asteroids, centaurs and trans-Neptunian objects**: NASA/JPL Small-Body Database, https://ssd-api.jpl.nasa.gov/ (public domain).
+- **Planet sizes and masses**: NASA/JPL planetary physical parameters, https://ssd.jpl.nasa.gov/planets/phys_par.html.
+- **Rotation of Sun, planets, Moon, Pluto, Ceres, Vesta**: Archinal et al. (2018), "Report of the IAU Working Group on
+  Cartographic Coordinates and Rotational Elements: 2015", Celestial Mechanics and Dynamical Astronomy 130:22.
+- **Stars** (`public/data/stars.json`): HYG database v4.1, David Nash (astronexus), https://github.com/astronexus/HYG-Database,
+  licensed **CC BY-SA 4.0**; `stars.json` is shared under the same licence.
+- **Exoplanets**: NASA Exoplanet Archive, Planetary Systems Composite Parameters, https://exoplanetarchive.ipac.caltech.edu/
+  (operated by Caltech/IPAC under contract with NASA). This research has made use of the NASA Exoplanet Archive.
+- **Links and some sizes of small moons**: Wikipedia (https://www.wikipedia.org/) and Wikidata (https://www.wikidata.org/, CC0).
+  Article summaries in the info panel are loaded from Wikipedia when shown (text CC BY-SA 4.0, see the linked article).
+
+- **Time**: leap seconds from IERS Bulletin C; ΔT before 1972 from the polynomial fits of F. Espenak and J. Meeus
+  (https://eclipse.gsfc.nasa.gov/SEhelp/deltatpoly2004.html).
+
+## The sky from the ground
+
+- **Sky brightness, extinction, naked-eye limit**: B. E. Schaefer, "To the Visual Limits", Sky & Telescope 95/5 (1998) 57–60;
+  K. Krisciunas, B. E. Schaefer, "A model of the brightness of moonlight", PASP 103 (1991) 1033,
+  https://doi.org/10.1086/132921; B. E. Schaefer, "Telescopic limiting magnitudes", PASP 102 (1990) 212. Formulas written
+  anew in `src/astro/sky.ts`.
+- **Planet magnitudes**: Explanatory Supplement to the Astronomical Almanac (1992), as given in J. Meeus, Astronomical
+  Algorithms, 2nd ed. (1998), ch. 41.
+- **Constellation lines and names** (`public/data/constellations.json`, line points matched to HYG stars):
+  d3-celestial, https://github.com/ofrohn/d3-celestial, under this licence:
+
+  > Copyright (c) 2015, Olaf Frohn. All rights reserved.
+  >
+  > Redistribution and use in source and binary forms, with or without modification, are permitted provided that the
+  > following conditions are met:
+  > 1. Redistributions of source code must retain the above copyright notice, this list of conditions and the following
+  >    disclaimer.
+  > 2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the
+  >    following disclaimer in the documentation and/or other materials provided with the distribution.
+  > 3. Neither the name of the copyright holder nor the names of its contributors may be used to endorse or promote
+  >    products derived from this software without specific prior written permission.
+  >
+  > THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES,
+  > INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+  > DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+  > SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+  > SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,
+  > WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+  > OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+## Proposed planets (`src/data/hypothetical.json`, written by hand)
+
+- **Planet Nine**: K. Batygin, M. E. Brown (2016), "Evidence for a Distant Giant Planet in the Solar System", AJ 151, 22,
+  https://doi.org/10.3847/0004-6256/151/2/22; M. E. Brown, K. Batygin (2021), "The Orbit of Planet Nine", AJ 162, 219,
+  https://doi.org/10.3847/1538-3881/ac2056 (size, shape and inclination: median values; orientation: best-fit model).
+- **Planet X2**: P. S. Lykawka, P. Bernardinelli, J. Horner (2026), "Signatures of an Earth-class planet in the distant
+  Solar system", MNRAS 553, stag2033, https://doi.org/10.1093/mnras/stag2033; P. S. Lykawka, T. Ito (2023), "Is There an
+  Earth-like Planet in the Distant Kuiper Belt?", AJ 166, 118, https://doi.org/10.3847/1538-3881/aceaf0.
+  The orientation of the orbit is not given in the paper and is chosen freely in the view.
+
+## Maps
+
+- Sun, Mercury, Venus, Earth (day, night, clouds), Moon, Mars, Jupiter, Saturn and its rings, Uranus, Neptune, Milky Way:
+  **Solar System Scope** (INOVE), https://www.solarsystemscope.com/textures/, licensed **CC BY 4.0**; resized.
+  They are based on NASA imagery.
+- Io, Europa, Ganymede, Callisto, Titan, Triton, Pluto, Charon, Vesta: USGS Astrogeology mosaics
+  (https://planetarymaps.usgs.gov/mosaic/, public domain). Mimas, Enceladus, Tethys, Dione, Rhea, Iapetus: NASA
+  Photojournal PIA18434–PIA18439; Ceres: PIA20354 (NASA/JPL-Caltech). Reprojected to 4096 × 2048 by the sister
+  project space-engine (`tools/make-moons.py`); regions no spacecraft has seen are filled from elsewhere on the body.
+
+## Spacecraft (`public/data/spacecraft.json`, `scripts/build-satellites.mjs`)
+
+- Satellite orbital elements (OMM mean elements): CelesTrak, T. S. Kelso, https://celestrak.org/NORAD/elements/ (data of
+  the U.S. Space Force). Fetched once per build, one request per satellite, as CelesTrak's usage rules ask.
+- Space probes and Webb/Euclid: JPL Horizons, NASA/JPL Solar System Dynamics, https://ssd.jpl.nasa.gov/horizons/
+  (state vectors every 2 days, Parker Solar Probe every 6 hours, 2020–2035).
+- SGP4: satellite.js (MIT), https://github.com/shashwatak/satellite-js, after D. A. Vallado et al. (2006), "Revisiting
+  Spacetrack Report #3", AIAA 2006-6753.
+
+## Software
+
+- three.js (MIT), Vite (MIT), Vitest (MIT), TypeScript (Apache-2.0).
+- Astronomy Engine, Don Cross (MIT), https://github.com/cosinekitty/astronomy: independent reference in
+  `tests/verify.test.ts` only, not shipped with the page.

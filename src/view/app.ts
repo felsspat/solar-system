@@ -1,0 +1,666 @@
+// The 3D view: scene, camera flights, per-frame update of bodies, orbits, stars and labels.
+// Floating origin: the focused thing sits at (0, 0, 0); everything is placed relative to it in f64 first.
+import {
+  ACESFilmicToneMapping, AmbientLight, PerspectiveCamera, PointLight, Scene, SRGBColorSpace, Vector3, WebGLRenderer,
+} from 'three';
+import { exoPosition, planetRadius, starPosKm } from '../astro/exo';
+import { AU_KM, LY_KM, PC_LY, type V3, add, eclipticFromEquatorial, equatorialDirection, length, scale, sub } from '../astro/math';
+import { lang as currentLang, t } from '../i18n';
+import { apparentMagnitude } from '../astro/magnitude';
+import { type Place, type SkyNow, altAz, artificialFromSqm, direction, observer, skyNow } from '../astro/sky';
+import type { Body, SolarSystem } from '../astro/system';
+import { daysFromDate } from '../astro/time';
+import type { ExoplanetData, StarData } from '../data/types';
+import { arrivalDistance, bodyName, type Target, targetKey, targetPosition, targetRadius } from '../targets';
+import { MilkyWay } from './background';
+import { BodyView, TEXTURE_BASE } from './bodies';
+import { relative, toThree } from './convert';
+import { OrbitCamera } from './controls';
+import { ExoSystemView } from './exosystem';
+import { type LabelItem, Labels } from './labels';
+import { OrbitLine } from './orbits';
+import { StarField } from './stars';
+import { type Constellation, SkyView } from './sky';
+
+export interface Settings {
+  orbits: boolean;
+  labels: boolean;
+  moons: boolean;
+  small: boolean;
+  stars: boolean;
+  milkyWay: boolean;
+  hypothetical: boolean;
+  constellations: boolean;
+  spacecraft: boolean;
+}
+
+/** Looking at the sky from a place on Earth. */
+export interface SkyState {
+  place: Place;
+  /** Measured or chosen zenith sky brightness (mag/arcsec²) on a dark, moonless night. */
+  sqm: number;
+  /** Compare: the same sky without artificial light. */
+  natural: boolean;
+}
+
+export interface SkyStats {
+  now: SkyNow;
+  zenithLimit: number;
+  zenithMag: number;
+  starsUp: number;
+  starsSeen: number;
+  milkyWay: number;
+  constellations: { c: Constellation; seen: number; up: number }[];
+}
+
+const PLANET_IDS = ['mercury', 'venus', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune'];
+const COMPASS: [number, string][] = [[0, 'N'], [45, 'NE'], [90, 'E'], [135, 'SE'], [180, 'S'], [225, 'SW'], [270, 'W'], [315, 'NW']];
+
+const KIND_LABEL_COLOR: Record<string, string> = {
+  star: '#ffd27a', planet: '#cfe3ff', dwarf: '#e8cfa8', moon: '#b8b8b8', asteroid: '#c7b29a', trojan: '#c7b29a',
+  centaur: '#c7b29a', tno: '#d9c2a8', hypothetical: '#d6a8ff', spacecraft: '#7fe0ff',
+};
+const KIND_ORBIT_COLOR: Record<string, number> = {
+  planet: 0x5d8fd6, dwarf: 0xc09a6b, moon: 0x8a8a8a, asteroid: 0x8c7660, trojan: 0x8c7660, centaur: 0x8c7660, tno: 0x9c8a74,
+  hypothetical: 0xb27cff,
+};
+const SMALL = new Set(['asteroid', 'trojan', 'centaur', 'tno']);
+
+interface Flight {
+  from: V3 | Target;
+  to: Target;
+  t: number;
+  duration: number;
+  d0: number;
+  d1: number;
+  hump: number;
+}
+
+export class App {
+  readonly renderer: WebGLRenderer;
+  readonly scene = new Scene();
+  readonly camera = new PerspectiveCamera(50, 1, 1, 1e21);
+  readonly controls: OrbitCamera;
+  readonly labels: Labels;
+  readonly bodyViews: BodyView[] = [];
+  private orbitLines = new Map<Body, OrbitLine>();
+  private sunLight = new PointLight(0xffffff, 3.2, 0, 0);
+  private milkyWay: MilkyWay;
+  private starField: StarField | null = null;
+  stars: StarData[] = [];
+  private exo: ExoSystemView | null = null;
+  private flight: Flight | null = null;
+  focus: Target;
+  origin: V3 = [0, 0, 0];
+  days = daysFromDate(Date.now());
+  /** Simulated days per real second; 1/86400 = real time. */
+  rate = 1 / 86400;
+  paused = false;
+  settings: Settings;
+  private last = performance.now();
+  private focalPx = 1;
+  private listeners: { focus: ((t: Target) => void)[] } = { focus: [] };
+  /** Day the satellite elements were fetched (ISO date), once loaded. */
+  spacecraftFetched = '';
+  /** Set while looking from the ground. */
+  sky: SkyState | null = null;
+  skyView: SkyView | null = null;
+  skyStats: SkyStats | null = null;
+  private skyComputed = 0;
+  private spaceFov = 50;
+
+  constructor(readonly system: SolarSystem, container: HTMLElement, labelCanvas: HTMLCanvasElement) {
+    this.renderer = new WebGLRenderer({ antialias: true, logarithmicDepthBuffer: true, preserveDrawingBuffer: true });
+    this.renderer.outputColorSpace = SRGBColorSpace;
+    this.renderer.toneMapping = ACESFilmicToneMapping;
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    container.appendChild(this.renderer.domElement);
+    this.controls = new OrbitCamera(this.camera, this.renderer.domElement);
+    this.labels = new Labels(labelCanvas);
+    this.settings = { orbits: true, labels: true, moons: true, small: true, stars: true, milkyWay: true, hypothetical: true, constellations: true, spacecraft: true,
+      ...JSON.parse(localStorage.getItem('settings') ?? '{}') };
+
+    this.scene.add(this.sunLight, new AmbientLight(0xffffff, 0.015));
+    this.milkyWay = new MilkyWay(`${TEXTURE_BASE}milky-way-small.jpg`);
+    this.scene.add(this.milkyWay.mesh);
+    for (const b of system.bodies) {
+      if (b.radius == null && b.kind !== 'star') continue;
+      const v = new BodyView(b, this.renderer);
+      this.bodyViews.push(v);
+      this.scene.add(v.group);
+    }
+    for (const b of system.bodies) {
+      if (!b.orbit) continue;
+      const line = new OrbitLine(KIND_ORBIT_COLOR[b.kind] ?? 0x888888);
+      this.orbitLines.set(b, line);
+      this.scene.add(line.line);
+    }
+    this.focus = { type: 'body', body: system.get('sun')! };
+    this.controls.setDistance(12 * AU_KM);
+    this.controls.pitch = 0.6;
+
+    this.renderer.domElement.addEventListener('pointerup', e => {
+      if (this.sky && this.controls.dragged <= 5) {
+        const r = this.renderer.domElement.getBoundingClientRect();
+        const t = this.labels.pick(e.clientX - r.left, e.clientY - r.top);
+        if (t) this.setFocus(t, true);
+        return;
+      }
+      if (this.controls.dragged > 5) return;
+      const r = this.renderer.domElement.getBoundingClientRect();
+      const t = this.labels.pick(e.clientX - r.left, e.clientY - r.top);
+      if (t) this.setFocus(t);
+    });
+    window.addEventListener('resize', () => this.resize());
+    this.resize();
+  }
+
+  onFocus(f: (t: Target) => void) {
+    this.listeners.focus.push(f);
+  }
+
+  saveSettings() {
+    localStorage.setItem('settings', JSON.stringify(this.settings));
+  }
+
+  setStars(stars: StarData[]) {
+    this.milkyWay.upgrade(`${TEXTURE_BASE}milky-way.jpg`);
+    this.stars = stars;
+    this.starField = new StarField(stars);
+    this.starField.setSky(this.sky ? this.skyView : null);
+    this.scene.add(this.starField.points);
+    this.skyComputed = 0;
+  }
+
+  setConstellations(list: Constellation[]) {
+    this.skyView = new SkyView(list);
+    this.skyView.setVisible(false, false);
+    this.scene.add(this.skyView.glow, this.skyView.ground, this.skyView.lines);
+    this.skyComputed = 0;
+  }
+
+  // ---------- the sky from the ground ----------
+
+  /** Stands on the Earth at a place and looks up (alt, az in degrees; fov in degrees). */
+  enterSky(state: SkyState, look = { az: 180, alt: 30, fov: 70 }) {
+    if (!this.sky) this.spaceFov = this.camera.fov;
+    this.sky = state;
+    this.flight = null;
+    this.focus = { type: 'body', body: this.system.get('earth')! };
+    this.controls.free = true;
+    this.controls.minDistance = 2;
+    this.controls.maxDistance = 120;
+    this.controls.setDistance(look.fov);
+    this.controls.setAngles(-look.az * Math.PI / 180, look.alt * Math.PI / 180);
+    this.starField?.setSky(this.skyView);
+    this.skyComputed = 0;
+    for (const f of this.listeners.focus) f(this.focus);
+  }
+
+  /** Changes place or light pollution without moving the view. */
+  updateSky(state: SkyState) {
+    this.sky = state;
+    this.skyComputed = 0;
+  }
+
+  /** Turns the view to a place in the sky. */
+  lookAt(alt: number, az: number) {
+    this.controls.setAngles(-az * Math.PI / 180, Math.max(5, alt) * Math.PI / 180);
+  }
+
+  leaveSky() {
+    if (!this.sky) return;
+    this.sky = null;
+    this.skyStats = null;
+    this.controls.free = false;
+    this.controls.turnRate = 0.005;
+    this.controls.maxDistance = 2e5 * LY_KM;
+    this.camera.fov = this.spaceFov;
+    this.camera.updateProjectionMatrix();
+    this.resize();
+    this.starField?.setSky(null);
+    this.skyView?.setVisible(false, false);
+    this.milkyWay.setBrightness(0.9);
+    this.controls.setAngles(-Math.PI / 2, 0.35);
+    this.setFocus({ type: 'body', body: this.system.get('earth')! }, true);
+  }
+
+  private skyFrame(dt: number) {
+    const sky = this.sky!;
+    const o = observer(this.system, sky.place);
+    this.origin = o.pos;
+    const art = sky.natural ? 0 : artificialFromSqm(sky.sqm);
+    const now = performance.now();
+    if (this.skyView && (this.skyComputed === 0 || now - this.skyComputed > 1000)) {
+      this.skyComputed = Math.max(now, 1e-3);
+      const s = skyNow(this.system, sky.place, 2000 + this.days / 365.25, art);
+      this.skyView.compute(s);
+      this.starField?.setSky(this.skyView, s.model.k);
+      this.skyStats = this.computeStats(s);
+    }
+    this.skyView?.orient(o);
+
+    // Camera: drag turns the view, the wheel changes the field of view.
+    this.controls.update(dt);
+    const fov = this.controls.distance;
+    this.controls.turnRate = (fov * Math.PI / 180) / window.innerHeight;
+    const az = -this.controls.yaw * 180 / Math.PI, alt = this.controls.pitch * 180 / Math.PI;
+    if (this.camera.fov !== fov) {
+      this.camera.fov = fov;
+      this.camera.updateProjectionMatrix();
+      this.focalPx = window.innerHeight / (2 * Math.tan((fov * Math.PI) / 360));
+    }
+    this.camera.position.set(0, 0, 0);
+    this.camera.up.copy(toThree(o.up));
+    this.camera.lookAt(toThree(direction(o, alt, az)));
+    this.camera.near = 1e-3;
+    this.camera.far = 1e21;
+    this.camera.updateProjectionMatrix();
+    this.camera.updateMatrixWorld();
+
+    const sunRel = relative([0, 0, 0], this.origin);
+    this.sunLight.position.copy(sunRel);
+    for (const v of this.bodyViews) {
+      v.update(this.system, this.origin, this.camera, this.focalPx, sunRel);
+      if (v.body.id === 'earth') v.group.visible = false;
+    }
+    for (const line of this.orbitLines.values()) line.line.visible = false;
+    if (this.exo) this.exo.group.visible = false;
+    if (this.starField) {
+      this.starField.points.visible = this.settings.stars;
+      this.starField.update(this.origin, this.renderer.getPixelRatio(), 0, 0);
+    }
+    // The Milky Way needs a dark sky: faint from a limit of about 5 mag, clear from 6.
+    const lim = this.skyStats?.zenithLimit ?? 6;
+    this.milkyWay.setBrightness(0.9 * Math.min(1, Math.max(0, (lim - 4.8) / 1.4)));
+    this.milkyWay.mesh.visible = this.settings.milkyWay && this.milkyWay.loaded;
+    this.milkyWay.update(this.camera.position, 1e19);
+    this.skyView?.place(this.camera.position, 1e18);
+    this.skyView?.setVisible(true, this.settings.constellations);
+    this.renderer.render(this.scene, this.camera);
+    this.labels.draw(this.skyLabels(o), this.settings.labels);
+  }
+
+  private computeStats(s: SkyNow): SkyStats {
+    const sv = this.skyView!;
+    const o = s.observer;
+    let up = 0, seen = 0;
+    for (const st of this.stars) {
+      if (st.absmag == null) continue;
+      const pos = scale(st.pos as V3, LY_KM);
+      const d = sub(pos, o.pos);
+      const { alt, az } = altAz(o, d);
+      if (alt <= 0) continue;
+      up++;
+      const m = st.absmag + 5 * Math.log10(length(d) / LY_KM / PC_LY) - 5;
+      if (m <= sv.limitAt(alt, az)) seen++;
+    }
+    const zenith = s.model.brightness(90, 90 - s.moon.alt, 90 - s.sun.alt);
+    const zenithLimit = sv.limitAt(89.9, 0);
+    return {
+      now: s, zenithLimit, zenithMag: 20.7233 / 0.92104 - Math.log(zenith.total / 34.08) / 0.92104, starsUp: up, starsSeen: seen,
+      milkyWay: Math.min(1, Math.max(0, (zenithLimit - 4.8) / 1.4)),
+      constellations: sv.constellations.map((c, i) => ({ c, seen: sv.seen[i] ?? 0, up: sv.up[i] ?? 0 })),
+    };
+  }
+
+  /** Names in the sky view: compass points, Sun, Moon, planets one can see, constellations, bright named stars. */
+  private skyLabels(o: ReturnType<typeof observer>): LabelItem[] {
+    const items: LabelItem[] = [];
+    const sv = this.skyView;
+    const far = (dir: V3) => add(o.pos, scale(dir, 1e15));
+    const sp = { x: 0, y: 0 };
+    for (const [az, key] of COMPASS) {
+      const s = this.screen(far(direction(o, 0.4, az)), { x: 0, y: 0 });
+      if (s) items.push({ x: s.x, y: s.y, text: key.length === 1 ? tCompass(key) : tCompass(key), color: '#ffcf7a', priority: 900, dot: false, disk: 0 });
+    }
+    const viewByBody = new Map(this.bodyViews.map(v => [v.body, v]));
+    for (const id of ['sun', 'moon', ...PLANET_IDS]) {
+      const b = this.system.get(id)!;
+      const p = this.system.pos[b.index];
+      const { alt, az } = altAz(o, sub(p, o.pos));
+      if (alt < -0.5) continue;
+      const m = apparentMagnitude(id, p, o.pos) ?? 99;
+      if (id !== 'sun' && id !== 'moon' && (!sv || m > sv.limitAt(Math.max(alt, 0.1), az))) continue;
+      const s = this.screen(p, sp);
+      if (!s) continue;
+      const disk = viewByBody.get(b)?.pixels ?? 0;
+      items.push({ x: s.x, y: s.y, text: bodyName(b), color: KIND_LABEL_COLOR[b.kind] ?? '#ccc', priority: 800 - m,
+        target: { type: 'body', body: b }, dot: disk < 2.5, disk: Math.min(disk, 4000) });
+    }
+    if (this.settings.spacecraft && this.skyStats && this.skyStats.now.sun.alt < -4) {
+      const earth = this.system.pos[this.system.get('earth')!.index];
+      const sunDir = scale(earth, -1 / length(earth));
+      for (const b of this.system.get('earth')!.children) {
+        if (b.kind !== 'spacecraft' || !this.system.known(b)) continue;
+        const p = this.system.pos[b.index];
+        const { alt } = altAz(o, sub(p, o.pos));
+        if (alt < 3) continue;
+        // In the Earth's shadow (a cylinder behind the Earth) a satellite is dark.
+        const r = sub(p, earth);
+        const along = r[0] * sunDir[0] + r[1] * sunDir[1] + r[2] * sunDir[2];
+        const off = length(sub(r, scale(sunDir, along)));
+        if (along < 0 && off < 6371) continue;
+        const s = this.screen(p, { x: 0, y: 0 });
+        if (!s) continue;
+        const std = b.craft?.stdMag;
+        let text = bodyName(b);
+        if (std != null) {
+          const d = length(sub(p, o.pos));
+          const toSun = sunDir, toObs = sub(o.pos, p);
+          const cos = (toSun[0] * toObs[0] + toSun[1] * toObs[1] + toSun[2] * toObs[2]) / length(toObs);
+          const phase = Math.acos(Math.max(-1, Math.min(1, cos)));
+          const f = (Math.sin(phase) + (Math.PI - phase) * Math.cos(phase)) / Math.PI;
+          const m = std + 5 * Math.log10(d / 1000) - 2.5 * Math.log10(Math.max(1e-3, f) / (1 / Math.PI));
+          text += ` (${m.toFixed(1).replace('.', currentLang === 'de' ? ',' : '.')} mag)`;
+        }
+        items.push({ x: s.x, y: s.y, text, color: '#7fe0ff', priority: 700, target: { type: 'body', body: b }, dot: true, disk: 0 });
+      }
+    }
+    if (sv && this.settings.constellations) {
+      sv.constellations.forEach((c, i) => {
+        if ((sv.up[i] ?? 0) < 0.5) return;
+        const dir = eclipticDirection(c.label[0], c.label[1]);
+        const s = this.screen(far(dir), { x: 0, y: 0 });
+        if (!s) return;
+        const seen = sv.seen[i] ?? 0;
+        items.push({ x: s.x, y: s.y, text: c[lang()] || c.la, color: seen >= 0.6 ? '#8fb0e8' : '#4a5670', priority: 300 + seen * 100, dot: false, disk: 0 });
+      });
+    }
+    if (this.settings.stars && sv) {
+      for (const st of this.stars) {
+        if (!st.proper || st.absmag == null) continue;
+        const pos = scale(st.pos as V3, LY_KM);
+        const d = sub(pos, o.pos);
+        const m = st.absmag + 5 * Math.log10(length(d) / LY_KM / PC_LY) - 5;
+        if (m > 2.2) continue;
+        const { alt, az } = altAz(o, d);
+        if (alt <= 0 || m > sv.limitAt(alt, az)) continue;
+        const s = this.screen(pos, { x: 0, y: 0 });
+        if (!s) continue;
+        items.push({ x: s.x, y: s.y, text: st.name, color: '#e6dcc0', priority: 200 - m * 20, target: { type: 'star', star: st }, dot: false, disk: 0 });
+      }
+    }
+    return items;
+  }
+
+  /** Flies to a target; instant = jump without a flight (start-up). */
+  setFocus(t: Target, instant = false) {
+    const fromPos = this.flight ? [...this.origin] as V3 : this.focus;
+    this.focus = t;
+    history.replaceState(null, '', '#' + encodeURIComponent(targetKey(t)).replace(/%3D/g, '='));
+    if (this.sky) {
+      // From the ground a click only shows what it is; the view stays.
+      for (const f of this.listeners.focus) f(t);
+      return;
+    }
+    const d1 = arrivalDistance(t);
+    if (instant) {
+      this.flight = null;
+      this.controls.minDistance = targetRadius(t) * 1.03;
+      this.controls.setDistance(d1);
+    } else {
+      const from = Array.isArray(fromPos) ? fromPos : targetPosition(fromPos, this.system, this.days);
+      const to = targetPosition(t, this.system, this.days);
+      const travel = Math.hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2]);
+      const d0 = this.controls.distance;
+      const ratio = travel / Math.max(d0, d1);
+      this.flight = {
+        from: fromPos, to: t, t: 0, d0, d1,
+        duration: Math.min(4, 1.2 + 0.35 * Math.log10(1 + ratio)),
+        // Rise on the way, so the trip shows where you go.
+        hump: ratio > 1 ? Math.log(ratio) * 0.9 : 0,
+      };
+    }
+    for (const f of this.listeners.focus) f(t);
+  }
+
+  private resize() {
+    const w = window.innerWidth, h = window.innerHeight;
+    this.renderer.setSize(w, h);
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+    this.labels.resize(w, h, this.renderer.getPixelRatio());
+    this.focalPx = h / (2 * Math.tan((this.camera.fov * Math.PI) / 360));
+  }
+
+  start() {
+    const loop = () => {
+      this.frame();
+      requestAnimationFrame(loop);
+    };
+    requestAnimationFrame(loop);
+  }
+
+  frame() {
+    const now = performance.now();
+    const dt = Math.min(0.1, (now - this.last) / 1000);
+    this.last = now;
+    if (!this.paused) this.days += this.rate * dt;
+    this.system.update(this.days);
+    if (this.sky) {
+      this.skyFrame(dt);
+      return;
+    }
+    this.skyView?.setVisible(false, false);
+
+    // Origin and distance: follow the focus, or fly.
+    const f = this.flight;
+    if (f) {
+      f.t += dt;
+      const s = Math.min(1, f.t / f.duration);
+      const e = s * s * (3 - 2 * s);
+      const a = Array.isArray(f.from) ? f.from : targetPosition(f.from, this.system, this.days);
+      const b = targetPosition(f.to, this.system, this.days);
+      // Move in log space of the remaining way, so long trips do not skip past the start and end.
+      this.origin = [a[0] + (b[0] - a[0]) * e, a[1] + (b[1] - a[1]) * e, a[2] + (b[2] - a[2]) * e];
+      const logD = Math.log(f.d0) + (Math.log(f.d1) - Math.log(f.d0)) * e + f.hump * Math.sin(Math.PI * e);
+      this.controls.minDistance = 1e-6;
+      this.controls.setDistance(Math.exp(logD));
+      if (s >= 1) this.flight = null;
+    } else {
+      this.origin = [...targetPosition(this.focus, this.system, this.days)] as V3;
+      this.controls.minDistance = targetRadius(this.focus) * 1.03;
+    }
+    this.controls.maxDistance = 2e5 * LY_KM;
+    this.controls.update(dt);
+    this.camera.updateMatrixWorld();
+
+    const sunRel = relative([0, 0, 0], this.origin);
+    this.sunLight.position.copy(sunRel);
+    for (const v of this.bodyViews) v.update(this.system, this.origin, this.camera, this.focalPx, sunRel);
+    this.updateOrbits();
+    this.updateExo();
+    const camDist = this.controls.distance;
+    if (this.starField) {
+      this.starField.points.visible = this.settings.stars;
+      const boost = Math.min(1, Math.max(0, Math.log10(camDist / 1e10) / 2)) * 0.6;
+      this.starField.update(this.origin, this.renderer.getPixelRatio(), boost, camDist * 1.5);
+    }
+    this.milkyWay.mesh.visible = this.settings.milkyWay && this.milkyWay.loaded;
+    this.milkyWay.update(this.camera.position, camDist * 1000);
+    this.renderer.render(this.scene, this.camera);
+    this.labels.draw(this.labelItems(), this.settings.labels);
+  }
+
+  // ---------- helpers ----------
+  private tmp = new Vector3();
+  private tmp2 = new Vector3();
+
+  /** Screen position of a heliocentric point; null when behind the camera. */
+  screen(p: V3, out = { x: 0, y: 0 }): { x: number; y: number } | null {
+    const v = relative(p, this.origin, this.tmp);
+    this.tmp2.copy(v).applyMatrix4(this.camera.matrixWorldInverse);
+    if (this.tmp2.z >= 0) return null;
+    v.project(this.camera);
+    out.x = (v.x + 1) * 0.5 * window.innerWidth;
+    out.y = (1 - v.y) * 0.5 * window.innerHeight;
+    return out;
+  }
+
+  private distanceFromCamera(p: V3): number {
+    return relative(p, this.origin, this.tmp).distanceTo(this.camera.position);
+  }
+
+  /** The focus and what it orbits (its planet, the Sun): always shown. */
+  private focusChain(): Set<Body> {
+    const set = new Set<Body>();
+    if (this.focus.type !== 'body') return set;
+    for (let b: Body | null = this.focus.body; b; b = b.parentBody) set.add(b);
+    return set;
+  }
+
+  /**
+   * How much an orbit (and the name on it) belongs in the picture at this zoom: 1 normally, fading to 0 when the camera
+   * is so close to something that the orbit is a hundred times larger than the view.
+   */
+  private zoomFit(a: number): number {
+    const r = this.controls.distance / a;
+    return Math.max(0, Math.min(1, (Math.log10(r) + 2.3) / 0.7));
+  }
+
+  private bodyShown(b: Body): boolean {
+    if (b.kind === 'moon' && !this.settings.moons) return false;
+    if (SMALL.has(b.kind) && !this.settings.small) return false;
+    if (b.kind === 'hypothetical' && !this.settings.hypothetical) return false;
+    if (b.kind === 'spacecraft' && !this.settings.spacecraft) return false;
+    return this.system.known(b);
+  }
+
+  private updateOrbits() {
+    const chain = this.focusChain();
+    const parentPx = new Map<Body, number>();
+    for (const [b, line] of this.orbitLines) {
+      const el = this.system.ellipses[b.index];
+      const parent = b.parentBody;
+      if (!el || !parent || !this.settings.orbits || !this.bodyShown(b)) {
+        line.hide();
+        continue;
+      }
+      let dParent = parentPx.get(parent);
+      if (dParent === undefined) {
+        dParent = this.distanceFromCamera(this.system.pos[parent.index]);
+        parentPx.set(parent, dParent);
+      }
+      const px = (el.a / dParent) * this.focalPx;
+      const inChain = chain.has(b);
+      if (px < 14 || (px > 2e6 && !inChain)) {
+        line.hide();
+        continue;
+      }
+      const fit = inChain ? 1 : this.zoomFit(el.a);
+      if (fit <= 0) {
+        line.hide();
+        continue;
+      }
+      // Big moons clearly, the many tiny irregular ones (a few km, most without known size) only as a hint.
+      const moon = (b.radius ?? 0) > 200 ? 0.45 : (b.radius ?? 0) > 20 ? 0.25 : 0.08;
+      const base = inChain ? 0.85 : b.kind === 'planet' ? 0.6 : b.kind === 'dwarf' ? 0.4 : b.kind === 'moon' ? moon
+        : b.kind === 'hypothetical' ? 0.55 : 0.16;
+      const strength = base * fit * Math.min(1, (px - 14) / 40 + 0.2);
+      // Barycentric tables: the ellipse is around the parent, the body sits a little off it (the line is shifted).
+      line.update(el, this.system.pos[parent.index], this.system.pos[b.index], this.origin, strength);
+    }
+  }
+
+  private activeHost(): StarData | null {
+    if (this.focus.type === 'star' && this.focus.star.planets) return this.focus.star;
+    if (this.focus.type === 'exo') return this.focus.star;
+    return null;
+  }
+
+  private updateExo() {
+    const host = this.activeHost();
+    if (this.exo && this.exo.star !== host) {
+      this.scene.remove(this.exo.group);
+      this.exo.dispose();
+      this.exo = null;
+    }
+    if (host && !this.exo) {
+      this.exo = new ExoSystemView(host);
+      this.scene.add(this.exo.group);
+    }
+    if (this.exo) this.exo.update(this.days, this.origin, this.camera, this.focus.type === 'exo' ? this.focus.planet : null);
+  }
+
+  private labelItems(): LabelItem[] {
+    const items: LabelItem[] = [];
+    const chain = this.focusChain();
+    const sp = { x: 0, y: 0 }, pp = { x: 0, y: 0 };
+    const focusKey = targetKey(this.focus);
+    const viewByBody = new Map(this.bodyViews.map(v => [v.body, v]));
+    // Disks on screen that hide what is behind them.
+    const disks: { x: number; y: number; r: number; d: number; body: Body }[] = [];
+    for (const v of this.bodyViews) {
+      if (!v.group.visible || v.pixels < 3) continue;
+      const s = this.screen(this.system.pos[v.body.index], { x: 0, y: 0 });
+      if (s) disks.push({ ...s, r: v.pixels, d: this.distanceFromCamera(this.system.pos[v.body.index]), body: v.body });
+    }
+    const hidden = (x: number, y: number, dist: number, self?: Body) =>
+      disks.some(k => k.body !== self && k.d < dist && Math.hypot(k.x - x, k.y - y) < k.r);
+    for (const b of this.system.bodies) {
+      if (!this.system.known(b)) continue;
+      if (!this.bodyShown(b) && !chain.has(b)) continue;
+      const s = this.screen(this.system.pos[b.index], sp);
+      if (!s) continue;
+      const isFocus = this.focus.type === 'body' && this.focus.body === b;
+      if (b.parentBody && !chain.has(b)) {
+        if (b.orbit && this.zoomFit(b.orbit.a) < 0.3) continue;
+        const p = this.screen(this.system.pos[b.parentBody.index], pp);
+        if (p && Math.hypot(p.x - s.x, p.y - s.y) < 16) continue;
+      }
+      if (hidden(s.x, s.y, this.distanceFromCamera(this.system.pos[b.index]), b)) continue;
+      const disk = viewByBody.get(b)?.pixels ?? 0;
+      const r = b.radius ?? 1;
+      const priority = isFocus ? 1000 : chain.has(b) ? 600 : b.kind === 'star' ? 700 : b.kind === 'planet' ? 500
+        : b.kind === 'dwarf' || b.kind === 'hypothetical' ? 400 : b.kind === 'spacecraft' ? 140 : b.kind === 'moon' ? 100 + Math.log10(r + 1) * 60 : 150 + Math.log10(r + 1) * 20;
+      items.push({ x: s.x, y: s.y, text: b.kind === 'hypothetical' ? `${bodyName(b)} (?)` : bodyName(b), color: KIND_LABEL_COLOR[b.kind] ?? '#ccc', priority,
+        target: { type: 'body', body: b }, dot: disk < 2.5 && b.kind !== 'star', disk: Math.min(disk, 4000), focus: isFocus });
+    }
+    if (this.settings.stars) {
+      // Only stars around the point looked at: the region the zoom shows.
+      const reach = this.controls.distance * 1.5;
+      const o = this.origin;
+      for (const st of this.stars) {
+        if (!st.planets && !st.proper) continue;
+        const key = 'star=' + st.name;
+        const isFocus = key === focusKey;
+        const pos = starPosKm(st);
+        if (!isFocus && Math.hypot(pos[0] - o[0], pos[1] - o[1], pos[2] - o[2]) > reach) continue;
+        const s = this.screen(pos, sp);
+        if (!s || hidden(s.x, s.y, Infinity)) continue;
+        items.push({ x: s.x, y: s.y, text: st.name, color: st.planets ? '#9fe3d0' : '#e6dcc0',
+          priority: isFocus ? 1000 : (st.planets ? 120 : 60) - (st.absmag ?? 10), target: { type: 'star', star: st },
+          dot: !!st.planets, disk: 0, focus: isFocus });
+      }
+    }
+    if (this.exo) {
+      const star = this.exo.star;
+      const ss = this.screen(starPosKm(star), { x: 0, y: 0 });
+      for (const p of star.planets ?? []) {
+        const pos = this.exo.positions.get(p) ?? exoPosition(p, star, this.days);
+        const s = this.screen(pos, sp);
+        if (!s) continue;
+        const isFocus = this.focus.type === 'exo' && this.focus.planet === p;
+        if (!isFocus && ss && Math.hypot(ss.x - s.x, ss.y - s.y) < 16) continue;
+        const disk = ((planetRadius(p)?.km ?? 6000) / Math.max(1e-9, this.distanceFromCamera(pos))) * this.focalPx;
+        items.push({ x: s.x, y: s.y, text: p.name, color: '#a9d6ff', priority: isFocus ? 1000 : 550,
+          target: { type: 'exo', star, planet: p as ExoplanetData }, dot: disk < 2.5, disk: Math.min(disk, 4000), focus: isFocus });
+      }
+    }
+    return items;
+  }
+}
+
+/** Direction (ecliptic J2000) of a right ascension and declination in degrees. */
+function eclipticDirection(ra: number, dec: number): V3 {
+  return eclipticFromEquatorial(equatorialDirection(ra, dec));
+}
+
+function tCompass(key: string): string {
+  return t(`compass.${key}`);
+}
+
+function lang(): 'de' | 'en' {
+  return currentLang;
+}

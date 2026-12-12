@@ -1,0 +1,44 @@
+{
+  "note": "Hand-written, not generated: proposed planets nobody has observed. Numbers from the cited papers; where a paper gives no value the field 'assumed' says what the view makes up.",
+  "bodies": [
+    {
+      "id": "planet-nine", "name": "Planet Nine", "nameDe": "Planet Neun", "kind": "hypothetical", "parent": "sun",
+      "radius": 15000, "radiusEstimated": true, "massEarth": 6.2,
+      "orbit": { "frame": "ecliptic", "epoch": 2451545.0, "a": 56847190866, "e": 0.2105, "i": 16, "node": 108, "peri": 146, "M": 180, "n": 0.0001330542 },
+      "assumed": ["position", "orientationML"],
+      "ranges": [
+        { "key": "fact.mass", "value": 6.2, "plus": 2.2, "minus": 1.3, "unit": "earthMasses" },
+        { "key": "fact.a", "value": 380, "plus": 140, "minus": 80, "unit": "au" },
+        { "key": "fact.q", "value": 300, "plus": 85, "minus": 60, "unit": "au" },
+        { "key": "fact.i", "value": 16, "plus": 5, "minus": 5, "unit": "deg" }
+      ],
+      "papers": [
+        { "authors": "K. Batygin, M. E. Brown", "year": 2016, "title": "Evidence for a Distant Giant Planet in the Solar System",
+          "journal": "The Astronomical Journal 151, 22", "doi": "10.3847/0004-6256/151/2/22", "arxiv": "1601.05438" },
+        { "authors": "M. E. Brown, K. Batygin", "year": 2021, "title": "The Orbit of Planet Nine",
+          "journal": "The Astronomical Journal 162, 219", "doi": "10.3847/1538-3881/ac2056", "arxiv": "2108.09868" }
+      ],
+      "wiki": { "en": "Planet Nine", "de": "Planet Neun" }
+    },
+    {
+      "id": "planet-x2", "name": "Planet X2", "kind": "hypothetical", "parent": "sun",
+      "radius": 7700, "radiusEstimated": true, "massEarth": 2,
+      "orbit": { "frame": "ecliptic", "epoch": 2451545.0, "a": 52359254745, "e": 0.4286, "i": 15, "node": 0, "peri": 0, "M": 180, "n": 0.0001505227 },
+      "assumed": ["positionX2", "orientation"],
+      "ranges": [
+        { "key": "fact.mass", "value": 2, "unit": "earthMasses", "approx": true },
+        { "key": "fact.a", "min": 350, "max": 500, "unit": "au" },
+        { "key": "fact.q", "value": 200, "unit": "au", "approx": true },
+        { "key": "fact.i", "min": 1, "max": 15, "unit": "deg" }
+      ],
+      "papers": [
+        { "authors": "P. S. Lykawka, P. Bernardinelli, J. Horner", "year": 2026, "title": "Signatures of an Earth-class planet in the distant Solar system",
+          "journal": "Monthly Notices of the Royal Astronomical Society 553, stag2033", "doi": "10.1093/mnras/stag2033", "arxiv": "2611.39197" },
+        { "authors": "P. S. Lykawka, T. Ito", "year": 2023, "title": "Is There an Earth-like Planet in the Distant Kuiper Belt?",
+          "journal": "The Astronomical Journal 166, 118", "doi": "10.3847/1538-3881/aceaf0", "arxiv": "2308.13765" }
+      ],
+      "wiki": { "en": "Planets beyond Neptune", "de": "Transpluto" },
+      "wikiOverview": true
+    }
+  ]
+}

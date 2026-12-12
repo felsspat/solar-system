@@ -1,0 +1,89 @@
+import { type SpacecraftFile, spacecraftBodies } from './astro/spacecraft';
+import { SolarSystem } from './astro/system';
+import bodies from './data/bodies.json';
+import hypothetical from './data/hypothetical.json';
+import type { BodiesFile, BodyData, StarsFile } from './data/types';
+import { lang, setLang } from './i18n';
+import { parseHash, Ui } from './ui';
+import { daysFromDate } from './astro/time';
+import { App, type Settings } from './view/app';
+import { loadSkyState } from './skypanel';
+import type { Constellation } from './view/sky';
+
+/**
+ * Optional view settings in the query string, for shared links and screenshots:
+ * ?date=2026-12-12T12:00&dist=40000&yaw=30&pitch=20&paused=1&orbits=0 (dist in km, angles in degrees).
+ */
+function applyQuery(app: App) {
+  const q = new URLSearchParams(location.search);
+  const num = (k: string) => (q.has(k) && Number.isFinite(+q.get(k)!) ? +q.get(k)! : null);
+  const date = q.get('date');
+  if (date && Number.isFinite(Date.parse(date + 'Z'))) app.days = daysFromDate(Date.parse(date + 'Z'));
+  if (num('dist') != null) app.controls.setDistance(num('dist')!);
+  if (num('yaw') != null) app.controls.setAngles(num('yaw')! * Math.PI / 180, app.controls.pitch);
+  if (num('pitch') != null) app.controls.setAngles(app.controls.yaw, num('pitch')! * Math.PI / 180);
+  if (q.get('paused') === '1') app.paused = true;
+  for (const k of Object.keys(app.settings) as (keyof Settings)[]) if (q.has(k)) app.settings[k] = q.get(k) !== '0';
+}
+
+setLang(lang);
+// Real bodies plus the proposed planets (shown apart, with their papers).
+const system = new SolarSystem([...(bodies as BodiesFile).bodies, ...(hypothetical.bodies as BodyData[])]);
+const app = new App(system, document.getElementById('view')!, document.getElementById('labels') as HTMLCanvasElement);
+const ui = new Ui(app);
+
+const fromHash = parseHash(app);
+if (fromHash) app.setFocus(fromHash, true);
+applyQuery(app);
+ui.renderAll();
+// The sky from a place: ?sky=lat,lon[,height]&sqm=19.5&natural=1&look=az,alt,fov
+const skyQuery = new URLSearchParams(location.search);
+fetch(`${import.meta.env.BASE_URL}data/constellations.json`)
+  .then(r => r.json() as Promise<{ constellations: Constellation[] }>)
+  .then(d => {
+    app.setConstellations(d.constellations);
+    const q = skyQuery.get('sky');
+    if (!q) return;
+    const [lat, lon, height] = q.split(',').map(Number);
+    const state = loadSkyState();
+    if (Number.isFinite(lat) && Number.isFinite(lon)) state.place = { lat, lon, height: Number.isFinite(height) ? height : 0 };
+    if (skyQuery.has('sqm')) state.sqm = +skyQuery.get('sqm')!;
+    state.natural = skyQuery.get('natural') === '1';
+    const [az, alt, fov] = (skyQuery.get('look') ?? '180,30,70').split(',').map(Number);
+    ui.sky.open(state, { az, alt, fov });
+  });
+const about = new URLSearchParams(location.search).get('about');
+if (about) ui.about.open(about === '1' ? undefined : about);
+app.start();
+
+// Stars and exoplanets (2–3 MB) come after the first picture.
+fetch(`${import.meta.env.BASE_URL}data/stars.json`)
+  .then(r => r.json() as Promise<StarsFile>)
+  .then(data => {
+    app.setStars(data.stars);
+    ui.renderTree();
+    if (!fromHash) {
+      const t = parseHash(app);
+      if (t) app.setFocus(t, true);
+    }
+  })
+  .catch(e => console.error('stars failed to load', e));
+
+// Satellites and probes (built once by scripts/build-satellites.mjs; the page asks no one else).
+fetch(`${import.meta.env.BASE_URL}data/spacecraft.json`)
+  .then(r => r.json() as Promise<SpacecraftFile>)
+  .then(data => {
+    system.add(spacecraftBodies(data));
+    app.spacecraftFetched = data.fetched;
+    ui.renderTree();
+    const t = parseHash(app);
+    if (t && t.type === 'body' && t.body.kind === 'spacecraft') app.setFocus(t, true);
+  })
+  .catch(e => console.error('spacecraft failed to load', e));
+
+window.addEventListener('hashchange', () => {
+  const t = parseHash(app);
+  if (t) app.setFocus(t);
+});
+
+if (import.meta.env.DEV) (window as unknown as { app: App }).app = app;

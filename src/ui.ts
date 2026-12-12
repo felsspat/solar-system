@@ -1,0 +1,485 @@
+// HTML around the 3D view: list of bodies, search, info panel with Wikipedia, time controls, switches.
+import { About } from './about';
+import { SkyPanel } from './skypanel';
+import { periodDays, planetRadius, semiMajorAxisAu, starPosKm, EARTH_RADIUS_KM } from './astro/exo';
+import { AU_KM, PC_LY, length, sub } from './astro/math';
+import type { Body } from './astro/system';
+import { dateFromDays, daysFromDate } from './astro/time';
+import type { ExoplanetData, WikiLink } from './data/types';
+import { fmt, fmtDeg, fmtSci, fmtDistance, fmtDuration, fmtLightTime, lang, setLang, t } from './i18n';
+import { bodyName, type Target, targetKey, targetName } from './targets';
+import type { App, Settings } from './view/app';
+
+const G = 6.6743e-20; // km³/(kg s²)
+const EARTH_MASS = 5.9722e24;
+const RATES = [1 / 86400, 60 / 86400, 1 / 24, 1, 7, 30.4375, 365.25, 3652.5];
+const RATE_KEYS = ['', 'unit.minute', 'unit.hour', 'unit.day', 'unit.week', 'unit.month', 'unit.year', 'unit.decade'];
+
+const el = <K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Record<string, string> = {}, ...kids: (Node | string)[]) => {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === 'class') e.className = v;
+    else e.setAttribute(k, v);
+  }
+  e.append(...kids);
+  return e;
+};
+const $ = (id: string) => document.getElementById(id)!;
+
+export class Ui {
+  private rateIndex = 0;
+  private reverse = false;
+  private summaries = new Map<string, Promise<{ extract?: string; thumbnail?: { source: string } } | null>>();
+
+  readonly about: About;
+  readonly sky: SkyPanel;
+
+  constructor(private app: App) {
+    this.about = new About(app.system);
+    this.sky = new SkyPanel(app, $('side'));
+    app.onFocus(() => this.showInfo());
+    $('lang').addEventListener('click', () => {
+      setLang(lang === 'de' ? 'en' : 'de');
+      this.renderAll();
+    });
+    $('menu').addEventListener('click', () => document.body.classList.toggle('side-open'));
+    this.setupSearch();
+    this.setupTime();
+    this.renderAll();
+    setInterval(() => this.tick(), 250);
+  }
+
+  renderAll() {
+    document.title = t('title');
+    $('lang').textContent = t('language');
+    ($('search') as HTMLInputElement).placeholder = t('search');
+    $('help').textContent = t('help');
+    $('scale-note').textContent = t('scaleNote');
+    const more = el('button', { class: 'link-button' }, t('about.open'));
+    more.addEventListener('click', () => this.about.open());
+    $('credits').replaceChildren(t('credits') + ' ', more);
+    this.renderSwitches();
+    this.sky.render();
+    this.renderTree();
+    this.showInfo();
+    this.tick();
+  }
+
+  // ---------- list ----------
+  renderTree() {
+    const app = this.app;
+    const tree = $('tree');
+    tree.replaceChildren();
+    const item = (target: Target, label: string, extra = '') => {
+      const a = el('button', { class: 'item', 'data-key': targetKey(target) }, label);
+      if (extra) a.append(el('span', { class: 'extra' }, extra));
+      a.addEventListener('click', () => {
+        app.setFocus(target);
+        document.body.classList.remove('side-open');
+      });
+      return a;
+    };
+    const body = (b: Body) => item({ type: 'body', body: b }, bodyName(b));
+    const bySize = (a: Body, b: Body) => (b.radius ?? 0) - (a.radius ?? 0);
+    const withMoons = (b: Body) => {
+      const moons = b.children.filter(c => c.kind === 'moon').sort(bySize);
+      if (!moons.length) return body(b);
+      const d = el('details', { class: 'moons' }, el('summary', {}, body(b), el('span', { class: 'extra' }, moons.length === 1 ? t('tree.moon') : t('tree.moons', { count: moons.length }))));
+      d.append(...moons.map(body));
+      return d;
+    };
+    const section = (title: string, kids: Node[], open = false) => {
+      const d = el('details', open ? { open: '' } : {}, el('summary', { class: 'section' }, title));
+      d.append(...kids);
+      return d;
+    };
+    const sun = app.system.get('sun')!;
+    const top = sun.children;
+    tree.append(body(sun));
+    tree.append(section(t('tree.planets'), top.filter(b => b.kind === 'planet').map(withMoons), true));
+    tree.append(section(t('tree.dwarfs'), top.filter(b => b.kind === 'dwarf').map(withMoons)));
+    tree.append(section(t('tree.asteroids'), top.filter(b => ['asteroid', 'trojan', 'centaur'].includes(b.kind))
+      .sort((a, b) => (a.number ?? 1e9) - (b.number ?? 1e9)).map(b => item({ type: 'body', body: b }, bodyName(b), b.number ? `(${b.number})` : ''))));
+    tree.append(section(t('tree.tnos'), top.filter(b => b.kind === 'tno').map(withMoons)));
+    tree.append(section(t('tree.hypothetical'), top.filter(b => b.kind === 'hypothetical').map(body)));
+    const craft = app.system.bodies.filter(b => b.kind === 'spacecraft');
+    if (craft.length) {
+      const kinds = ['station', 'telescope', 'probe', 'earth', 'weather'];
+      const kids: Node[] = [];
+      for (const k of kinds) {
+        const list = craft.filter(b => b.craft?.kind === k);
+        if (!list.length) continue;
+        kids.push(el('div', { class: 'subhead' }, t(`craft.group.${k}`)), ...list.map(b => {
+          const btn = body(b) as HTMLButtonElement;
+          if (!app.system.known(b)) btn.disabled = true;
+          return btn;
+        }));
+      }
+      tree.append(section(t('tree.spacecraft'), kids));
+    }
+    if (app.stars.length) {
+      const hosts = app.stars.filter(s => s.planets).slice(0, 80);
+      tree.append(section(t('tree.stars'), hosts.map(s => item({ type: 'star', star: s }, s.name,
+        `${fmt(length(s.pos), 2)} ${t('ly')}`))));
+    }
+    this.markFocus();
+  }
+
+  private markFocus() {
+    const key = targetKey(this.app.focus);
+    for (const b of document.querySelectorAll<HTMLElement>('#tree .item')) b.classList.toggle('active', b.dataset.key === key);
+  }
+
+  private renderSwitches() {
+    const box = $('switches');
+    box.replaceChildren();
+    for (const key of ['orbits', 'labels', 'moons', 'small', 'stars', 'milkyWay', 'hypothetical', 'constellations', 'spacecraft'] as (keyof Settings)[]) {
+      const input = el('input', { type: 'checkbox' }) as HTMLInputElement;
+      input.checked = this.app.settings[key];
+      input.addEventListener('change', () => {
+        this.app.settings[key] = input.checked;
+        this.app.saveSettings();
+      });
+      box.append(el('label', {}, input, t(`show.${key}`)));
+    }
+  }
+
+  // ---------- search ----------
+  private setupSearch() {
+    const input = $('search') as HTMLInputElement;
+    const out = $('results');
+    const norm = (s: string) => s.normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase();
+    input.addEventListener('input', () => {
+      const q = norm(input.value.trim());
+      out.replaceChildren();
+      if (q.length < 1) return;
+      const hits: { target: Target; label: string; extra: string; score: number }[] = [];
+      const consider = (target: Target, names: (string | undefined)[], label: string, extra: string, weight: number) => {
+        let best = -1;
+        for (const n of names) {
+          if (!n) continue;
+          const v = norm(n);
+          const s = v === q ? 3 : v.startsWith(q) ? 2 : v.includes(q) ? 1 : -1;
+          best = Math.max(best, s);
+        }
+        if (best >= 0) hits.push({ target, label, extra, score: best * 10 + weight });
+      };
+      for (const b of this.app.system.bodies) {
+        consider({ type: 'body', body: b }, [b.name, b.nameDe, b.designation, b.number ? `${b.number}` : undefined], bodyName(b),
+          t(`kind.${b.kind}`), b.kind === 'planet' ? 5 : b.kind === 'moon' ? 2 : 3);
+      }
+      for (const s of this.app.stars) {
+        consider({ type: 'star', star: s }, [s.name, s.proper], s.name, t(s.planets ? 'kind.host' : 'kind.star'), s.planets ? 2 : 1);
+        for (const p of s.planets ?? []) consider({ type: 'exo', star: s, planet: p }, [p.name], p.name, t('kind.exoplanet'), 1);
+      }
+      hits.sort((a, b) => b.score - a.score || a.label.localeCompare(b.label));
+      if (!hits.length) out.append(el('div', { class: 'none' }, t('noResults')));
+      for (const h of hits.slice(0, 14)) {
+        const b = el('button', { class: 'item' }, h.label, el('span', { class: 'extra' }, h.extra));
+        b.addEventListener('click', () => {
+          this.app.setFocus(h.target);
+          input.value = '';
+          out.replaceChildren();
+          document.body.classList.remove('side-open');
+        });
+        out.append(b);
+      }
+    });
+    input.addEventListener('keydown', e => {
+      if (e.key === 'Enter') (out.querySelector('button') as HTMLButtonElement | null)?.click();
+      if (e.key === 'Escape') { input.value = ''; out.replaceChildren(); }
+    });
+  }
+
+  // ---------- time ----------
+  private setupTime() {
+    $('t-now').addEventListener('click', () => {
+      this.app.days = daysFromDate(Date.now());
+      this.rateIndex = 0;
+      this.reverse = false;
+      this.app.paused = false;
+      this.applyRate();
+    });
+    $('t-play').addEventListener('click', () => { this.app.paused = !this.app.paused; this.tick(); });
+    $('t-faster').addEventListener('click', () => this.step(1));
+    $('t-slower').addEventListener('click', () => this.step(-1));
+    $('t-reverse').addEventListener('click', () => { this.reverse = !this.reverse; this.applyRate(); });
+    const date = $('t-date') as HTMLInputElement;
+    date.addEventListener('change', () => {
+      const ms = Date.parse(date.value + 'Z');
+      if (Number.isFinite(ms)) this.app.days = daysFromDate(ms);
+    });
+  }
+
+  private step(d: number) {
+    this.rateIndex = Math.max(0, Math.min(RATES.length - 1, this.rateIndex + d));
+    this.app.paused = false;
+    this.applyRate();
+  }
+
+  private applyRate() {
+    this.app.rate = RATES[this.rateIndex] * (this.reverse ? -1 : 1);
+    this.tick();
+  }
+
+  private tick() {
+    this.sky.update();
+    const app = this.app;
+    const date = new Date(dateFromDays(app.days));
+    const valid = Number.isFinite(date.getTime());
+    $('t-text').textContent = valid ? date.toLocaleString(lang, { timeZone: 'UTC', dateStyle: 'medium', timeStyle: 'short' }) + ' UTC' : '–';
+    const dateInput = $('t-date') as HTMLInputElement;
+    if (document.activeElement !== dateInput && valid && date.getUTCFullYear() > 0 && date.getUTCFullYear() < 10000) {
+      dateInput.value = date.toISOString().slice(0, 16);
+    }
+    const rateText = this.rateIndex === 0 ? t('time.rate.realtime') : t('time.rate.perSecond', { amount: t(RATE_KEYS[this.rateIndex]) });
+    $('t-rate').textContent = rateText + (this.reverse ? ` (${t('time.reversed')})` : '');
+    $('t-play').textContent = app.paused ? '▶' : '⏸';
+    $('t-play').title = app.paused ? t('time.play') : t('time.pause');
+    $('t-now').textContent = t('time.now');
+    $('t-faster').title = t('time.faster');
+    $('t-slower').title = t('time.slower');
+    $('t-reverse').title = t('time.reverse');
+    $('t-reverse').classList.toggle('on', this.reverse);
+    $('distance').textContent = app.sky ? t('sky.fov', { value: fmt(app.controls.distance, 2) })
+      : t('distance', { value: fmtDistance(app.controls.distance) });
+    this.updateFacts();
+  }
+
+  // ---------- info panel ----------
+  private factsBox: HTMLElement | null = null;
+
+  showInfo() {
+    const f = this.app.focus;
+    const box = $('info');
+    box.replaceChildren();
+    box.append(el('h2', {}, targetName(f)), el('div', { class: 'kind' }, this.kindLine(f)));
+    this.factsBox = el('table', { class: 'facts' });
+    box.append(this.factsBox);
+    this.updateFacts();
+    for (const n of this.notes(f)) box.append(el('p', { class: 'note' }, n));
+    if (f.type === 'star' && f.star.planets?.length) {
+      const list = el('div', { class: 'planets' }, el('h3', {}, `${t('fact.planets')} (${f.star.planets.length})`));
+      for (const p of f.star.planets) {
+        const b = el('button', { class: 'item' }, p.name, el('span', { class: 'extra' }, p.a ? `${fmt(p.a)} ${t('au')}` : ''));
+        b.addEventListener('click', () => this.app.setFocus({ type: 'exo', star: f.star, planet: p }));
+        list.append(b);
+      }
+      box.append(list);
+    }
+    if (f.type === 'exo') {
+      const b = el('button', { class: 'item' }, '↑ ' + f.star.name);
+      b.addEventListener('click', () => this.app.setFocus({ type: 'star', star: f.star }));
+      box.append(b);
+    }
+    if (f.type === 'body' && f.body.papers) box.append(this.paperBox(f.body));
+    box.append(this.wikiBox(this.wikiOf(f), f.type === 'body' && f.body.wikiOverview));
+    const host = f.type === 'body' ? null : f.star.host;
+    if (host) {
+      box.append(el('p', { class: 'link' }, el('a', { href: `https://exoplanetarchive.ipac.caltech.edu/overview/${encodeURIComponent(host)}`,
+        target: '_blank', rel: 'noopener' }, t('wiki.archive') + ' ↗')));
+    }
+    this.markFocus();
+  }
+
+  private kindLine(f: Target): string {
+    if (f.type === 'exo') return t('kind.exoplanet');
+    if (f.type === 'star') return t(f.star.planets ? 'kind.host' : 'kind.star');
+    const b = f.body;
+    if (b.kind === 'moon' && b.parentBody) return t('moonOf', { name: bodyName(b.parentBody) });
+    if (b.craft) return t(`craft.kind.${b.craft.kind}`);
+    return t(`kind.${b.kind}`);
+  }
+
+  private wikiOf(f: Target): WikiLink | undefined {
+    if (f.type === 'body') return f.body.wiki;
+    if (f.type === 'star') return f.star.wiki;
+    return f.planet.wiki;
+  }
+
+  private notes(f: Target): string[] {
+    if (f.type === 'exo') return [t('exo.note'), t('exo.noTexture')];
+    if (f.type === 'star') return f.star.planets ? [t('exo.note')] : [];
+    const b = f.body;
+    const out: string[] = [];
+    if (b.kind === 'hypothetical') return [t('hypo.note'), ...(b.assumed ?? []).map(a => t(`hypo.assumed.${a}`))];
+    if (b.craft?.epoch) return [t('craft.noteSgp4')];
+    if (b.craft) return [t('craft.noteHorizons', { from: dateText(b.craft.from!), to: dateText(b.craft.to!) })];
+    if (b.radius == null) out.push(t('note.noSize'));
+    else if (!b.texture && b.kind !== 'star') out.push(t('note.noTexture'));
+    if (b.kind === 'moon') out.push(t('note.meanElements'));
+    return out;
+  }
+
+  private updateFacts() {
+    const box = this.factsBox;
+    if (!box) return;
+    const rows = this.facts(this.app.focus);
+    box.replaceChildren(...rows.map(([k, v]) => el('tr', {}, el('th', {}, k), el('td', {}, v))));
+  }
+
+  private facts(f: Target): [string, string][] {
+    const app = this.app;
+    const earth = app.system.pos[app.system.get('earth')!.index];
+    const rows: [string, string][] = [];
+    const distRows = (p: [number, number, number]) => {
+      const dSun = length(p), dEarth = length(sub(p, earth));
+      if (dSun > 0) rows.push([t('fact.distSun'), fmtDistance(dSun)]);
+      if (dEarth > 1) rows.push([t('fact.distEarth'), fmtDistance(dEarth)], [t('fact.light'), fmtLightTime(dEarth)]);
+    };
+    if (f.type === 'body') {
+      const b = f.body;
+      if (b.craft) {
+        const earthPos = app.system.pos[app.system.get('earth')!.index];
+        const p = app.system.pos[b.index];
+        if (!app.system.known(b)) rows.push([t('craft.position'), t('craft.unknownNow')]);
+        else if (b.craft.epoch) {
+          rows.push([t('craft.height'), `${fmt(length(sub(p, earthPos)) - 6371)} km`]);
+          rows.push([t('fact.period'), fmtDuration(b.craft.periodMin! / 1440)]);
+          const age = dateFromDays(app.days) - Date.parse(b.craft.epoch);
+          rows.push([t('craft.elements'), `${new Date(b.craft.epoch).toLocaleDateString(lang)} (${t('craft.age', { days: fmt(Math.abs(age) / 86400000, 2) })})`]);
+          rows.push(['NORAD', String(b.craft.norad)]);
+        } else distRows(p);
+        return rows;
+      }
+      if (b.number) rows.push([t('fact.number'), String(b.number)]);
+      if (b.designation && b.designation !== b.name) rows.push([t('fact.designation'), b.designation]);
+      if (b.radiusEq && b.radiusPolar && Math.abs(b.radiusEq - b.radiusPolar) > 1) {
+        rows.push([t('fact.radiusEqPol'), `${fmt(b.radiusEq)} / ${fmt(b.radiusPolar)} km`]);
+      } else {
+        rows.push([t('fact.radius'), b.radius != null ? `${fmt(b.radius)} km${b.radiusEstimated ? ` (${t('hypo.radius')})` : ''}` : t('unknown')]);
+      }
+      if (b.massEarth) rows.push([t('fact.mass'), `${fmt(b.massEarth)} ${t('earthMasses')}`]);
+      if (b.gm) {
+        const kg = b.gm / G;
+        rows.push([t('fact.mass'), `${fmtSci(kg)} kg (${fmt(kg / EARTH_MASS)} ${t('earthMasses')})`]);
+      }
+      const o = b.orbit;
+      if (o && b.parentBody) {
+        rows.push([t('fact.parent'), bodyName(b.parentBody)]);
+        rows.push([t('fact.a'), o.a > 1e7 ? `${fmt(o.a / AU_KM)} ${t('au')}` : `${fmt(o.a)} km`]);
+        rows.push([t('fact.e'), fmt(o.e)]);
+        rows.push([t('fact.i'), `${fmtDeg(o.i)}°${o.i > 90 ? ' (' + t('fact.retrograde') + ')' : ''}`]);
+        rows.push([t('fact.period'), fmtDuration(360 / o.n)]);
+      }
+      if (b.pole) rows.push([t('fact.rotation'), fmtDuration(360 / Math.abs(b.pole.wd)) + (b.pole.wd < 0 ? ` (${t('fact.retrograde')})` : '')]);
+      else if (b.locked) rows.push([t('fact.rotation'), t('fact.locked')]);
+      else if (b.rotationHours) rows.push([t('fact.rotation'), fmtDuration(b.rotationHours / 24)]);
+      // Where a proposed planet is now is unknown: no distances.
+      if (b.kind !== 'star' && b.kind !== 'hypothetical') distRows(app.system.pos[b.index]);
+      else if (b.kind === 'star') rows.push([t('fact.distEarth'), fmtDistance(length(earth))], [t('fact.light'), fmtLightTime(length(earth))]);
+    } else {
+      const s = f.star;
+      const dLy = length(s.pos);
+      if (f.type === 'star') {
+        rows.push([t('fact.distance'), `${fmt(dLy)} ${t('ly')}`]);
+        if (s.spect) rows.push([t('fact.spectral'), s.spect]);
+        if (s.teff) rows.push([t('fact.temperature'), `${fmt(s.teff)} K`]);
+        if (s.radius) rows.push([t('fact.radius'), `${fmt(s.radius)} ${t('solarRadii')}`]);
+        if (s.mass) rows.push([t('fact.mass'), `${fmt(s.mass)} ${t('solarMasses')}`]);
+        if (s.absmag != null) {
+          rows.push([t('fact.absmag'), fmt(s.absmag)]);
+          rows.push([t('fact.appmag'), fmt(s.absmag + 5 * Math.log10(dLy / PC_LY) - 5)]);
+        }
+      } else {
+        const p: ExoplanetData = f.planet;
+        const r = planetRadius(p);
+        const a = semiMajorAxisAu(p, s);
+        const per = periodDays(p, s);
+        rows.push([t('fact.parent'), s.name]);
+        rows.push([t('fact.radius'), r ? `${fmt(r.km)} km (${fmt(r.km / EARTH_RADIUS_KM)} ${t('earthRadii')})${r.estimated ? ', ' + t('estimated') : ''}` : t('unknown')]);
+        if (p.mass) rows.push([t('fact.mass'), `${fmt(p.mass)} ${t('earthMasses')}`]);
+        rows.push([t('fact.a'), a ? `${fmt(a)} ${t('au')}${p.a ? '' : ', ' + t('estimated')}` : t('unknown')]);
+        if (per) rows.push([t('fact.period'), fmtDuration(per)]);
+        if (p.e != null) rows.push([t('fact.e'), fmt(p.e)]);
+        if (p.teq) rows.push([t('fact.teq'), `${fmt(p.teq)} K`]);
+        if (p.year) rows.push([t('fact.discovered'), `${p.year}${p.method ? ', ' + p.method : ''}`]);
+        rows.push([t('fact.distance'), `${fmt(dLy)} ${t('ly')}`]);
+      }
+      rows.push([t('fact.light'), fmtLightTime(length(sub(starPosKm(s), earth)))]);
+    }
+    return rows;
+  }
+
+  /** Published values with their uncertainty, and links to the papers (DOI; arXiv for a free copy). */
+  private paperBox(b: Body): HTMLElement {
+    const box = el('div', { class: 'papers' });
+    if (b.ranges?.length) {
+      box.append(el('h3', {}, t('hypo.published')));
+      const unit = (u: string) => (u === 'deg' ? '°' : u === 'au' ? ` ${t('au')}` : ` ${t('earthMasses')}`);
+      const rows = b.ranges.map(r => {
+        const v = r.min != null && r.max != null ? `${fmt(r.min)}–${fmt(r.max)}`
+          : r.plus != null && r.plus === r.minus ? `${fmt(r.value!)} ± ${fmt(r.plus)}`
+          : r.plus != null ? `${fmt(r.value!)} (+${fmt(r.plus)} / −${fmt(r.minus!)})`
+          : `${r.approx ? '≈ ' : ''}${fmt(r.value!)}`;
+        return el('tr', {}, el('th', {}, t(r.key)), el('td', {}, v + unit(r.unit)));
+      });
+      box.append(el('table', { class: 'facts' }, ...rows));
+    }
+    box.append(el('h3', {}, t('hypo.papers')));
+    for (const p of b.papers ?? []) {
+      const links = el('span', { class: 'extra' }, el('a', { href: `https://doi.org/${p.doi}`, target: '_blank', rel: 'noopener' }, 'DOI ↗'));
+      if (p.arxiv) links.append(' · ', el('a', { href: `https://arxiv.org/abs/${p.arxiv}`, target: '_blank', rel: 'noopener' }, t('hypo.free') + ' ↗'));
+      box.append(el('p', { class: 'paper' }, el('span', {}, `${p.authors} (${p.year}): `), el('em', {}, p.title), `. ${p.journal}. `, links));
+    }
+    return box;
+  }
+
+  private wikiBox(w: WikiLink | undefined, overview = false): HTMLElement {
+    const box = el('div', { class: 'wiki' });
+    if (!w) {
+      box.append(el('p', { class: 'note' }, t('wiki.none')));
+      return box;
+    }
+    const useDe = lang === 'de' && !!w.de;
+    const site = useDe ? 'de' : 'en';
+    const title = useDe ? w.de! : w.en;
+    const isList = title.includes('#');
+    const url = `https://${site}.wikipedia.org/wiki/${encodeURIComponent(title.replace(/ /g, '_')).replace(/%23/, '#')}`;
+    const label = isList ? t('wiki.list') : overview ? t('wiki.overview') : lang === 'de' && !useDe ? t('wiki.openEn') : t('wiki.open');
+    box.append(el('p', { class: 'link' }, el('a', { href: url, target: '_blank', rel: 'noopener' }, label + ' ↗')));
+    // An overview article is about more than this body: link it, but do not show its summary as if it were.
+    if (isList || overview) return box;
+    // Short summary through Wikipedia's page-summary API, loaded only for the article shown.
+    const text = el('div', { class: 'summary' }, t('wiki.loading'));
+    box.prepend(text);
+    const key = site + ':' + title;
+    if (!this.summaries.has(key)) {
+      this.summaries.set(key, fetch(`https://${site}.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title.replace(/ /g, '_'))}`)
+        .then(r => (r.ok ? r.json() : null)).catch(() => null));
+    }
+    this.summaries.get(key)!.then(s => {
+      text.replaceChildren();
+      if (!s?.extract) return;
+      if (s.thumbnail?.source) text.append(el('img', { src: s.thumbnail.source, alt: '' }));
+      text.append(el('p', {}, s.extract));
+    });
+    return box;
+  }
+}
+
+export function parseHash(app: App): Target | null {
+  const h = decodeURIComponent(location.hash.slice(1));
+  const [kind, ...rest] = h.split('=');
+  const value = rest.join('=');
+  if (kind === 'body') {
+    const b = app.system.get(value);
+    return b ? { type: 'body', body: b } : null;
+  }
+  if (kind === 'star') {
+    const s = app.stars.find(x => x.name === value);
+    return s ? { type: 'star', star: s } : null;
+  }
+  if (kind === 'planet') {
+    for (const s of app.stars) {
+      const p = s.planets?.find(x => x.name === value);
+      if (p) return { type: 'exo', star: s, planet: p };
+    }
+  }
+  return null;
+}
+
+/** A date from days since J2000, short. */
+function dateText(days: number): string {
+  return new Date(dateFromDays(days)).toLocaleDateString(lang, { year: 'numeric', month: 'short', day: 'numeric' });
+}

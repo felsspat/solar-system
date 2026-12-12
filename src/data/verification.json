@@ -1,0 +1,239 @@
+{
+ "reference": "Astronomy Engine 2.1.19",
+ "from": "1950-01-15",
+ "to": "2050",
+ "dates": 16,
+ "results": [
+  {
+   "body": "mercury",
+   "check": "helio",
+   "worst": 0.2,
+   "unit": "′",
+   "limit": 3
+  },
+  {
+   "body": "mercury",
+   "check": "sky",
+   "worst": 0.8,
+   "unit": "′",
+   "limit": 9
+  },
+  {
+   "body": "mercury",
+   "check": "dist",
+   "worst": 0,
+   "unit": "%",
+   "limit": 0.5
+  },
+  {
+   "body": "venus",
+   "check": "helio",
+   "worst": 0.4,
+   "unit": "′",
+   "limit": 3
+  },
+  {
+   "body": "venus",
+   "check": "sky",
+   "worst": 0.5,
+   "unit": "′",
+   "limit": 9
+  },
+  {
+   "body": "venus",
+   "check": "dist",
+   "worst": 0,
+   "unit": "%",
+   "limit": 0.5
+  },
+  {
+   "body": "earth",
+   "check": "helio",
+   "worst": 0.4,
+   "unit": "′",
+   "limit": 3
+  },
+  {
+   "body": "earth",
+   "check": "dist",
+   "worst": 0,
+   "unit": "%",
+   "limit": 0.5
+  },
+  {
+   "body": "mars",
+   "check": "helio",
+   "worst": 1.2,
+   "unit": "′",
+   "limit": 3
+  },
+  {
+   "body": "mars",
+   "check": "sky",
+   "worst": 2.6,
+   "unit": "′",
+   "limit": 9
+  },
+  {
+   "body": "mars",
+   "check": "dist",
+   "worst": 0,
+   "unit": "%",
+   "limit": 0.5
+  },
+  {
+   "body": "jupiter",
+   "check": "helio",
+   "worst": 7.9,
+   "unit": "′",
+   "limit": 15
+  },
+  {
+   "body": "jupiter",
+   "check": "sky",
+   "worst": 6.8,
+   "unit": "′",
+   "limit": 45
+  },
+  {
+   "body": "jupiter",
+   "check": "dist",
+   "worst": 0.1,
+   "unit": "%",
+   "limit": 0.5
+  },
+  {
+   "body": "saturn",
+   "check": "helio",
+   "worst": 9.4,
+   "unit": "′",
+   "limit": 20
+  },
+  {
+   "body": "saturn",
+   "check": "sky",
+   "worst": 8.4,
+   "unit": "′",
+   "limit": 60
+  },
+  {
+   "body": "saturn",
+   "check": "dist",
+   "worst": 0.2,
+   "unit": "%",
+   "limit": 0.5
+  },
+  {
+   "body": "uranus",
+   "check": "helio",
+   "worst": 1.8,
+   "unit": "′",
+   "limit": 5
+  },
+  {
+   "body": "uranus",
+   "check": "sky",
+   "worst": 1.8,
+   "unit": "′",
+   "limit": 15
+  },
+  {
+   "body": "uranus",
+   "check": "dist",
+   "worst": 0,
+   "unit": "%",
+   "limit": 0.5
+  },
+  {
+   "body": "neptune",
+   "check": "helio",
+   "worst": 0.9,
+   "unit": "′",
+   "limit": 5
+  },
+  {
+   "body": "neptune",
+   "check": "sky",
+   "worst": 0.9,
+   "unit": "′",
+   "limit": 15
+  },
+  {
+   "body": "neptune",
+   "check": "dist",
+   "worst": 0,
+   "unit": "%",
+   "limit": 0.5
+  },
+  {
+   "body": "pluto",
+   "check": "helio",
+   "worst": 6.5,
+   "unit": "′",
+   "limit": 30
+  },
+  {
+   "body": "sun",
+   "check": "sky",
+   "worst": 0.4,
+   "unit": "′",
+   "limit": 3
+  },
+  {
+   "body": "moon",
+   "check": "sky",
+   "worst": 5.28,
+   "unit": "°",
+   "limit": 8
+  },
+  {
+   "body": "moon",
+   "check": "dist",
+   "worst": 1.9,
+   "unit": "%",
+   "limit": 8
+  },
+  {
+   "body": "io",
+   "check": "around",
+   "worst": 1.38,
+   "unit": "°",
+   "limit": 10
+  },
+  {
+   "body": "europa",
+   "check": "around",
+   "worst": 2.96,
+   "unit": "°",
+   "limit": 10
+  },
+  {
+   "body": "ganymede",
+   "check": "around",
+   "worst": 0.2,
+   "unit": "°",
+   "limit": 10
+  },
+  {
+   "body": "callisto",
+   "check": "around",
+   "worst": 0.16,
+   "unit": "°",
+   "limit": 10
+  },
+  {
+   "body": "earth",
+   "check": "rotation",
+   "worst": 8.2,
+   "unit": "′",
+   "limit": 10
+  },
+  {
+   "body": "moon",
+   "check": "eclipse",
+   "worst": 1.02,
+   "unit": "°",
+   "limit": 8
+  }
+ ]
+}
