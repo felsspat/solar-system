@@ -339,6 +339,9 @@ export class Ui {
     box.replaceChildren();
     box.append(el('h2', {}, targetName(f)), el('div', { class: 'kind' }, this.kindLine(f)));
     this.cloudTick = null;
+    // What one can do here comes first, not below the figures.
+    if (f.type === 'body' && f.body.id === 'earth' && this.app.cloudHours.length > 1) box.append(this.cloudButton());
+    if (f.type === 'body' && CRAFT_MODELS[f.body.id]) box.append(this.modelButton(f.body));
     this.factsBox = el('table', { class: 'facts' });
     box.append(this.factsBox);
     this.updateFacts();
@@ -357,8 +360,7 @@ export class Ui {
       b.addEventListener('click', () => this.app.setFocus({ type: 'star', star: f.star }));
       box.append(b);
     }
-    if (f.type === 'body' && f.body.id === 'earth' && this.app.cloudHours.length > 1) box.append(this.cloudButton());
-    if (f.type === 'body' && CRAFT_MODELS[f.body.id]) box.append(this.modelButton(f.body), el('p', { class: 'note' }, t(`model.${CRAFT_MODELS[f.body.id].file}`)));
+    if (f.type === 'body' && CRAFT_MODELS[f.body.id]) box.append(el('p', { class: 'note' }, t(`model.${CRAFT_MODELS[f.body.id].file}`)));
     if (f.type === 'body' && f.body.papers) box.append(this.paperBox(f.body));
     // Who is at a Lagrange point, and from a spacecraft there: why.
     if (f.type === 'body') {
