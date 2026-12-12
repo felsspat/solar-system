@@ -50,6 +50,8 @@ pictures of the article (REST `page/media-list`).
 - Didymos/Dimorphos (`didymos()` in `build-data.mjs`) come from the Hera project's trajectory in Horizons (ids 920065803,
   120065803), so Hera fits them. Dimorphos' osculating elements mislead (they say e ≈ 0.04 with the periapsis running along
   with the moon, because of Didymos' flattening): a circle is fitted to the positions instead (within 1 m).
+- The window promises "no cookies, no tracking, no advertising": Wikimedia sends cookies, so load its pictures with
+  `crossorigin: 'anonymous'` (fetch does not keep them anyway). Nothing new from other servers without checking this.
 - New source → keep `CREDITS.md`, `src/data/sources.json` (window "Quellen und Tests" / "Sources and tests") and the
   footer (`credits` in `locales`) up to date.
 - **Check against an independent computation:** `tests/verify.test.ts` compares with Astronomy Engine (devDependency
@@ -154,6 +156,30 @@ pictures of the article (REST `page/media-list`).
   little at night. Any other change of time, speed or target ends it.
   `?clouds=1#body=earth` starts it.
 - For local pictures run the script once (WSL). Checked: coastlines in the warmest picture lie on the day map.
+
+## The Sun
+
+- `scripts/build-sun.mjs` → `public/data/sun.json` (15 KB, **not in git**, made by `pages.yml` with the clouds): groups of spots and flares of
+  the last 30 days from NOAA SWPC. Places are those at 24:00 of the day named; Carrington's longitude = our IAU axes (tested).
+- `src/astro/sun.ts` (pure, `tests/sun.test.ts`): groups at a moment, single spots (arrangement made up), look of a flare over time,
+  prominences (made up). `src/view/sun.ts`: shaders for surface, threads (prominences, loops, clouds thrown out) and corona, all written as
+  display colours, without tone mapping. The map `sun.jpg` is no longer used. The info panel says what is drawn and what is real.
+- In the sky from the ground prominences and corona show only in totality (`beyond`): `?sky=25.7,32.64,80&date=2027-08-02T10:05&look=200,82,4`.
+- `app.playFlare` / `?flare=0.3#body=sun` (0 … 1: where to start). `play` in `app.ts` is the same player as for the clouds.
+
+## Maps: when they are loaded
+
+- Small map (1024 px) from 1.5 px radius, large one when the small one gets blurred (`sharpNeeded`) or when the body is chosen (`preload`).
+  The Earth's general cloud map in full size (9 MB) and `clouds.jpg` only when really shown.
+
+## Found by search engines
+
+- `public/de/` and `public/en/` (by hand, same content, `pages.css`, `pictures/`): pages with text that Google can read, linked from the
+  footer; `?lang=de|en` opens the app in that language. Head of `index.html`: description, preview picture, schema.org; `sitemap.xml`.
+  New big feature → a line in both pages. `tests/pages.test.ts` checks links and languages.
+- Licence pages `de/lizenz/`, `en/license/`: `node scripts/build-license.mjs` after every change of `sources.json` (a test notices). Our code
+  is MIT (`LICENSE`, the user's choice), maps and data keep their own licences.
+- `robots.txt` counts only at the root of felsspat.github.io, which is not this repository: the sitemap is entered in Google Search Console.
 
 ## Camera flights
 

@@ -4,11 +4,13 @@ import {
   MeshStandardMaterial, RedFormat, RingGeometry, SphereGeometry, RepeatWrapping, SRGBColorSpace, Sprite, SpriteMaterial, type Texture, TextureLoader,
   Vector3, type WebGLRenderer, type PerspectiveCamera,
 } from 'three';
+import { daysFromDate } from '../astro/time';
 import type { V3 } from '../astro/math';
 import { MOON_KM, SHADOW_KM, SUN_KM } from '../astro/shadow';
 import type { Body, SolarSystem } from '../astro/system';
 import { frameQuaternion, relative } from './convert';
 import { thinRings } from './rings';
+import { SunView } from './sun';
 
 export const TEXTURE_BASE = `${import.meta.env.BASE_URL}textures/`;
 
@@ -60,6 +62,8 @@ export class BodyView {
   readonly material: MeshStandardMaterial | MeshBasicMaterial;
   private clouds?: Mesh;
   private glow?: Sprite;
+  /** The Sun: surface, prominences, flares and corona. */
+  readonly sun?: SunView;
   private shadow?: ShadowUniforms;
   private nightUniform?: { value: Vector3 };
   /** 0: none, 1: small map, 2: large map. */
@@ -80,9 +84,14 @@ export class BodyView {
       this.material = new MeshStandardMaterial({ color: body.texture ? 0xffffff : KIND_COLOR[body.kind] ?? 0x999999,
         roughness: 1, metalness: 0 });
     }
-    this.mesh = new Mesh(sphere, this.material);
-    this.mesh.scale.set(r, rp, r);
-    this.spin.add(this.mesh);
+    if (body.id === 'sun') {
+      this.sun = new SunView(r, this.group, this.spin);
+      this.mesh = this.sun.mesh;
+    } else {
+      this.mesh = new Mesh(sphere, this.material);
+      this.mesh.scale.set(r, rp, r);
+      this.spin.add(this.mesh);
+    }
     this.group.add(this.spin);
     if (body.id === 'earth') this.setupEarth(r);
     // Eclipses: the Moon's shadow on the Earth, the Earth's on the Moon.
@@ -166,7 +175,10 @@ export class BodyView {
       // Glare of fixed apparent size, growing a bit as you come closer; never smaller than the disk.
       const s = Math.max(0.05, Math.min(1.2, this.pixels * 6 / focalPx));
       this.glow.scale.set(s, s, 1);
+      // Up close the corona takes over.
+      (this.glow.material as SpriteMaterial).opacity = this.sun ? Math.max(0.12, Math.min(1, 12 / this.pixels)) : 1;
     }
+    this.sun?.update(system.days, camera, focalPx, this.pixels);
     if (this.nightUniform) {
       const toSun = sunRel.clone().sub(this.group.position).normalize();
       this.nightUniform.value.copy(toSun.transformDirection(camera.matrixWorldInverse));
@@ -183,19 +195,37 @@ export class BodyView {
       this.cloudBlend.nextClouds.value = h ? h.b.map : cm.alphaMap;
       this.cloudBlend.cloudShare.value = h ? h.share : 0;
     }
-    const want = this.pixels > 300 ? 2 : this.pixels > 1.5 ? 1 : 0;
+    const want = sharpNeeded(this.pixels, this.renderer.getPixelRatio()) ? 2 : this.pixels > 1.5 ? 1 : 0;
     if (want > this.mapLevel) this.loadMaps(want);
+    if (this.clouds && this.mapLevel > 0) {
+      if (this.realCloudsFile) this.loadRealClouds();
+      const today = this.cloudsSeen(system.days) != null || (this.cloudsAwaited && Math.abs(system.days - daysFromDate(Date.now())) < 1);
+      if (want === 2 && this.cloudLevel === 1 && !today) this.loadGeneralClouds(2);
+    }
   }
 
   /** The real clouds (scripts/build-clouds.mjs): a map and the time it shows, days since J2000. */
   setClouds(url: string, time: number) {
-    if (time === this.cloudsTime) return;
+    if (time !== this.cloudsTime) this.realCloudsFile = { url, time };
+  }
+  /** There are none (no picture, no connection): then the general map. */
+  noClouds() {
+    this.cloudsAwaited = false;
+  }
+  /** Still on their way: until then the sharp general map is not loaded in vain. */
+  private cloudsAwaited = true;
+  /** Known but not loaded: only when the Earth comes into view. */
+  private realCloudsFile: { url: string; time: number } | null = null;
+  private loadRealClouds() {
+    const { url, time } = this.realCloudsFile!;
+    this.realCloudsFile = null;
     loadTexture(url, this.renderer, t => {
       t.colorSpace = '';
       this.realClouds?.dispose();
       this.realClouds = t;
       this.cloudsTime = time;
-    });
+      this.cloudsAwaited = false;
+    }, undefined, () => this.noClouds());
   }
   /** The clouds of the last hours, oldest first (loaded on request). */
   private hours: { time: number; map: Texture }[] = [];
@@ -255,38 +285,66 @@ export class BodyView {
     return !!this.realClouds && Math.abs(days - this.cloudsTime) < 1;
   }
 
+  /** Asks for the sharp maps now, e.g. when the body is chosen: they are there when the flight arrives. */
+  preload() {
+    if (this.mapLevel < 2) this.loadMaps(2);
+    if (this.realCloudsFile) this.loadRealClouds();
+  }
+
+  /** Level of the map shown in each place: a small one that comes late must not replace the sharp one. */
+  private shown: Record<string, number> = {};
+  private loadMap(place: string, file: string, level: number, use: (t: Texture) => void, old: () => Texture | null | undefined) {
+    loadTexture(`${TEXTURE_BASE}${file}${level === 1 ? '-small' : ''}.jpg`, this.renderer, t => {
+      if ((this.shown[place] ?? 0) >= level) return t.dispose();
+      this.shown[place] = level;
+      const before = old();
+      use(t);
+      before?.dispose();
+    });
+  }
+
   private loadMaps(level: number) {
+    // Straight to the sharp maps: the small ones too, they are there at once.
+    if (level === 2 && this.mapLevel === 0) this.loadMaps(1);
     this.mapLevel = level;
-    const id = this.body.texture;
-    const suffix = level === 1 ? '-small' : '';
+    const id = this.sun ? undefined : this.body.texture, m = this.material;
     if (id) {
       // Venus: the clouds are what you would see.
       const mapId = id === 'venus' ? 'venus-atmosphere' : id;
-      loadTexture(`${TEXTURE_BASE}${mapId}${suffix}.jpg`, this.renderer, t => {
-        this.material.map = t;
+      this.loadMap('map', mapId, level, t => {
+        m.map = t;
         if (CENTRE_180.has(mapId)) {
           t.wrapS = RepeatWrapping;
           t.offset.x = 0.5;
         }
-        this.material.color.set(this.body.kind === 'star' ? new Color(1.15, 1.05, 0.95) : 0xffffff);
-        this.material.needsUpdate = true;
-      });
+        m.color.set(this.body.kind === 'star' ? new Color(1.15, 1.05, 0.95) : 0xffffff);
+        m.needsUpdate = true;
+      }, () => m.map);
     }
     if (this.body.id === 'earth') {
-      const m = this.material as MeshStandardMaterial;
-      loadTexture(`${TEXTURE_BASE}earth-night${suffix}.jpg`, this.renderer, t => { m.emissiveMap = t; m.needsUpdate = true; });
-      loadTexture(`${TEXTURE_BASE}earth-clouds${suffix}.jpg`, this.renderer, t => {
-        const cm = this.clouds!.material as MeshStandardMaterial;
-        t.colorSpace = '';
-        this.generalClouds = t;
-        cm.alphaMap ??= t;
-        cm.needsUpdate = true;
-        this.clouds!.visible = true;
-      });
+      const earth = m as MeshStandardMaterial;
+      this.loadMap('night', 'earth-night', level, t => { earth.emissiveMap = t; m.needsUpdate = true; }, () => earth.emissiveMap);
+      if (level === 1) this.loadGeneralClouds(1);
     }
     if (this.ringMaterial && level === 2) {
       loadTexture(`${TEXTURE_BASE}${this.ringTexture}.png`, this.renderer, t => { this.ringMaterial!.map = t; this.ringMaterial!.needsUpdate = true; });
     }
+  }
+
+  private cloudLevel = 0;
+  /** The general cloud map. The sharp one (9 MB) only when it is really shown, not the clouds of today. */
+  private loadGeneralClouds(level: number) {
+    this.cloudLevel = level;
+    this.loadMap('clouds', 'earth-clouds', level, t => {
+      const cm = this.clouds!.material as MeshStandardMaterial;
+      t.colorSpace = '';
+      this.generalClouds = t;
+      if (!cm.alphaMap) {
+        cm.alphaMap = t;
+        cm.needsUpdate = true;
+      }
+      this.clouds!.visible = true;
+    }, () => this.generalClouds);
   }
 }
 
@@ -296,7 +354,10 @@ export class BodyView {
  */
 const CENTRE_180 = new Set(['europa', 'ganymede', 'callisto', 'mimas', 'enceladus', 'tethys', 'dione', 'rhea', 'titan', 'iapetus', 'pluto', 'ceres']);
 
-export function loadTexture(url: string, renderer: WebGLRenderer, done: (t: Texture) => void, mostTouch = 4096) {
+/** The small maps are 1024 px around the body, so in the middle of its disk they are sharp up to a radius of 1024 / 2π px. */
+export const sharpNeeded = (radiusPx: number, pixelRatio: number) => radiusPx * pixelRatio > 1024 / (2 * Math.PI);
+
+export function loadTexture(url: string, renderer: WebGLRenderer, done: (t: Texture) => void, mostTouch = 4096, failed?: () => void) {
   // The largest maps (8192 px) take 170 MB each: too much for phones, and some cannot show them at all.
   const most = Math.min(renderer.capabilities.maxTextureSize, window.matchMedia('(pointer: coarse)').matches ? mostTouch : Infinity);
   loader.load(url, (t: Texture) => {
@@ -313,7 +374,10 @@ export function loadTexture(url: string, renderer: WebGLRenderer, done: (t: Text
     t.anisotropy = renderer.capabilities.getMaxAnisotropy();
     t.minFilter = LinearMipmapLinearFilter;
     done(t);
-  }, undefined, () => console.warn('texture failed', url));
+  }, undefined, () => {
+    console.warn('texture failed', url);
+    failed?.();
+  });
 }
 
 let glow: CanvasTexture | null = null;

@@ -10,6 +10,9 @@ const TEXTS: Record<Lang, Record<string, string>> = { de, en };
 export let lang: Lang = pickLanguage();
 
 function pickLanguage(): Lang {
+  // ?lang=de: links from the describing pages (public/de, public/en).
+  const asked = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('lang') : null;
+  if (asked === 'de' || asked === 'en') return asked;
   const stored = typeof localStorage !== 'undefined' ? localStorage.getItem('lang') : null;
   if (stored === 'de' || stored === 'en') return stored;
   return typeof navigator !== 'undefined' && navigator.language?.startsWith('de') ? 'de' : 'en';

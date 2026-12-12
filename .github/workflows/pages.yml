@@ -47,6 +47,9 @@ jobs:
           restore-keys: clouds-
       - run: node scripts/build-clouds.mjs
         continue-on-error: true
+      # Spots and flares of the Sun, two small files from NOAA.
+      - run: node scripts/build-sun.mjs
+        continue-on-error: true
       # Type check + Vite build into dist/ (base './', so it works under /solar-system/)
       - run: npm run build
       - uses: actions/upload-pages-artifact@v5

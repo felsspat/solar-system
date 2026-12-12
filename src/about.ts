@@ -38,7 +38,8 @@ export class About {
   private render() {
     const close = el('button', { class: 'close', 'aria-label': t('about.close') }, '×');
     close.addEventListener('click', () => this.dialog.close());
-    const parts: Node[] = [close, el('h2', {}, t('about.title')), el('p', {}, t('about.intro'))];
+    const parts: Node[] = [close, el('h2', {}, t('about.title')), el('p', {}, t('about.intro')),
+      el('h3', { id: 'about-privacy' }, t('about.privacy')), el('p', {}, el('strong', {}, t('about.noCookies'))), el('p', {}, t('about.privacyText'))];
 
     parts.push(el('h3', {}, t('about.sources')));
     for (const g of sources.groups) {

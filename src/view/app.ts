@@ -19,11 +19,12 @@ import { type RoverData, surfacePoint } from '../astro/rovers';
 import { type Place, type SkyNow, altAz, artificialFromSqm, direction, observer, skyNow } from '../astro/sky';
 import { PER_REVOLUTION, curve } from '../astro/spacecraft';
 import type { Body, Frame, SolarSystem } from '../astro/system';
+import { AFTER, type Flare, type SunActivity, onSun } from '../astro/sun';
 import { J2000_JD, daysFromDate } from '../astro/time';
 import type { ExoplanetData, StarData } from '../data/types';
 import { arrivalDistance, bodyName, flybyNow, type Target, targetKey, targetPosition, targetRadius } from '../targets';
 import { MilkyWay } from './background';
-import { BodyView, TEXTURE_BASE } from './bodies';
+import { BodyView, TEXTURE_BASE, sharpNeeded } from './bodies';
 import { BeltView } from './belt';
 import { CometOrbit, CometTail } from './comets';
 import { relative, toThree } from './convert';
@@ -72,6 +73,8 @@ export interface SkyStats {
 
 /** A day of clouds in so many seconds, then a rest at the newest picture. */
 const PLAY_S = 18, REST_S = 2.5;
+/** Seconds for a flare of about two hours. */
+const FLARE_S = 26;
 /** Nearer than this (km) a spacecraft is shown as its model. */
 const MODEL_NEAR = 5;
 const PLANET_IDS = ['mercury', 'venus', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune'];
@@ -362,6 +365,7 @@ export class App {
       this.skyView.compute(s);
       this.starField?.setSky(this.skyView, s.model.k);
       this.skyStats = this.computeStats(s);
+      this.sunCovered = s.sun.cover.kind === 'total';
     }
     this.skyView?.orient(o);
 
@@ -396,6 +400,7 @@ export class App {
 
     const sunRel = relative([0, 0, 0], this.origin);
     this.sunLight.position.copy(sunRel);
+    if (this.sunView) this.sunView.beyond = this.sunCovered;
     for (const v of this.bodyViews) {
       v.update(this.system, this.origin, this.camera, this.focalPx, sunRel);
       if (v.body.id === 'earth') v.group.visible = false;
@@ -613,6 +618,8 @@ export class App {
         }
       }
     }
+    // The sharp maps at once if the body will be large enough for them.
+    if (t.type === 'body' && sharpNeeded((targetRadius(t) / d1) * this.focalPx, this.renderer.getPixelRatio())) this.bodyViews.find(v => v.body === t.body)?.preload();
     if (model && t.type === 'body' && d1 < MODEL_NEAR) void this.modelOf(t.body)?.load();
     if (instant) {
       this.flight = null;
@@ -664,7 +671,7 @@ export class App {
 
   /** At a rover the view belongs to the ground: it turns with the planet, else the camera would soon look up through it. */
   private turnWithGround() {
-    const planet = this.focus.type !== 'body' ? null : this.cloudPlay ? this.focus.body : this.focus.body.craft?.rover ? this.focus.body.parentBody : null;
+    const planet = this.focus.type !== 'body' ? null : this.play ? this.focus.body : this.focus.body.craft?.rover ? this.focus.body.parentBody : null;
     if (!planet) {
       this.ground = null;
       return;
@@ -724,7 +731,7 @@ export class App {
     this.watchSpeed((now - this.last) / 1000);
     const dt = Math.min(0.1, (now - this.last) / 1000);
     this.last = now;
-    if (this.cloudPlay) this.cloudFrame(dt);
+    if (this.play) this.playFrame(dt);
     else if (!this.paused) this.days += this.rate * dt;
     this.system.update(this.days);
     for (const l of this.roverTracks) l.visible = this.settings.spacecraft;
@@ -788,6 +795,7 @@ export class App {
 
     const sunRel = relative([0, 0, 0], this.origin);
     this.sunLight.position.copy(sunRel);
+    if (this.sunView) this.sunView.beyond = true;
     for (const v of this.bodyViews) v.update(this.system, this.origin, this.camera, this.focalPx, sunRel);
     const mars = this.sitePatches.length ? this.bodyViews.find(v => v.body.id === 'mars')! : null;
     for (const p of this.sitePatches) p.update(this.camera, this.focalPx, mars!.group.visible && mars!.pixels > 200);
@@ -862,6 +870,9 @@ export class App {
   setClouds(url: string, time: number) {
     this.earthView?.setClouds(url, time);
   }
+  noClouds() {
+    this.earthView?.noClouds();
+  }
   private get earthView() {
     return this.bodyViews.find(v => v.body.id === 'earth');
   }
@@ -872,23 +883,55 @@ export class App {
 
   /** The last 24 hours of clouds (pictures, oldest first), played over and over; the view turns with the Earth meanwhile. */
   cloudHours: { url: string; time: number }[] = [];
-  private cloudPlay: { before: number; at: number; t: number; days: number; rate: number } | null = null;
+  /** In the sky: the Moon hides the whole disk, so the corona shows. */
+  private sunCovered = false;
+  /** A stretch of time shown over and over: the clouds of the Earth or a flare of the Sun. */
+  private play: { of: string; flare?: Flare; from: number; to: number; seconds: number; before: number; at: number; t: number; days: number; rate: number } | null = null;
   get cloudsPlaying() {
-    return !!this.cloudPlay;
+    return this.play?.of === 'earth';
+  }
+  get flarePlaying(): Flare | null {
+    return this.play?.flare ?? null;
+  }
+
+  /** Spots and flares of the last 30 days. */
+  get sun(): SunActivity | null {
+    return this.sunView?.activity ?? null;
+  }
+  setSun(a: SunActivity) {
+    this.sunView?.setActivity(a);
+  }
+  private get sunView() {
+    return this.bodyViews.find(v => v.sun)?.sun;
+  }
+  /** Goes to a flare and plays it over and over, seen from the side: it then stands at the edge of the disk. at: where to start, 0 … 1. */
+  playFlare(f: Flare, at = 0, instant = false) {
+    const sun = this.system.get('sun')!, before = this.play?.of === 'sun' ? this.play : { before: this.days, at: Date.now() };
+    const from = f.begin - 6 / 1440, to = f.max + AFTER - 10 / 1440;
+    if (this.sky) this.leaveSky();
+    this.stopPlay(false);
+    this.days = from + (to - from) * at;
+    this.system.update(this.days);
+    const axes = this.system.frame(sun), [x, y, z] = onSun(f.lat * 0.3, f.lon + 68);
+    this.setFocus({ type: 'body', body: sun }, instant, { dist: (f.strength > 0.6 ? 4.2 : 3) * sun.radius!, from: add(add(scale(axes.x, x), scale(axes.y, y)), scale(axes.z, z)) });
+    this.play = { of: 'sun', flare: f, from, to, seconds: FLARE_S, before: before.before, at: before.at, t: at * FLARE_S, days: this.days, rate: this.rate };
+    this.turnWithGround();
+    for (const l of this.listeners.focus) l(this.focus);
   }
   async playClouds(progress: (n: number) => void): Promise<boolean> {
     const view = this.earthView;
     if (!view || this.cloudHours.length < 2 || !await view.loadCloudHours(this.cloudHours, progress)) return false;
     if (this.sky || this.focus.type !== 'body' || this.focus.body.id !== 'earth') return true; // gone elsewhere while loading
     this.paused = false;
-    this.cloudPlay = { before: this.days, at: Date.now(), t: 0, days: this.days, rate: this.rate };
+    const h = this.cloudHours;
+    this.play = { of: 'earth', from: h[0].time, to: h[h.length - 1].time - 1e-4, seconds: PLAY_S, before: this.days, at: Date.now(), t: 0, days: this.days, rate: this.rate };
     view.cloudGlow = true;
     this.turnWithGround(); // from here on the view keeps its place above the ground
     return true;
   }
   /** back: to the time before, as if it had gone on. */
-  stopClouds(back: boolean) {
-    const p = this.cloudPlay;
+  stopPlay(back: boolean) {
+    const p = this.play;
     if (!p) return;
     if (this.earthView) this.earthView.cloudGlow = false;
     if (back) {
@@ -896,16 +939,16 @@ export class App {
       this.system.update(this.days);
       this.turnWithGround();
     }
-    this.cloudPlay = null;
+    this.play = null;
   }
-  private cloudFrame(dt: number) {
-    const p = this.cloudPlay!, h = this.cloudHours, from = h[0].time, to = h[h.length - 1].time - 1e-4;
+  private playFrame(dt: number) {
+    const p = this.play!;
     // Someone else set the clock, its speed, or chose something else: that counts.
-    if (this.days !== p.days || this.rate !== p.rate || this.sky) return this.stopClouds(false);
-    if (this.focus.type !== 'body' || this.focus.body.id !== 'earth') return this.stopClouds(true);
+    if (this.days !== p.days || this.rate !== p.rate || this.sky) return this.stopPlay(false);
+    if (this.focus.type !== 'body' || this.focus.body.id !== p.of) return this.stopPlay(true);
     if (!this.paused) p.t += dt;
-    const turn = p.t % (PLAY_S + REST_S); // at the end a short rest
-    p.days = this.days = from + (to - from) * Math.min(1, turn / PLAY_S);
+    const turn = p.t % (p.seconds + REST_S); // at the end a short rest
+    p.days = this.days = p.from + (p.to - p.from) * Math.min(1, turn / p.seconds);
   }
 
   /** Driven paths of the rovers, drawn on Mars' turning sphere a little above the map. */

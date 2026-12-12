@@ -1,0 +1,17 @@
+/* The describing pages de/ and en/ (for search engines and for people who come from there). */
+body { margin: 0; background: #05070c; color: #dfe6f0; font: 17px/1.6 system-ui, sans-serif; }
+main { max-width: 860px; margin: 0 auto; padding: 24px 20px 60px; }
+h1 { font-size: 34px; line-height: 1.2; margin: 8px 0 14px; }
+h2 { font-size: 22px; margin: 34px 0 8px; }
+a { color: #7fb8ff; }
+img { display: block; width: 100%; height: auto; border-radius: 10px; }
+ul { padding-left: 22px; }
+.lang { text-align: right; margin: 0; }
+.go { display: inline-block; margin: 6px 0 18px; padding: 13px 26px; border-radius: 8px; background: #2f6fe0; color: #fff; font-weight: 600; text-decoration: none; }
+.go:hover { background: #4583f0; }
+.two { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; margin-top: 18px; }
+.list a { display: inline-block; margin: 0 14px 6px 0; }
+h3 { font-size: 17px; margin: 26px 0 6px; }
+table { width: 100%; border-collapse: collapse; font-size: 15px; line-height: 1.45; }
+td { padding: 8px 12px 8px 0; border-top: 1px solid #1d2735; vertical-align: top; }
+td:last-child { width: 25%; padding-right: 0; color: #f0d79a; }

@@ -10,6 +10,7 @@ import { AT_LAGRANGE, MU_STABLE, isMainPair, massShare } from './astro/lagrange'
 import type { Body } from './astro/system';
 import { sunlight } from './astro/attitude';
 import { CRAFT_MODELS } from './view/models';
+import type { Flare } from './astro/sun';
 import { dateFromDays, daysFromDate } from './astro/time';
 import type { ExoplanetData, WikiLink } from './data/types';
 import { fmt, fmtDeg, fmtSci, fmtDistance, fmtDuration, fmtLightTime, lang, setLang, t } from './i18n';
@@ -106,11 +107,11 @@ export class Ui {
     $('scale-note').textContent = t('scaleNote');
     const more = el('button', { class: 'link-button' }, t('about.open'));
     more.addEventListener('click', () => this.about.open());
-    $('credits').replaceChildren(t('credits') + ' ', more);
+    $('credits').replaceChildren(t('credits') + ' ', more, ' · ', el('a', { href: `./${lang}/` }, t('page.about')));
     // Phones have no room for the line at the bottom: the same in the menu.
     const again = el('button', { class: 'link-button' }, t('about.open'));
     again.addEventListener('click', () => this.about.open());
-    $('side-more').replaceChildren(again, el('p', {}, t('credits')));
+    $('side-more').replaceChildren(again, el('p', {}, el('a', { href: `./${lang}/` }, t('page.about'))), el('p', {}, t('credits')));
     $('menu').setAttribute('aria-label', t('menu'));
     $('events-open').textContent = '📅 ' + t('event.open');
     $('tours-open').textContent = '🧭 ' + t('tour.title');
@@ -316,7 +317,7 @@ export class Ui {
     if (document.activeElement !== dateInput && valid && date.getUTCFullYear() > 0 && date.getUTCFullYear() < 10000) {
       dateInput.value = date.toISOString().slice(0, 16);
     }
-    const rateText = app.cloudsPlaying ? t('clouds.rate') : this.rateIndex === 0 ? t('time.rate.realtime') : t('time.rate.perSecond', { amount: t(RATE_KEYS[this.rateIndex]) });
+    const rateText = app.cloudsPlaying ? t('clouds.rate') : app.flarePlaying ? t('sun.rate') : this.rateIndex === 0 ? t('time.rate.realtime') : t('time.rate.perSecond', { amount: t(RATE_KEYS[this.rateIndex]) });
     $('t-rate').textContent = rateText + (this.reverse ? ` (${t('time.reversed')})` : '');
     $('t-play').textContent = app.paused ? '▶' : '⏸';
     $('t-play').title = app.paused ? t('time.play') : t('time.pause');
@@ -342,6 +343,7 @@ export class Ui {
     // What one can do here comes first, not below the figures.
     if (f.type === 'body' && f.body.id === 'earth' && this.app.cloudHours.length > 1) box.append(this.cloudButton());
     if (f.type === 'body' && CRAFT_MODELS[f.body.id]) box.append(this.modelButton(f.body));
+    if (f.type === 'body' && f.body.id === 'sun' && this.app.sun?.best) box.append(this.flareButton(this.app.sun.best));
     this.factsBox = el('table', { class: 'facts' });
     box.append(this.factsBox);
     this.updateFacts();
@@ -392,6 +394,7 @@ export class Ui {
         go(home, '→ ' + bodyName(this.app.system.get(home)!));
       }
     }
+    if (f.type === 'body' && f.body.id === 'sun') box.append(...this.flareList());
     const events = f.type === 'body' ? this.events.of(f.body.id) : [];
     if (events.length) {
       // Short-period comets come round dozens of times: those around the time shown.
@@ -455,6 +458,7 @@ export class Ui {
     else if (!b.texture && b.kind !== 'star') out.push(t('note.noTexture'));
     if (b.kind === 'moon') out.push(t(b.id === 'moon' ? 'note.moonTheory' : 'note.meanElements'));
     if (b.id === 'earth') out.push(t('note.clouds'));
+    if (b.id === 'sun') out.push(t('note.sun'), t('note.sunFlares'));
     if (RINGS[b.id]) out.push(t('note.rings'));
     if (b.comet) {
       if (b.comet.interstellar) out.push(t('comet.noteInterstellar'));
@@ -473,7 +477,7 @@ export class Ui {
     b.addEventListener('click', async () => {
       if (loading) return;
       if (app.cloudsPlaying) {
-        app.stopClouds(true);
+        app.stopPlay(true);
         return name();
       }
       loading = true;
@@ -493,6 +497,38 @@ export class Ui {
     return b;
   }
   private cloudTick: (() => void) | null = null;
+
+  private flareText(f: Flare) {
+    const at = new Date(dateFromDays(f.max)).toLocaleString(lang, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'UTC' });
+    return { name: f.name.replace('.', lang === 'de' ? ',' : '.'), at };
+  }
+  /** Shows the strongest flare of the last days, or ends the one that is playing. */
+  private flareButton(f: Flare) {
+    const app = this.app, b = el('button', { class: 'item clouds' });
+    const name = () => { b.textContent = app.flarePlaying ? t('clouds.stop') : t('sun.play', this.flareText(f)); };
+    let was = !!app.flarePlaying;
+    name();
+    b.addEventListener('click', () => {
+      if (app.flarePlaying) app.stopPlay(true);
+      else app.playFlare(f);
+      name();
+    });
+    this.cloudTick = () => {
+      if (was !== !!app.flarePlaying) name();
+      was = !!app.flarePlaying;
+    };
+    return b;
+  }
+  /** The strongest flares of the last 30 days, newest first. */
+  private flareList(): HTMLElement[] {
+    const all = this.app.sun?.flares ?? [];
+    const top = [...all].sort((a, b) => b.strength - a.strength).slice(0, 8).sort((a, b) => b.max - a.max);
+    return top.length ? [el('h3', {}, t('sun.list')), ...top.map(f => {
+      const { name, at } = this.flareText(f), b = el('button', { class: 'item' }, `▶ ${name}`, el('span', { class: 'extra' }, `${at} UTC`));
+      b.addEventListener('click', () => this.app.playFlare(f));
+      return b;
+    })] : [];
+  }
 
   /** To the 3D model and back to the whole orbit. */
   private modelButton(b: Body) {
@@ -576,6 +612,11 @@ export class Ui {
       if (b.id === 'earth') {
         const seen = app.cloudsShown;
         rows.push([t('fact.clouds'), seen == null ? t('clouds.general') : t('clouds.real', { time: new Date(dateFromDays(seen)).toLocaleString(lang, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'UTC' }) })]);
+      }
+      if (b.id === 'sun' && app.sun) {
+        const groups = app.sun.groups(app.days), on = app.sun.flaresAt(app.days).map(f => f.name.replace('.', lang === 'de' ? ',' : '.'));
+        rows.push([t('fact.spots'), app.sun.covers(app.days) ? t(groups.length === 1 ? 'sun.group' : 'sun.groups', { n: String(groups.length) }) : t('sun.unknown')]);
+        if (on.length) rows.push([t('fact.flare'), on.join(' · ')]);
       }
       if (b.number) rows.push([t('fact.number'), String(b.number)]);
       if (b.designation && b.designation !== b.name) rows.push([t(b.comet ? 'comet.designation' : 'fact.designation'), b.designation]);
@@ -692,7 +733,7 @@ export class Ui {
         for (const i of items) {
           grid.append(el('a', { href: `https://en.wikipedia.org/wiki/${encodeURIComponent(i.title.replace(/ /g, '_'))}`, target: '_blank',
             rel: 'noopener', title: i.title.replace(/^File:/, '') },
-            el('img', { src: 'https:' + i.srcset![0].src, alt: i.title.replace(/^File:|\.[a-z]+$/gi, ''), loading: 'lazy' })));
+            el('img', { crossorigin: 'anonymous', src: 'https:' + i.srcset![0].src, alt: i.title.replace(/^File:|\.[a-z]+$/gi, ''), loading: 'lazy' })));
         }
       });
     return box;
@@ -725,7 +766,8 @@ export class Ui {
       text.replaceChildren();
       if (s === null) text.append(el('p', { class: 'note' }, t('wiki.failed')));
       if (!s?.extract) return;
-      if (s.thumbnail?.source) text.append(el('img', { src: s.thumbnail.source, alt: '' }));
+      // anonymous: Wikimedia sends a cookie with its pictures, this way the browser does not keep it (the page promises so).
+      if (s.thumbnail?.source) text.append(el('img', { crossorigin: 'anonymous', src: s.thumbnail.source, alt: '' }));
       text.append(el('p', {}, s.extract));
     });
     return box;

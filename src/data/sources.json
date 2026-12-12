@@ -334,6 +334,15 @@
         },
         {
           "what": {
+            "de": "Sonnenflecken und Eruptionen der letzten 30 Tage, alle drei Stunden einmal für alle geholt",
+            "en": "Sunspots and solar flares of the last 30 days, fetched once for everyone every three hours"
+          },
+          "by": "NOAA Space Weather Prediction Center",
+          "license": "public-domain",
+          "url": "https://www.swpc.noaa.gov/products/solar-region-summary"
+        },
+        {
+          "what": {
             "de": "Scharfe Bilder vom Boden rund um die Mars-Rover, 6 m pro Bildpunkt (Kamera CTX des Mars Reconnaissance Orbiter), eingefärbt nach der Marskarte",
             "en": "Sharp pictures of the ground around the Mars rovers, 6 m per pixel (camera CTX of the Mars Reconnaissance Orbiter), coloured after the map of Mars"
           },

@@ -12,6 +12,7 @@ import { Belt, type BeltFile } from './astro/belt';
 import { lagrangeBodies } from './astro/lagrange';
 import { lang, setLang } from './i18n';
 import { parseHash, Ui } from './ui';
+import { SunActivity, type SunFile } from './astro/sun';
 import { daysFromDate } from './astro/time';
 import { App, type Settings } from './view/app';
 import { loadSkyState } from './skypanel';
@@ -147,9 +148,26 @@ function main() {
       if (!known && new URLSearchParams(location.search).has('clouds')) void app.playClouds(() => {}).then(() => ui.showInfo());
       if (!known && app.cloudHours.length > 1 && app.focus.type === 'body' && app.focus.body.id === 'earth') ui.showInfo();
     })
-    .catch(() => console.info('no current clouds'));
+    .catch(() => {
+      console.info('no current clouds');
+      app.noClouds();
+    });
   void loadClouds();
   setInterval(loadClouds, 3600e3);
+
+  // Spots and flares of the Sun (scripts/build-sun.mjs), as new as the clouds and as dispensable.
+  const loadSun = () => fetch(`${import.meta.env.BASE_URL}data/sun.json`, { cache: 'no-cache' })
+    .then(r => r.json())
+    .then((file: SunFile) => {
+      if (app.flarePlaying) return;
+      const first = !app.sun, start = new URLSearchParams(location.search).get('flare');
+      app.setSun(new SunActivity(file));
+      if (first && start != null && app.sun!.best) app.playFlare(app.sun!.best, Math.min(1, Math.max(0, +start || 0)), true);
+      else if (first && app.focus.type === 'body' && app.focus.body.id === 'sun') ui.showInfo();
+    })
+    .catch(() => console.info('no reports about the Sun'));
+  void loadSun();
+  setInterval(loadSun, 3600e3);
 
   // Rovers on Mars (scripts/build-rovers.mjs) with their driven paths.
   loadJson<RoversFile>(`${import.meta.env.BASE_URL}data/rovers.json`, 'rovers')

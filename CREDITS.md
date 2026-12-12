@@ -75,6 +75,8 @@
   project space-engine (`tools/make-moons.py`); regions no spacecraft has seen are filled from elsewhere on the body.
 - Current clouds (made when publishing, `scripts/build-clouds.mjs`): NOAA NESDIS Global Mosaic of Geostationary Satellite Imagery
   (GMGSI), https://registry.opendata.aws/noaa-gmgsi, open to the public for any use (NOAA Open Data Dissemination).
+- Sunspots and flares (made when publishing, `scripts/build-sun.mjs`): NOAA Space Weather Prediction Center,
+  https://services.swpc.noaa.gov/json/, public domain.
 
 ## 3D models (`public/models/`, `scripts/build-models.py`)
 

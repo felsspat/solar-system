@@ -22,4 +22,4 @@ npm run build      # static site in dist/
 The data files are built once by the scripts in `scripts/` (see `CLAUDE.md`) and are part of the repository; the page
 itself never contacts NASA servers.
 
-Sources and licences: [CREDITS.md](CREDITS.md).
+Code: [MIT](LICENSE). Maps and data by others have their own licences: [CREDITS.md](CREDITS.md).
