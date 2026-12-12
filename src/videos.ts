@@ -6,7 +6,7 @@ import { lang, t } from './i18n';
 
 interface Video { id: string; by: string; title: string; minutes: number; until?: string; for: string[] }
 
-/** Those about a body or spacecraft ('exoplanets': stars with planets and these) that can still be watched on that day. */
+/** Those about a body or spacecraft ('exoplanets': stars with planets and these; 'tour:<id>': a guided tour) that can still be watched on that day. */
 export function videosFor(id: string, l: 'de' | 'en', day = new Date().toISOString().slice(0, 10)): Video[] {
   return (videos[l] as Video[]).filter(v => v.for.includes(id) && (!v.until || v.until >= day));
 }
@@ -43,13 +43,31 @@ function openFilm(v: Video) {
   filmWindow.changed(true);
 }
 
+const buttons = (list: Video[], note = '') => list.map(v => {
+  const b = el('button', { class: 'video' }, el('span', { class: 'icon', 'aria-hidden': 'true' }, '▶'),
+    el('span', {}, v.title, el('span', { class: 'extra' }, t('video.by', { by: v.by, min: v.minutes }) + note)));
+  b.addEventListener('click', () => openFilm(v));
+  return b;
+});
+
 export function videoBox(id: string): HTMLElement[] {
   const list = videosFor(id, lang);
+  return list.length ? [el('h3', {}, t('video.title')), ...buttons(list)] : [];
+}
+
+/** Those of a tour; English ones, and said so, when there are none in German. */
+export function tourVideos(id: string, day?: string): { list: Video[]; foreign: boolean } {
+  const list = videosFor(`tour:${id}`, lang, day), foreign = !list.length && lang !== 'en';
+  return { list: foreign ? videosFor(`tour:${id}`, 'en', day) : list, foreign };
+}
+
+let unfolded = false;
+/** Folded, because the card of a tour is small; stays open from stop to stop. */
+export function tourVideoBox(id: string): HTMLElement[] {
+  const { list, foreign } = tourVideos(id);
   if (!list.length) return [];
-  return [el('h3', {}, t('video.title')), ...list.map(v => {
-    const b = el('button', { class: 'video' }, el('span', { class: 'icon', 'aria-hidden': 'true' }, '▶'),
-      el('span', {}, v.title, el('span', { class: 'extra' }, t('video.by', { by: v.by, min: v.minutes }))));
-    b.addEventListener('click', () => openFilm(v));
-    return b;
-  })];
+  const box = el('details', { class: 'tour-films' }, el('summary', {}, `🎬 ${t('video.title')} (${list.length})`), ...buttons(list, foreign ? ` · ${t('video.english')}` : ''));
+  box.open = unfolded;
+  box.addEventListener('toggle', () => { unfolded = box.open; });
+  return [box];
 }

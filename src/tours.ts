@@ -6,6 +6,7 @@ import { daysFromDate } from './astro/time';
 import { lang, t } from './i18n';
 import type { SkyPanel } from './skypanel';
 import type { Target } from './targets';
+import { tourVideoBox } from './videos';
 import type { App } from './view/app';
 
 type Text = { de: string; en: string };
@@ -167,6 +168,7 @@ export class Tours {
       });
       body.append(open);
     }
+    body.append(...tourVideoBox(tour.id));
     this.panel.replaceChildren(close, el('div', { class: 'kind' }, `${tour.icon} ${tx(tour.title)} · ${index + 1}/${tour.stops.length}`),
       el('h2', {}, tx(stop.title)), body, dots, el('div', { class: 'steps' }, back, next));
   }
