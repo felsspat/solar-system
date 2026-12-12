@@ -109,10 +109,10 @@ export function csv(text) {
 
 const HORIZONS = 'https://ssd.jpl.nasa.gov/api/horizons.api?';
 /** JPL Horizons request: state vectors (positions, km) or osculating elements (`type` ELEMENTS), ecliptic J2000. */
-export function horizonsUrl(id, center, start, stop, step, type = 'VECTORS') {
+export function horizonsUrl(id, center, start, stop, step, type = 'VECTORS', table = 1) {
   const q = new URLSearchParams({
     format: 'text', COMMAND: `'${id}'`, EPHEM_TYPE: type, CENTER: `'${center}'`, START_TIME: `'${start}'`,
-    STOP_TIME: `'${stop}'`, STEP_SIZE: `'${step}'`, REF_PLANE: 'ECLIPTIC', REF_SYSTEM: 'ICRF', VEC_TABLE: '1',
+    STOP_TIME: `'${stop}'`, STEP_SIZE: `'${step}'`, REF_PLANE: 'ECLIPTIC', REF_SYSTEM: 'ICRF', VEC_TABLE: String(table),
     CSV_FORMAT: 'YES', OUT_UNITS: 'KM-S', OBJ_DATA: 'NO', MAKE_EPHEM: 'YES',
   });
   return HORIZONS + q;

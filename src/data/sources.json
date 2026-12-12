@@ -36,7 +36,7 @@
         },
         {
           "what": {
-            "de": "Alle Monde (außer unserem): mittlere Bahnelemente, Masse (GM), Radius",
+            "de": "Alle Monde (außer unserem): mittlere Bahnelemente (Ort auf der Bahn an JPL Horizons 2000–2031 angepasst), Masse (GM), Radius",
             "en": "All moons (except ours): mean orbital elements, mass (GM), radius"
           },
           "by": "NASA/JPL Solar System Dynamics",
@@ -289,8 +289,8 @@
         },
         {
           "what": {
-            "de": "Orte der Raumsonden und der Teleskope Webb, Euclid und Roman (2020–2035, Voyager ab 1977, alle 2 Tage; Vorbeiflüge an Planeten alle 5 Minuten, Hera bei Didymos alle 2 Stunden), Bahnen von Didymos und Dimorphos",
-            "en": "Positions of the space probes and of the Webb, Euclid and Roman telescopes (2020–2035, Voyager from 1977, every 2 days; passes of planets every 5 minutes, Hera at Didymos every 2 hours), orbits of Didymos and Dimorphos"
+            "de": "Orte der Raumsonden und der Teleskope Webb, Euclid und Roman (2020–2035, Voyager ab 1977, alle 2 Tage; Vorbeiflüge an Planeten alle 5 Minuten, Hera bei Didymos alle 2 Stunden), Cassini, Juno und Artemis II, Bahnen von Didymos und Dimorphos",
+            "en": "Positions of the space probes and of the Webb, Euclid and Roman telescopes (2020–2035, Voyager from 1977, every 2 days; passes of planets every 5 minutes, Hera at Didymos every 2 hours), Cassini, Juno and Artemis II, orbits of Didymos and Dimorphos"
           },
           "by": "JPL Horizons, NASA/JPL Solar System Dynamics",
           "license": "public-domain",
@@ -508,6 +508,14 @@
     {
       "de": "Mars-Rover (tests/rovers.test.ts): Jeder Rover steht auf der Marsoberfläche an seiner Breite und Länge im Mars-eigenen Koordinatensystem, auch wenn sich der Mars dreht; vor der Landung ist er nicht da; die Fahrspur endet am Rover; Curiosity steht im Gale-Krater, Perseverance im Jezero-Krater. Spirit und Opportunity stehen dort, wo sie endeten, nicht am Landeplatz; um jeden Rover liegen die scharfen Bilder an der richtigen Stelle. Im Bild geprüft: Curiositys Spur führt um die Dünen am Mount Sharp, die von Opportunity am Rand des Kraters Endeavour entlang.",
       "en": "Mars rovers (tests/rovers.test.ts): every rover stands on the surface of Mars at its latitude and longitude in Mars' own frame, while Mars turns; before landing it is not there; the path ends at the rover; Curiosity is in Gale crater, Perseverance in Jezero crater. Spirit and Opportunity stand where they ended, not where they landed; the sharp pictures lie at the right place around every rover. Checked in the picture: Curiosity's path leads around the dunes at Mount Sharp, Opportunity's along the rim of Endeavour crater."
+    },
+    {
+      "de": "Missionen (tests/missions.test.ts): Cassini, Juno und Artemis II stehen dort, wo JPL Horizons sie angibt (an über 600 Zeitpunkten, die wir nicht gespeichert haben). Beim Mondvorbeiflug von Artemis II verschwindet die Erde bei uns für 40 Minuten hinter dem Mond, so lange wie die gemeldete Funkstille, und danach die Sonne für fast eine Stunde. Cassini trifft Titan und Enceladus, Juno Ganymed und Io zur richtigen Zeit.",
+      "en": "Missions (tests/missions.test.ts): Cassini, Juno and Artemis II are where JPL Horizons has them (at more than 600 moments we did not store). When Artemis II passes the Moon, the Earth disappears behind it for 40 minutes, as long as the reported radio silence, and then the Sun for almost an hour. Cassini meets Titan and Enceladus, Juno Ganymede and Io at the right time."
+    },
+    {
+      "de": "Monde (tests/moons.test.ts): Orte der großen Monde von Mars, Jupiter, Saturn, Uranus und Neptun, verglichen mit JPL Horizons an elf Tagen zwischen 1990 und 2030.",
+      "en": "Moons (tests/moons.test.ts): places of the large moons of Mars, Jupiter, Saturn, Uranus and Neptune compared with JPL Horizons on eleven days between 1990 and 2030."
     }
   ],
   "limits": [
@@ -520,8 +528,8 @@
       "en": "Sky from the ground: clouds, haze, snow and nearby lamps are not modelled; light pollution is entered as one zenith value (no atlas yet); star catalogue to about 6.5 mag (very dark sites show a little more); no refraction at the horizon (about ½°)."
     },
     {
-      "de": "Die übrigen Monde folgen ebenfalls mittleren Elementen; bei engen Resonanzen (Io, Europa) ein bis drei Grad Fehler auf der Bahn.",
-      "en": "The other moons follow mean elements as well; with close resonances (Io, Europa) one to three degrees off along the orbit."
+      "de": "Die übrigen Monde folgen mittleren Bahnen, die an JPL Horizons (2000–2031) angepasst sind. Die großen stimmen auf etwa ein Grad, Mimas und Hyperion auf rund sieben Grad. Bei kleinen äußeren Monden, die die Sonne stark stört, sind es mehr; Janus und Epimetheus tauschen alle vier Jahre die Bahnen, das zeigen wir nicht. Weit vor 2000 oder nach 2031 wächst der Fehler.",
+      "en": "The other moons follow mean orbits fitted to JPL Horizons (2000–2031). The large ones are right to about one degree, Mimas and Hyperion to about seven. Small outer moons, strongly disturbed by the Sun, are off by more; Janus and Epimetheus swap orbits every four years, which we do not show. Long before 2000 or after 2031 the error grows."
     },
     {
       "de": "Kleinkörper (Pluto, Asteroiden, TNOs) laufen auf festen Bahnen eines Zeitpunkts; Jahrzehnte davon entfernt wächst der Fehler.",

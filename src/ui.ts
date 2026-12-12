@@ -2,7 +2,7 @@
 import { RINGS } from './view/rings';
 import { About } from './about';
 import { Compare } from './compare';
-import { el } from './dom';
+import { el, say } from './dom';
 import { announce, nameControls, setupKeys } from './keys';
 import { passList } from './passlist';
 import { share, viewLink } from './share';
@@ -10,7 +10,7 @@ import { filmWindow, videoBox } from './videos';
 import { type Entry, Welcome } from './welcome';
 import { EventList } from './eventlist';
 import { SkyPanel } from './skypanel';
-import { Tours } from './tours';
+import { TOURS, Tours } from './tours';
 import { periodDays, planetRadius, semiMajorAxisAu, starPosKm, EARTH_RADIUS_KM } from './astro/exo';
 import { AU_KM, PC_LY, length, scale, sub } from './astro/math';
 import { AT_LAGRANGE, MU_STABLE, isMainPair, massShare } from './astro/lagrange';
@@ -21,7 +21,7 @@ import type { Flare } from './astro/sun';
 import { dateFromDays, daysFromDate } from './astro/time';
 import type { ExoplanetData, WikiLink } from './data/types';
 import { fmt, fmtDeg, fmtSci, fmtDistance, fmtDuration, fmtLightTime, lang, setLang, t } from './i18n';
-import { bodyName, type Target, targetKey, targetName } from './targets';
+import { bodyName, flybyNow, type Target, targetKey, targetName } from './targets';
 import type { App, Settings } from './view/app';
 
 const G = 6.6743e-20; // km³/(kg s²)
@@ -69,7 +69,13 @@ export class Ui {
       },
     });
     this.tours = new Tours(app, this.sky, {
-      find: key => parseKey(app, key), setTime: (days, rate) => this.setTime(days, rate), openEvents: () => this.events.open(),
+      find: key => {
+        const target = parseKey(app, key), m = target?.type === 'body' ? target.body.craft?.mission : undefined;
+        if (!m || m.ready) return target;
+        if (!m.failed) void m.load();
+        return null;
+      },
+      setTime: (days, rate) => this.setTime(days, rate), openEvents: () => this.events.open(),
     });
     $('tours-open').addEventListener('click', () => {
       document.body.classList.remove('side-open');
@@ -79,6 +85,10 @@ export class Ui {
       document.body.classList.remove('side-open');
       this.events.open();
     });
+    app.onJump = (days, f) => {
+      this.setTime(days);
+      say(t('craft.jumped', { name: targetName(f), date: new Date(dateFromDays(days)).toLocaleDateString(lang, { timeZone: 'UTC', dateStyle: 'medium' }) }), 8);
+    };
     app.onFocus(f => {
       this.showInfo();
       announce(t('a11y.chosen', { name: targetName(f), kind: this.kindLine(f) }));
@@ -251,7 +261,7 @@ export class Ui {
     this.craftButtons = [];
     const craft = app.system.bodies.filter(b => b.kind === 'spacecraft');
     if (craft.length) {
-      const kinds = ['station', 'telescope', 'probe', 'mars', 'earth', 'weather'];
+      const kinds = ['station', 'telescope', 'probe', 'crewed', 'mars', 'earth', 'weather'];
       const kids: Node[] = [];
       for (const k of kinds) {
         const list = craft.filter(b => (b.craft?.rover ? 'mars' : b.craft?.kind) === k);
@@ -277,7 +287,7 @@ export class Ui {
   private craftButtons: { body: Body; btn: HTMLButtonElement }[] = [];
   private updateCraftButtons() {
     for (const { body, btn } of this.craftButtons) {
-      const off = !this.app.system.known(body);
+      const off = !body.craft?.mission && !this.app.system.known(body);
       if (btn.disabled === off) continue;
       btn.disabled = off;
       btn.title = off ? t('craft.unknownNow') : '';
@@ -435,6 +445,12 @@ export class Ui {
     if (f.type === 'body' && f.body.id === 'earth' && this.app.cloudHours.length > 1) box.append(this.cloudButton());
     if (f.type === 'body' && f.body.id === 'earth' && this.app.aurora) box.append(this.auroraButton());
     if (f.type === 'body' && CRAFT_MODELS[f.body.id]) box.append(this.modelButton(f.body));
+    const tour = f.type === 'body' && TOURS.find(x => x.id === f.body.craft?.mission?.tour);
+    if (tour) {
+      const go = el('button', { class: 'item clouds' }, `▶ ${t('craft.tour', { n: String(tour.stops.length) })}`);
+      go.addEventListener('click', () => this.tours.start(tour.id));
+      box.append(go);
+    }
     if (f.type === 'body' && f.body.id === 'sun' && this.app.sun?.best) box.append(this.flareButton(this.app.sun.best));
     this.factsBox = el('table', { class: 'facts' });
     box.append(this.factsBox);
@@ -543,6 +559,10 @@ export class Ui {
         t(r.ended ? 'rover.noteGround' : 'rover.noteGroundNear')];
     }
     if (b.craft?.epoch) return [t('craft.noteSgp4')];
+    if (b.craft?.mission) {
+      const m = b.craft.mission;
+      return [t(m.ended ? 'craft.noteEnded' : 'craft.noteRunning', { from: dateText(b.craft.from!), to: dateText(b.craft.to!) }), t(b.craft.path ? 'craft.noteMission' : 'craft.noteMoonTrip')];
+    }
     if (b.craft) {
       const source = t('craft.noteHorizons', { from: dateText(b.craft.from!), to: dateText(b.craft.to!) });
       const line = t(b.craft.centre === 'earth' ? (AT_LAGRANGE[b.id] === 'earth-l1' ? 'craft.notePathL1' : 'craft.notePathL2') : 'craft.notePath');
@@ -700,6 +720,12 @@ export class Ui {
           rows.push(['NORAD', String(b.craft.norad)]);
         } else {
           if (b.craft.near?.at(app.days)) rows.push([t('craft.distNear', { name: bodyName(b.parentBody!) }), fmtDistance(length(app.system.rel[b.index]))]);
+          const fly = b.craft.mission && flybyNow(b, app.days);
+          if (fly) {
+            const planet = app.system.get(fly.body!)!, { path } = fly, d = Math.min(path!.to - 1e-4, Math.max(path!.from + 1e-4, app.days));
+            rows.push([t('craft.over', { name: bodyName(planet) }), fmtDistance(length(sub(p, app.system.pos[planet.index])) - (planet.radiusEq ?? planet.radius ?? 0))]);
+            rows.push([t('craft.speed', { name: bodyName(planet) }), `${fmt(length(sub(path!.at(d + 1e-4)!, path!.at(d - 1e-4)!)) / 17.28, 3)} km/s`]);
+          }
           distRows(p);
         }
         return rows;

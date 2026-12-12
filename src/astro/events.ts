@@ -64,7 +64,7 @@ function nearest(c: { q: number; e: number; tp: number }, days: number): number 
 
 /** Passes and arrivals of the probes (found by scripts/build-satellites.mjs). */
 export function probeEvents(bodies: BodyData[]): SkyEvent[] {
-  return bodies.flatMap(b => (b.craft?.flybys ?? []).map(f =>
+  return bodies.flatMap(b => (b.craft?.flybys ?? []).filter(f => !f.orbit || f.arrival).map(f =>
     event({ kind: 'probe', type: f.arrival ? 'arrival' : 'flyby', days: f.days, bodies: f.body ? [b.id, f.body] : [b.id], name: f.name, km: f.km })));
 }
 

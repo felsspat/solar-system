@@ -392,6 +392,166 @@
           }
         }
       ]
+    },
+    {
+      "id": "cassini",
+      "icon": "🪐",
+      "title": {"de": "Cassini: 13 Jahre am Saturn", "en": "Cassini: 13 years at Saturn"},
+      "intro": {"de": "Die Reise, die Ankunft, die Landung auf Titan und das Ende in Saturns Wolken.", "en": "The journey, the arrival, the landing on Titan and the end in Saturn's clouds."},
+      "stops": [
+        {
+          "title": {"de": "Mit Schwung zum Saturn", "en": "Swinging out to Saturn"},
+          "date": "2000-12-30T10:00Z", "target": "body=sc-82", "dist": 2600000000, "from": "above",
+          "text": {
+            "de": "Am 15. Oktober 1997 startet Cassini, so schwer wie ein kleiner Lastwagen. Für den direkten Weg reicht keine Rakete. Darum holt die Sonde Schwung: zweimal an der Venus, einmal an der Erde und einmal am Jupiter. Die Linie zeigt den ganzen Weg, fast sieben Jahre lang.",
+            "en": "On 15 October 1997 Cassini is launched, as heavy as a small truck. No rocket is strong enough for the direct way. So the probe gathers speed: twice at Venus, once at the Earth and once at Jupiter. The line shows the whole way, almost seven years long."
+          }
+        },
+        {
+          "title": {"de": "Ankunft zwischen den Ringen", "en": "Arrival between the rings"},
+          "date": "2004-06-30T23:00Z", "until": "2004-07-01T06:00Z", "rate": 2, "target": "body=sc-82", "dist": 700000,
+          "text": {
+            "de": "1. Juli 2004: Cassini fliegt durch eine Lücke zwischen zwei Ringen nach oben und bremst mit dem Haupttriebwerk rund 96 Minuten lang. Nur so kann Saturn sie einfangen. Dabei kommt sie den Wolken auf etwa 20 000 km nahe.",
+            "en": "1 July 2004: Cassini flies up through a gap between two rings and brakes with its main engine for about 96 minutes. Only so can Saturn catch it. It comes to within about 20,000 km of the clouds."
+          }
+        },
+        {
+          "title": {"de": "Landung auf Titan", "en": "Landing on Titan"},
+          "date": "2005-01-14T12:00Z", "target": "body=titan", "dist": 16000, "from": "sun",
+          "text": {
+            "de": "Cassini hat einen Begleiter dabei: die europäische Sonde Huygens. Am 14. Januar 2005 sinkt sie fast zweieinhalb Stunden lang an Fallschirmen durch die dichte Luft des Mondes Titan und landet auf einem Boden voller runder Brocken aus Eis. Weiter weg von der Erde ist nie etwas gelandet. Später findet Cassini auf Titan Flüsse und Seen aus flüssigem Methan.",
+            "en": "Cassini carries a companion: the European probe Huygens. On 14 January 2005 it sinks on parachutes for almost two and a half hours through the thick air of the moon Titan and lands on ground strewn with round lumps of ice. Nothing has ever landed farther from the Earth. Later Cassini finds rivers and lakes of liquid methane on Titan."
+          }
+        },
+        {
+          "title": {"de": "Das Meer unter dem Eis", "en": "The sea beneath the ice"},
+          "date": "2005-07-14T20:00Z", "target": "body=enceladus", "dist": 1500, "from": "sun",
+          "text": {
+            "de": "2005 entdeckt Cassini am Südpol des kleinen Mondes Enceladus Fontänen aus Wasserdampf und Eis, die ins All schießen. Unter der Eiskruste liegt ein Meer. Die Sonde fliegt mehrmals mitten durch die Fontänen und findet Salz und organische Stoffe. Seitdem gehört Enceladus zu den Orten, an denen Forscher nach Leben suchen möchten.",
+            "en": "In 2005 Cassini discovers fountains of water vapour and ice shooting into space at the south pole of the small moon Enceladus. Under the crust of ice lies a sea. The probe flies right through the fountains several times and finds salt and organic matter. Since then Enceladus has been one of the places where researchers would like to look for life."
+          }
+        },
+        {
+          "title": {"de": "Fast 300 Runden", "en": "Almost 300 rounds"},
+          "date": "2006-07-01T00:00Z", "until": "2007-07-01T00:00Z", "rate": 5, "target": "body=saturn", "dist": 9000000, "yaw": 40, "pitch": 35,
+          "text": {
+            "de": "Im Zeitraffer, eine Woche pro Sekunde: Cassini umkreist den Saturn 294-mal, und kaum eine Runde gleicht der anderen. Der Trick ist Titan. Bei jedem engen Vorbeiflug biegt seine Schwerkraft die Bahn ein Stück um, fast ohne Treibstoff. So sieht die Sonde Ringe und Monde von allen Seiten.",
+            "en": "In time-lapse, a week per second: Cassini goes around Saturn 294 times, and hardly any round is like another. The trick is Titan. At every close pass its gravity bends the orbit a little, almost without fuel. So the probe sees rings and moons from every side."
+          }
+        },
+        {
+          "title": {"de": "Das große Finale", "en": "The Grand Finale"},
+          "date": "2017-04-23T00:00Z", "until": "2017-05-23T00:00Z", "rate": 4, "target": "body=saturn", "dist": 2200000, "yaw": 60, "pitch": 20,
+          "text": {
+            "de": "2017 ist der Treibstoff fast leer. Für die letzten Monate wagt das Team etwas Neues: 22-mal taucht Cassini durch die schmale Lücke zwischen Saturn und seinen Ringen, mit rund 34 Kilometern pro Sekunde. Dort war vorher noch nie eine Sonde.",
+            "en": "In 2017 the fuel is almost gone. For the last months the team dares something new: 22 times Cassini dives through the narrow gap between Saturn and its rings, at about 34 kilometres per second. No probe had ever been there before."
+          }
+        },
+        {
+          "title": {"de": "Verglüht im Saturn", "en": "Burnt up in Saturn"},
+          "date": "2017-09-15T04:30Z", "until": "2017-09-15T10:28Z", "rate": 2, "target": "body=sc-82", "dist": 1500000,
+          "text": {
+            "de": "15. September 2017: Cassini soll auf keinen Fall eines Tages auf Enceladus oder Titan stürzen und dort Keime von der Erde hinterlassen. Darum lenkt das Team sie in den Saturn. Bis zuletzt funkt sie Messwerte, dann verglüht sie in seiner Lufthülle. Ihr letztes Signal braucht 83 Minuten bis zur Erde.",
+            "en": "15 September 2017: Cassini must not crash on Enceladus or Titan one day and leave germs from the Earth there. So the team steers it into Saturn. It sends measurements until the last moment, then burns up in the atmosphere. Its last signal takes 83 minutes to reach the Earth."
+          }
+        }
+      ]
+    },
+    {
+      "id": "juno",
+      "icon": "🌀",
+      "title": {"de": "Juno: über die Pole des Jupiters", "en": "Juno: over Jupiter's poles"},
+      "intro": {"de": "Eine Sonde mit Solarzellen taucht immer wieder dicht über Jupiters Wolken hinweg.", "en": "A probe running on sunlight dives again and again close over Jupiter's clouds."},
+      "stops": [
+        {
+          "title": {"de": "Schwung von der Erde", "en": "A push from the Earth"},
+          "date": "2013-10-09T17:30Z", "until": "2013-10-09T21:00Z", "rate": 2, "target": "body=sc-61", "dist": 60000,
+          "text": {
+            "de": "Im August 2011 startet Juno. Zwei Jahre später kommt sie noch einmal nach Hause: Am 9. Oktober 2013 fliegt sie nur etwa 560 km über der Erde vorbei und holt sich den Schwung, der bis zum Jupiter reicht.",
+            "en": "Juno is launched in August 2011. Two years later it comes home once more: on 9 October 2013 it passes only about 560 km above the Earth and gathers the speed it needs to reach Jupiter."
+          }
+        },
+        {
+          "title": {"de": "Ankunft mit Tempo 200 000", "en": "Arrival at 200,000 km/h"},
+          "date": "2016-07-04T22:00Z", "until": "2016-07-05T06:00Z", "rate": 2, "target": "body=sc-61", "dist": 1600000,
+          "text": {
+            "de": "5. Juli 2016: Jupiter zieht Juno auf fast 58 Kilometer pro Sekunde, gut 200 000 km/h. Das Triebwerk bremst 35 Minuten lang, dann ist die Sonde eingefangen. Sie ist die erste am Jupiter, die nur mit Sonnenlicht läuft. Dort draußen ist es etwa 25-mal schwächer als bei uns.",
+            "en": "5 July 2016: Jupiter pulls Juno to almost 58 kilometres per second, a good 200,000 km/h. The engine brakes for 35 minutes, then the probe is caught. It is the first at Jupiter to run on sunlight alone. Out there that is about 25 times weaker than here."
+          }
+        },
+        {
+          "title": {"de": "Einmal über die Pole", "en": "Over the poles"},
+          "date": "2017-01-15T00:00Z", "until": "2017-05-10T00:00Z", "rate": 5, "target": "body=jupiter", "dist": 19000000, "yaw": -17, "pitch": 12,
+          "text": {
+            "de": "Juno umrundet Jupiter nicht am Äquator, sondern über die Pole. Jede Runde dauert anfangs 53 Tage: weit hinaus, dann in zwei Stunden von Pol zu Pol dicht über die Wolken. So weicht sie der gefährlichen Strahlung meistens aus. Über den Polen entdeckt sie Gruppen riesiger Wirbelstürme.",
+            "en": "Juno does not circle Jupiter along the equator but over the poles. At first every round takes 53 days: far out, then from pole to pole in two hours, close over the clouds. That way it mostly avoids the dangerous radiation. Above the poles it discovers groups of giant cyclones."
+          }
+        },
+        {
+          "title": {"de": "Besuch beim Vulkanmond Io", "en": "A visit to volcanic Io"},
+          "date": "2023-12-30T06:30Z", "until": "2023-12-30T10:30Z", "rate": 2, "target": "body=io", "dist": 30000, "from": "sun",
+          "text": {
+            "de": "Nach der geplanten Zeit fliegt Juno weiter und besucht die großen Monde: Ganymed 2021, Europa 2022. Am 30. Dezember 2023 und am 3. Februar 2024 kommt sie Io jeweils auf etwa 1500 km nahe, so nah wie keine Sonde seit über 20 Jahren. Auf Io sind Hunderte Vulkane aktiv.",
+            "en": "After its planned time Juno flies on and visits the large moons: Ganymede in 2021, Europa in 2022. On 30 December 2023 and 3 February 2024 it comes to within about 1,500 km of Io, closer than any probe for over 20 years. Hundreds of volcanoes are active on Io."
+          }
+        },
+        {
+          "title": {"de": "Wo Juno jetzt ist", "en": "Where Juno is now"},
+          "target": "body=sc-61",
+          "text": {
+            "de": "Das ist Junos Ort in diesem Moment. Eine Runde dauert inzwischen etwa 33 Tage. Wie lange die Mission noch weitergeht, ist offen; die vorausberechnete Bahn von JPL reicht bis September 2028.",
+            "en": "This is where Juno is at this moment. A round now takes about 33 days. How long the mission will go on is open; JPL's predicted path reaches to September 2028."
+          }
+        }
+      ]
+    },
+    {
+      "id": "artemis-2",
+      "icon": "🧑‍🚀",
+      "title": {"de": "Artemis II: Menschen am Mond", "en": "Artemis II: people at the Moon"},
+      "intro": {"de": "April 2026: Vier Menschen fliegen um den Mond, zum ersten Mal seit 1972.", "en": "April 2026: four people fly around the Moon, for the first time since 1972."},
+      "stops": [
+        {
+          "title": {"de": "Eine Runde zum Testen", "en": "One round to test"},
+          "date": "2026-04-02T02:10Z", "until": "2026-04-02T23:40Z", "rate": 3, "target": "body=earth", "dist": 320000, "from": "above",
+          "text": {
+            "de": "Am 1. April 2026 starten Reid Wiseman, Victor Glover, Christina Koch und Jeremy Hansen. Zuerst drehen sie eine weite Runde um die Erde, bis in gut 70 000 km Höhe. Einen Tag lang prüfen sie, ob im Raumschiff Orion alles läuft. Von hier aus wären sie noch schnell zu Hause.",
+            "en": "On 1 April 2026 Reid Wiseman, Victor Glover, Christina Koch and Jeremy Hansen are launched. First they fly one wide round about the Earth, up to a good 70,000 km high. For a day they check that everything in the spacecraft Orion works. From here they could still be home quickly."
+          }
+        },
+        {
+          "title": {"de": "Auf zum Mond", "en": "Off to the Moon"},
+          "date": "2026-04-04T12:00Z", "until": "2026-04-06T12:00Z", "rate": 3, "target": "body=earth", "dist": 1100000, "from": "above",
+          "text": {
+            "de": "In der Nacht zum 3. April zündet das Triebwerk knapp sechs Minuten lang. Danach fliegt Orion auf einer besonderen Bahn: Der Mond selbst lenkt sie herum und schickt sie zurück zur Erde, auch ohne weiteren Schub. Das ist die sichere Rückfahrkarte, falls etwas ausfällt.",
+            "en": "In the night to 3 April the engine fires for just under six minutes. After that Orion is on a special path: the Moon itself swings it around and sends it back to the Earth, even without any more thrust. That is the safe return ticket in case something fails."
+          }
+        },
+        {
+          "title": {"de": "Hinter dem Mond", "en": "Behind the Moon"},
+          "date": "2026-04-06T20:00Z", "until": "2026-04-07T01:30Z", "rate": 2, "target": "body=sc-1024", "dist": 45000,
+          "text": {
+            "de": "6. April 2026: Etwa 6500 km über der Rückseite des Mondes verschwindet die Erde hinter dem Horizont. 40 Minuten lang gibt es keinen Funk. Gleichzeitig ist die Crew rund 407 000 km von der Erdoberfläche entfernt, weiter als je ein Mensch zuvor. Den alten Rekord hielt Apollo 13 seit 1970.",
+            "en": "6 April 2026: about 6,500 km above the far side of the Moon the Earth disappears below the horizon. For 40 minutes there is no radio. At the same time the crew is about 407,000 km from the Earth's surface, farther than anyone before. The old record had been held by Apollo 13 since 1970."
+          }
+        },
+        {
+          "title": {"de": "Finsternis nur für vier", "en": "An eclipse just for four"},
+          "date": "2026-04-07T01:29Z", "target": "body=moon", "dist": 12000, "yaw": 171.4, "pitch": 1,
+          "text": {
+            "de": "Kurz danach fliegt Orion durch den Schatten des Mondes. Fast eine Stunde lang verdeckt er die Sonne ganz: eine totale Sonnenfinsternis, die nur vier Menschen sehen. Auf der Erde dauert so etwas höchstens siebeneinhalb Minuten. So sah es von Orions Seite aus, als die Sonne hinter dem dunklen Mond wieder auftauchte.",
+            "en": "Shortly afterwards Orion flies through the Moon's shadow. For almost an hour the Moon covers the Sun completely: a total eclipse that only four people see. On the Earth such a thing lasts seven and a half minutes at most. This is how it looked from Orion's side, as the Sun came out again from behind the dark Moon."
+          }
+        },
+        {
+          "title": {"de": "Heimkehr", "en": "Coming home"},
+          "date": "2026-04-10T17:00Z", "until": "2026-04-10T23:47Z", "rate": 2, "target": "body=earth", "dist": 180000, "from": "above",
+          "text": {
+            "de": "Die Erde zieht Orion wieder an, immer schneller, zuletzt mit fast 11 Kilometern pro Sekunde. Der Hitzeschild bremst das Raumschiff in der Luft ab, dann öffnen sich die Fallschirme. In der Nacht zum 11. April (nach Weltzeit) landet die Crew im Pazifik vor Kalifornien. Gut neun Tage waren die vier unterwegs.",
+            "en": "The Earth pulls Orion back, faster and faster, in the end at almost 11 kilometres per second. The heat shield slows the spacecraft in the air, then the parachutes open. Just after midnight on 11 April (universal time) the crew lands in the Pacific off California. The four were away for a good nine days."
+          }
+        }
+      ]
     }
   ]
 }

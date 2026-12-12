@@ -105,6 +105,7 @@ export class Tours {
     if (!tour) return;
     this.tour = tour;
     this.app.stopPlay(true);
+    this.app.pathOf = this.app.system.bodies.find(b => b.craft?.mission?.tour === id) ?? null;
     this.before ??= { days: this.app.days, at: Date.now() };
     document.body.classList.remove('side-open');
     document.body.classList.add('touring');
@@ -114,6 +115,7 @@ export class Tours {
   close() {
     if (!this.tour) return;
     this.tour = null;
+    this.app.pathOf = null;
     this.end = Infinity;
     this.waiting = false;
     document.body.classList.remove('touring');

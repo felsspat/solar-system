@@ -30,7 +30,7 @@ export function targetName(t: Target): string {
 
 /** The pass of a planet a probe is in at this time (within half a day of the closest point). */
 export const flybyNow = (b: Body, days: number): Flyby | null =>
-  b.craft?.flybys?.find(f => f.path && days > f.path.from && days < f.path.to) ?? null;
+  b.craft?.flybys?.find(f => f.path && days >= f.path.from && days <= f.path.to) ?? null;
 
 export function targetPosition(t: Target, system: SolarSystem, days: number): V3 {
   if (t.type === 'body') return system.pos[t.body.index];

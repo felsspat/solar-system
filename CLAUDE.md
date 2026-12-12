@@ -118,6 +118,21 @@ pictures of the article (REST `page/media-list`).
   turn around it is assumed (the info panel says so). `src/view/models.ts`: table `CRAFT_MODELS`, loaded on the button or within 5 km.
 - `?model=1#body=sat-25544`; pictures of the ISS need `BUDGET=60000 tools/screenshot.sh …`. `tools/touch-test.sh models` tries them all.
 
+## Missions (Cassini, Juno, Artemis II)
+
+- `node scripts/build-missions.mjs` (once by hand) → `src/data/missions.json` (what they are, in the page), `public/data/missions/*.json` (paths, loaded only
+  when chosen or when the clock is within their time), `tests/missions-check.json`. Uneven samples with velocities, Hermite between them (`src/astro/missions.ts`):
+  thousands of orbits stay small. The time around the planet is a `Flyby` with `orbit`, so distance, view and line work as for passes.
+- A finished mission chosen at another time moves the clock to its `show` time (`app.onJump`, with a message). Each has a tour (`tour` = its id in
+  `tours.json`), started by the button in the info panel; `app.pathOf` draws its path during the tour also when a planet is in the middle.
+- Juno's predicted path ends in September 2028; run the script again now and then.
+
+## Places of the moons
+
+- JPL's table `sats/elem` is not for positions: its period is sidereal for some planets and anomalistic for others, Saturn's angles count from elsewhere, Uranus'
+  moons turned backwards. Until 2026-12-12 only Jupiter's were right. `scripts/fit-moons.mjs` fits angles and rates to Horizons (one request
+  per moon, 450: about an hour) → `scripts/moon-fits.json`, used by `build-data.mjs`. `tests/moons.test.ts` compares with Horizons.
+
 ## Cloud of asteroids
 
 - `node scripts/build-belt.mjs [--fresh]` → `public/data/belt.json` (13 560: main belt and Jupiter trojans with H < 13.5, without
@@ -223,7 +238,7 @@ pictures of the article (REST `page/media-list`).
 ## Guided tours
 
 - `src/data/tours.json` (texts in both languages, stops with time, target, distance, direction) and `src/tours.ts`.
-  `?tour=voyager|light|eclipses|new-horizons|comets|mars&stop=<n>`. `rate` is an index into `RATES` in `ui.ts`: inserting a speed shifts it.
+  `?tour=voyager|light|eclipses|new-horizons|comets|mars|cassini|juno|artemis-2&stop=<n>`. `rate` is an index into `RATES` in `ui.ts`: inserting a speed shifts it.
   Numbers in the texts are checked against the data in `tests/tours.test.ts`: extend it for new claims.
 
 ## Phone

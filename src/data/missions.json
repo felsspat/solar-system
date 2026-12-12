@@ -1,0 +1,105 @@
+[
+ {
+  "id": "sc-82",
+  "file": "cassini",
+  "name": "Cassini",
+  "kind": "probe",
+  "horizons": "-82",
+  "from": 2450736.9166666665,
+  "to": 2458011.9375,
+  "ended": true,
+  "show": "2004-07-01T02:48",
+  "tour": "cassini",
+  "wiki": {
+   "en": "Cassini–Huygens",
+   "de": "Cassini-Huygens"
+  },
+  "passes": [
+   {
+    "body": "venus",
+    "jd": 2450930.07361,
+    "km": 6337
+   },
+   {
+    "body": "venus",
+    "jd": 2451354.35417,
+    "km": 6690
+   },
+   {
+    "body": "earth",
+    "jd": 2451408.64583,
+    "km": 7568
+   },
+   {
+    "body": "jupiter",
+    "jd": 2451908.92083,
+    "km": 9794457
+   },
+   {
+    "body": "saturn",
+    "jd": 2453187.61111,
+    "km": 80230,
+    "arrival": true,
+    "orbit": true
+   }
+  ]
+ },
+ {
+  "id": "sc-61",
+  "file": "juno",
+  "name": "Juno",
+  "kind": "probe",
+  "horizons": "-61",
+  "from": 2455779.2291666665,
+  "to": 2462015.5,
+  "tour": "juno",
+  "wiki": {
+   "en": "Juno (spacecraft)",
+   "de": "Juno (Raumsonde)"
+  },
+  "passes": [
+   {
+    "body": "earth",
+    "jd": 2456575.30694,
+    "km": 6945
+   },
+   {
+    "body": "jupiter",
+    "jd": 2457574.61736,
+    "km": 75979,
+    "arrival": true,
+    "orbit": true
+   }
+  ]
+ },
+ {
+  "id": "sc-1024",
+  "file": "artemis-2",
+  "name": "Artemis II",
+  "kind": "crewed",
+  "horizons": "-1024",
+  "from": 2461132.5868055555,
+  "to": 2461141.492361111,
+  "ended": true,
+  "show": "2026-04-06T23:01",
+  "tour": "artemis-2",
+  "wiki": {
+   "en": "Artemis II",
+   "de": "Artemis 2"
+  },
+  "passes": [
+   {
+    "body": "earth",
+    "jd": 2461132.5868055555,
+    "km": 0,
+    "orbit": true,
+    "whole": true
+   },
+   {
+    "body": "moon",
+    "jd": 2461137.45972,
+    "km": 8282
+   }
+  ]
+ }
+]

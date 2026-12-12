@@ -1,0 +1,73 @@
+// Cassini, Juno, Artemis II: the few places kept give Horizons' path back, also between them; and the moons of the giant planets stand
+// where the probes met them.
+import fs from 'node:fs';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { type MissionFile, type MissionHead, missionBodies } from '../src/astro/missions';
+import { type V3, dot, length, sub } from '../src/astro/math';
+import { SolarSystem } from '../src/astro/system';
+import { J2000_JD, daysFromDate } from '../src/astro/time';
+import bodies from '../src/data/bodies.json';
+import heads from '../src/data/missions.json';
+import type { BodiesFile } from '../src/data/types';
+
+const read = (p: string) => JSON.parse(fs.readFileSync(new URL(p, import.meta.url), 'utf8'));
+const check = read('./missions-check.json') as Record<string, [string, number, number, number, number][]>;
+const system = new SolarSystem((bodies as BodiesFile).bodies);
+system.add(missionBodies(heads as MissionHead[], async f => read(`../public/data/missions/${f}.json`) as MissionFile));
+const at = (id: string, from: string): V3 => sub(system.pos[system.get(id)!.index], system.pos[system.get(from)!.index]);
+const day = (iso: string) => daysFromDate(Date.parse(iso));
+
+describe('missions', () => {
+  beforeAll(async () => { for (const h of heads) await system.get(h.id)!.craft!.mission!.load(); });
+
+  it('are where Horizons has them', () => {
+    let worst = 0;
+    for (const h of heads) for (const [body, jd, ...p] of check[h.id]) {
+      const craft = system.get(h.id)!.craft!, days = jd - J2000_JD;
+      const path = body === 'sun' ? craft.path! : craft.flybys!.find(f => f.body === body && f.path && f.path.from <= days && f.path.to >= days)!.path!;
+      const off = length(sub(path.at(days)!, p as V3)), r = length(p as V3);
+      if (body !== 'sun') worst = Math.max(worst, off / Math.max(1e5, r));
+      expect(off, `${h.name} at ${body}, ${jd}`).toBeLessThan(body === 'sun' ? 5000 : Math.max(15, r * 2e-4));
+    }
+    console.log('missions, largest difference as a share of the distance:', worst.toExponential(1));
+  });
+
+  it('are unknown before and after', () => {
+    for (const [id, iso] of [['sc-82', '2026-12-12T00:00Z'], ['sc-82', '1997-01-01T00:00Z'], ['sc-1024', '2026-05-01T00:00Z'], ['sc-61', '2010-01-01T00:00Z']]) {
+      system.update(day(iso));
+      expect(system.known(system.get(id)!), `${id} ${iso}`).toBe(false);
+    }
+  });
+
+  it('do not jump when the path around the planet takes over', () => {
+    for (const [id, iso] of [['sc-82', '2004-05-10T00:00Z'], ['sc-61', '2016-05-20T00:00Z'], ['sc-82', '2004-07-09T00:00Z'], ['sc-61', '2016-07-19T00:00Z']]) {
+      const places = [-0.01, 0, 0.01].map(d => { system.update(day(iso) + d); return [...at(id, 'sun')] as V3; });
+      expect(length(sub(sub(places[2], places[1]), sub(places[1], places[0]))), `${id} ${iso}`).toBeLessThan(2000);
+    }
+  });
+
+  it('show what the crew of Artemis II saw: the Earth gone for 40 minutes, then the Sun for almost an hour', () => {
+    let earth = 0, sun = 0, far = 0;
+    for (let d = day('2026-04-06T18:00Z'); d < day('2026-04-07T06:00Z'); d += 1 / 1440) {
+      system.update(d);
+      const moon = at('moon', 'sc-1024'), disc = Math.asin(1737.4 / length(moon));
+      const gap = (id: string) => { const p = at(id, 'sc-1024'); return Math.acos(dot(p, moon) / length(p) / length(moon)); };
+      if (gap('earth') < disc) earth++;
+      if (gap('sun') < disc - 0.00465) sun++;
+      far = Math.max(far, length(at('earth', 'sc-1024')));
+    }
+    expect(Math.abs(earth - 40)).toBeLessThan(4);
+    expect(sun).toBeGreaterThan(50);
+    expect(sun).toBeLessThan(60);
+    expect(Math.abs(far - 6371 - 406771)).toBeLessThan(100);
+  });
+
+  it('meet the moons they passed', () => {
+    // Titan 1174 km high on 26 Oct 2004, Enceladus 49 km on 28 Oct 2015, Ganymede 1038 km on 7 June 2021, Io 1500 km on 30 Dec 2023: our moons
+    // follow mean orbits, so a few thousand km are missing.
+    for (const [id, moon, iso, limit] of [['sc-82', 'titan', '2004-10-26T15:30Z', 12000], ['sc-82', 'enceladus', '2015-10-28T15:23Z', 6000], ['sc-61', 'ganymede', '2021-06-07T16:56Z', 8000], ['sc-61', 'io', '2023-12-30T08:36Z', 8000]] as const) {
+      system.update(day(iso));
+      expect(length(at(id, moon)), `${id} ${moon}`).toBeLessThan(limit);
+    }
+  });
+});

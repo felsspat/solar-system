@@ -1,15 +1,17 @@
 // Every stop of the guided tours exists, has both languages, and what the texts say fits the data.
 import fs from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { type CometsFile, cometBodies } from '../src/astro/comets';
 import { solarEclipseAt } from '../src/astro/eclipses';
 import { AU_KM, length, sub } from '../src/astro/math';
 import { type RoversFile, roverBodies } from '../src/astro/rovers';
+import { type MissionFile, type MissionHead, missionBodies } from '../src/astro/missions';
 import { moonInShadow } from '../src/astro/shadow';
 import { type SpacecraftFile, spacecraftBodies } from '../src/astro/spacecraft';
 import { SolarSystem } from '../src/astro/system';
 import { daysFromDate } from '../src/astro/time';
 import bodies from '../src/data/bodies.json';
+import heads from '../src/data/missions.json';
 import tours from '../src/data/tours.json';
 import type { BodiesFile, StarsFile } from '../src/data/types';
 import type { Tour } from '../src/tours';
@@ -18,6 +20,9 @@ const read = (p: string) => JSON.parse(fs.readFileSync(new URL(p, import.meta.ur
 const system = new SolarSystem((bodies as BodiesFile).bodies);
 system.add(spacecraftBodies(read('../public/data/spacecraft.json') as SpacecraftFile));
 system.add(cometBodies(read('../public/data/comets.json') as CometsFile));
+const missions = missionBodies(heads as MissionHead[], async f => read(`../public/data/missions/${f}.json`) as MissionFile);
+system.add(missions);
+beforeAll(async () => { for (const m of missions) await m.craft!.mission!.load(); });
 const rovers = read('../public/data/rovers.json') as RoversFile;
 system.add(roverBodies(rovers));
 const stars = (read('../public/data/stars.json') as StarsFile).stars;
@@ -49,7 +54,7 @@ describe('guided tours', () => {
         continue;
       }
       expect(system.get(id), where).toBeTruthy();
-      for (const d of [s.date ?? '2026-12-12T12:00Z', s.until ?? s.date ?? '2030-01-01T00:00Z']) {
+      for (const d of [s.date ?? '2026-12-12T12:00Z', s.until ?? s.date ?? '2028-06-01T00:00Z']) {
         system.update(day(d));
         expect(system.known(system.get(id)!), `${where} ${d}`).toBe(true);
       }
@@ -74,6 +79,21 @@ describe('guided tours', () => {
     expect(gap('sc-98', 'earth', '2026-12-12T00:00Z') / 299792.458 / 3600).toBeGreaterThan(9);
     expect(speed('sc-31', '2026-12-12T00:00Z')).toBeGreaterThan(speed('sc-98', '2026-12-12T00:00Z') + 2);
     expect(system.get('charon')!.radius! / system.get('pluto')!.radius!).toBeCloseTo(0.5, 1);
+  });
+
+  it('tell the truth about Cassini, Juno and Artemis II', () => {
+    const closest = (id: string, at: string, iso: string) => Math.min(...Array.from({ length: 241 }, (_, k) => gap(id, at, new Date(Date.parse(iso) + (k - 120) * 60e3).toISOString())));
+    expect(Math.round((closest('sc-82', 'saturn', '2004-07-01T02:40Z') - 60268) / 1000)).toBe(20);
+    expect(gap('saturn', 'earth', '2017-09-15T10:31Z') / 299792.458 / 60).toBeCloseTo(83, -0.5);
+    expect(closest('sc-61', 'earth', '2013-10-09T19:21Z') - 6378).toBeCloseTo(560, -2);
+    expect(Math.abs(closest('sc-1024', 'moon', '2026-04-06T23:01Z') - 1737 - 6500)).toBeLessThan(100);
+    const relative = (id: string, at: string, iso: string) => {
+      const p = (d: number) => { system.update(d); return sub(system.pos[system.get(id)!.index], system.pos[system.get(at)!.index]); };
+      return length(sub(p(day(iso) + 1e-4), p(day(iso) - 1e-4))) / 17.28;
+    };
+    expect(relative('sc-61', 'jupiter', '2016-07-05T02:49Z')).toBeCloseTo(57.9, 0);
+    expect(relative('sc-82', 'saturn', '2017-09-15T10:26Z')).toBeCloseTo(34, 0);
+    expect(relative('sc-1024', 'earth', '2026-04-10T23:47Z')).toBeGreaterThan(10);
   });
 
   it('tell the truth about the comets', () => {

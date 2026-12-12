@@ -76,6 +76,8 @@ export interface SkyStats {
 const PLAY_S = 18, REST_S = 2.5;
 /** Seconds for a flare of about two hours. */
 const FLARE_S = 26;
+/** A mission around a planet: so many days of its path back and ahead (all of it would be a ball of yarn). */
+const ORBITS_SHOWN = [150, 40];
 /** Nearer than this (km) a spacecraft is shown as its model. */
 const MODEL_NEAR = 5;
 const PLANET_IDS = ['mercury', 'venus', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune'];
@@ -540,6 +542,14 @@ export class App {
 
   /** Flies to a target; instant = jump without a flight (start-up); view: how far off to stop, and from which direction to look. */
   setFocus(t: Target, instant = false, view: { dist?: number; from?: V3 } = {}) {
+    // A mission's path is loaded only now, and one that is over is shown at a time of its own.
+    const craft = t.type === 'body' ? t.body.craft : undefined;
+    this.wanted = t;
+    if (craft?.mission && !craft.mission.ready) {
+      void craft.mission.load().then(ok => { if (ok && this.wanted === t) this.setFocus(t, instant, view); });
+      return;
+    }
+    if (craft?.mission && !this.sky && (this.days < craft.from! || this.days > craft.to!)) this.onJump(craft.mission.show ?? daysFromDate(Date.now()), t);
     const fromPos = this.flight ? [...this.origin] as V3 : this.focus;
     const flying = this.flight?.around, before = this.focus;
     if (!this.sky) {
@@ -969,6 +979,9 @@ export class App {
     }
     this.play = null;
   }
+  private wanted: Target | null = null;
+  /** Something is chosen that exists only at another time: the clock goes there. */
+  onJump: (days: number, t: Target) => void = days => { this.days = days; };
   private playFrame(dt: number) {
     const p = this.play!;
     // Someone else set the clock, its speed, or chose something else: that counts.
@@ -1114,7 +1127,6 @@ export class App {
     if (this.modelShown && this.controls.distance < MODEL_NEAR) return; // the line would run right through the model
     // The chosen probe or telescope: its whole path around the Sun, or (at Sun–Earth L1 and L2) half a year around the point.
     const b = this.focus.type === 'body' ? this.focus.body : null;
-    const path = b?.craft?.path;
     // A satellite or station: its last time around the Earth.
     const round = b && this.bodyShown(b) && this.system.known(b) ? b.craft?.revolution?.(this.days, this.system) : null;
     if (b && round) {
@@ -1122,15 +1134,24 @@ export class App {
         pos[b.parentBody!.index], this.origin, round.axes, 0.45);
       return;
     }
-    if (!b || !path || !this.bodyShown(b)) return;
+    if (b?.craft && this.bodyShown(b)) this.craftPath(b);
+    else if (this.pathOf && this.pathOf !== b && this.system.known(this.pathOf)) this.craftPath(this.pathOf);
+  }
+
+  /** Its path is drawn whatever is chosen (a guided tour about it). */
+  pathOf: Body | null = null;
+
+  private craftPath(b: Body) {
+    const { pos } = this.system, path = b.craft!.path;
     const { near, centre } = b.craft!;
     const fly = flybyNow(b, this.days);
     if (fly) {
-      const planet = this.system.get(fly.body!)!;
-      this.pathLine(b.id + '-fly', fly.path!.xyz.length / 3).update(fly.path!, fly.path!.from, fly.path!.to, this.days, pos[b.index], pos[planet.index], this.origin);
+      const planet = this.system.get(fly.body!)!, long = fly.orbit && !fly.whole;
+      this.pathLine(b.id + '-fly', fly.path!.xyz.length / 3).update(fly.path!, long ? this.days - ORBITS_SHOWN[0] : fly.path!.from, long ? this.days + ORBITS_SHOWN[1] : fly.path!.to, this.days, pos[b.index], pos[planet.index], this.origin);
       // Close up only that one: the coarse path around the Sun misses the planet.
       if (this.controls.distance < 5e7) return;
     }
+    if (!path) return;
     if (centre === 'sun') {
       const there = near && this.days >= near.from; // arrived: the way there ends where the near path starts
       this.pathLine(b.id, path.xyz.length / 3).update(path, path.from, near?.from ?? path.to, this.days, there ? null : pos[b.index], pos[this.system.get('sun')!.index], this.origin);

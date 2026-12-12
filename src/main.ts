@@ -12,6 +12,8 @@ import { type CometsFile, cometBodies } from './astro/comets';
 import { Belt, type BeltFile } from './astro/belt';
 import { lagrangeBodies } from './astro/lagrange';
 import { lang, setLang } from './i18n';
+import { type MissionFile, type MissionHead, missionBodies } from './astro/missions';
+import missions from './data/missions.json';
 import { Aurora, type AuroraFile } from './astro/aurora';
 import { installable } from './install';
 import { parseHash, Ui } from './ui';
@@ -50,11 +52,18 @@ function main() {
   const system = new SolarSystem([...(bodies as BodiesFile).bodies, ...(hypothetical.bodies as BodyData[]),
     ...lagrangeBodies((bodies as BodiesFile).bodies)]);
   const app = new App(system, document.getElementById('view')!, document.getElementById('labels') as HTMLCanvasElement);
+  system.add(missionBodies(missions as MissionHead[], f => loadJson<MissionFile>(`${import.meta.env.BASE_URL}data/missions/${f}.json`, 'mission')));
   const ui = new Ui(app);
 
   const fromHash = parseHash(app);
-  if (fromHash) app.setFocus(fromHash, true);
+  const mission = fromHash?.type === 'body' ? fromHash.body.craft?.mission : undefined;
+  if (fromHash && !mission) app.setFocus(fromHash, true);
   applyQuery(app);
+  if (mission) void mission.load().then(ok => {
+    if (!ok) return;
+    app.setFocus(fromHash!, true);
+    applyQuery(app);
+  });
   ui.renderAll();
   // The sky from a place: ?sky=lat,lon[,height]&sqm=19.5&natural=1&look=az,alt,fov
   const skyQuery = new URLSearchParams(location.search);

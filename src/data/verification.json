@@ -196,14 +196,14 @@
   {
    "body": "io",
    "check": "around",
-   "worst": 1.38,
+   "worst": 0.08,
    "unit": "°",
    "limit": 10
   },
   {
    "body": "europa",
    "check": "around",
-   "worst": 2.96,
+   "worst": 0.08,
    "unit": "°",
    "limit": 10
   },
@@ -217,7 +217,7 @@
   {
    "body": "callisto",
    "check": "around",
-   "worst": 0.16,
+   "worst": 0.09,
    "unit": "°",
    "limit": 10
   },

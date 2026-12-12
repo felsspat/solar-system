@@ -13,6 +13,8 @@ export interface SampledPath {
   to: number;
   step: number;
   xyz: number[];
+  /** Unevenly spaced ones: the day of each (step is then only the mean). */
+  times?: number[];
   /** null outside the span. */
   at: (days: number) => V3 | null;
 }

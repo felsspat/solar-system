@@ -96,6 +96,8 @@
 - Brightness of some satellites: Mike McCants, quicksat.mag, https://www.mmccants.org/programs/index.html; Tiangong: Wikipedia.
 - Space probes and Webb/Euclid/Roman: JPL Horizons, NASA/JPL Solar System Dynamics, https://ssd.jpl.nasa.gov/horizons/
   (state vectors every 2 days, Parker Solar Probe every 6 hours, Hera at Didymos every 2 hours, 2020–2035).
+- Cassini, Juno, Artemis II (`public/data/missions/`, `scripts/build-missions.mjs`): JPL Horizons.
+- Places of the moons (`scripts/fit-moons.mjs`): mean orbits of JPL's table fitted to JPL Horizons, 2000–2031.
 - Cloud of asteroids (`public/data/belt.json`, `scripts/build-belt.mjs`): JPL Small-Body Database.
 - Comets and interstellar objects (`public/data/comets.json`, `scripts/build-comets.mjs`): JPL Horizons (osculating
   elements, one set per year 1980–2070) and the JPL Small-Body Database (sizes, brightness laws). Shape of the dust tails

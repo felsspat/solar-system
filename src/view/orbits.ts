@@ -117,9 +117,25 @@ export class PathLine {
     const put = (d: number, x: number, y: number, z: number) =>
       point(cx + a[0] * x + b[0] * y + c[0] * z, cy + a[1] * x + b[1] * y + c[1] * z, cz + a[2] * x + b[2] * y + c[2] * z,
         d <= days ? oldest + (0.9 - oldest) * (1 - (days - d) / past) : 0.22);
-    const { xyz, step } = path;
-    const now = (days - path.from) / step;
-    const first = Math.ceil((from - path.from) / step), last = Math.floor((to - path.from) / step + 1e-9);
+    const { xyz, step, times } = path;
+    // Number of the sample at a time, and back; between two samples in proportion.
+    const index = (d: number) => {
+      if (!times) return (d - path.from) / step;
+      let lo = 0, hi = times.length - 1;
+      while (hi - lo > 1) {
+        const m = (lo + hi) >> 1;
+        if (times[m] <= d) lo = m;
+        else hi = m;
+      }
+      return lo + (d - times[lo]) / (times[hi] - times[lo]);
+    };
+    const time = (k: number) => {
+      if (!times) return path.from + k * step;
+      const i = Math.min(times.length - 2, Math.floor(k));
+      return times[i] + (k - i) * (times[i + 1] - times[i]);
+    };
+    const now = index(days);
+    const first = Math.ceil(index(from) - 1e-9), last = Math.floor(index(to) + 1e-9);
     let placed = !body;
     const place = () => {
       if (placed) return;
@@ -128,20 +144,24 @@ export class PathLine {
     };
     for (let k = first; k <= last; k++) {
       if (k >= now) place();
-      put(path.from + k * step, xyz[3 * k], xyz[3 * k + 1], xyz[3 * k + 2]);
+      put(time(k), xyz[3 * k], xyz[3 * k + 1], xyz[3 * k + 2]);
       if (k === last || Math.abs(k + 0.5 - now) > DENSE_SPAN) continue;
       for (let j = 1; j < DENSE; j++) {
         const t = k + j / DENSE;
         if (t >= now) place();
-        const p = path.at(path.from + t * step);
-        if (p) put(path.from + t * step, p[0], p[1], p[2]);
+        const d = time(t), p = path.at(d);
+        if (p) put(d, p[0], p[1], p[2]);
       }
     }
     if (days <= path.to) place();
     const g = this.line.geometry;
     g.setDrawRange(0, n);
-    g.attributes.position.needsUpdate = true;
-    g.attributes.color.needsUpdate = true;
+    // Only what is drawn goes to the graphics card: the buffers hold the whole path.
+    for (const [a, size] of [[g.attributes.position, 3], [g.attributes.color, 4]] as [BufferAttribute, number][]) {
+      a.clearUpdateRanges();
+      a.addUpdateRange(0, n * size);
+      a.needsUpdate = true;
+    }
     this.line.visible = n > 1;
   }
 

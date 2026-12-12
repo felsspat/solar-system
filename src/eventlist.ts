@@ -107,7 +107,7 @@ export class EventList {
     if (e.type === 'arrival') return t('event.arrival', { name: a, at: b });
     if (e.type === 'flyby') {
       const planet = e.bodies[1] && this.app.system.get(e.bodies[1]);
-      return planet ? t('event.flyby', { name: a, at: t(['earth', 'venus'].includes(planet.id) ? `event.at.${planet.id}` : 'event.at.other', { at: b }), km: fmt(heightKm(planet, e.km!)) }) : t('event.flybyAsteroid', { name: a, at: e.name!, km: fmt(e.km!) });
+      return planet ? t('event.flyby', { name: a, at: t(['earth', 'venus', 'moon'].includes(planet.id) ? `event.at.${planet.id}` : 'event.at.other', { at: b }), km: fmt(heightKm(planet, e.km!)) }) : t('event.flybyAsteroid', { name: a, at: e.name!, km: fmt(e.km!) });
     }
     if (e.type === 'conjunction') return t('event.conjunction', { a, b, deg: fmt(e.degrees!, 2) });
     if (e.type === 'elongation') return t(e.evening ? 'event.evening' : 'event.morning', { name: a, deg: fmt(e.degrees!, 2) });

@@ -10,6 +10,7 @@
 //   Didymos  – JPL Horizons, trajectory of the Hera flight project (orbit, sizes, Dimorphos' path since the DART impact)
 //   links    – Wikipedia (English article, German language link), sizes of small moons from Wikidata
 //   rotation – IAU WGCCRE 2015 (Archinal et al. 2018), hard-coded below
+import fs from 'node:fs';
 import path from 'node:path';
 import { ROOT, get, horizonsRows, horizonsUrl, num, round, slug, findArticles, wikiLink, writeJson } from './lib.mjs';
 
@@ -143,6 +144,9 @@ async function moons() {
       radius: p?.r ?? null, gm: p?.gm ?? null, orbit,
     });
   }
+  // The angles and rates that put the moons where they are (scripts/fit-moons.mjs).
+  const fits = JSON.parse(fs.readFileSync(path.join(ROOT, 'scripts/moon-fits.json'), 'utf8'));
+  for (const [code, m] of byCode) if (fits[code]) Object.assign(m.orbit, fits[code]);
   return [...byCode.values()];
 }
 

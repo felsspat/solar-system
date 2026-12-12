@@ -9,7 +9,7 @@ import type { Axes, SampledPath } from './paths';
 import type { SolarSystem } from './system';
 import { J2000_JD, dateFromDays, daysFromDate } from './time';
 
-export type CraftKind = 'station' | 'telescope' | 'earth' | 'weather' | 'probe' | 'rover' | 'helicopter';
+export type CraftKind = 'station' | 'telescope' | 'earth' | 'weather' | 'probe' | 'rover' | 'helicopter' | 'crewed';
 
 export interface CraftInfo {
   kind: CraftKind;
@@ -32,6 +32,8 @@ export interface CraftInfo {
   centre?: 'sun' | 'earth';
   /** Passes of planets, in order. */
   flybys?: Flyby[];
+  /** Its path is loaded only when needed (src/astro/missions.ts). */
+  mission?: import('./missions').Mission;
   /** On Mars: everything about the rover (src/astro/rovers.ts). */
   rover?: import('./rovers').RoverData;
 }
@@ -50,6 +52,9 @@ export interface Flyby {
   days: number;
   km: number;
   arrival?: boolean;
+  /** Not a pass: the time spent around the planet (missions); whole: so short that all of its path is drawn. */
+  orbit?: boolean;
+  whole?: boolean;
   /** The path relative to the planet, every 5 minutes, for half a day before and after. */
   path?: SampledPath;
 }

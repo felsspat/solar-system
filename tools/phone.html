@@ -189,7 +189,7 @@
     const km = x => `${x.toFixed(1)} km above the polar radius`;
     await press($('#menu'));
     await press($('#tours-open'));
-    $('#tours .tour-card:last-of-type').click();
+    [...d.querySelectorAll('#tours .tour-card')].find(b => /rover/i.test(b.textContent)).click();
     await wait(4500);
     watch();
     const stops = [];
