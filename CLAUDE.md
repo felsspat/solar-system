@@ -153,6 +153,16 @@ pictures of the article (REST `page/media-list`).
   `src/view/belt.ts` solves Kepler. Trojans swing harmonically around L4/L5 (on fixed orbits the clouds would drift apart
   within decades). Own switch `belt`.
 
+## Where Apollo landed
+
+- `src/data/apollo.json` (by hand: places of the LROC table, times, crews, `things` around) → bodies of kind `spacecraft` with `craft.apollo`, parent `moon`
+  (`apolloBodies` in `rovers.ts`; `onGround(b)` = rover or landing place: view from above, turns with the ground, flights go around).
+  `things` are labelled when nearer than 4 km. `tests/apollo.test.ts`: also that the Sun stood 4–16° high at every landing, as NASA planned.
+- `scripts/build-moon-sites.py [11 …]` (WSL, Pillow + numpy; once by hand, half an hour, cache `.cache/moon-sites`) → `public/textures/moon/apollo-<n>-<1…4>.jpg`
+  (100, 8, 2, 0.5 m) and `src/data/moon-sites.json`; functions shared with `build-mars-sites.py`. Only PDS products (public domain); the "featured" images of
+  the LROC website are copyrighted.
+- `SitePatch` shines by itself at night when seen from near (Moon and Mars): a night on the Moon lasts two weeks.
+
 ## Events
 
 - `src/astro/events.ts` (perihelia, passes and arrivals of probes, planets' meetings/oppositions, Venus) – all computed, nothing typed
@@ -244,6 +254,8 @@ pictures of the article (REST `page/media-list`).
 - `src/astro/tonight.ts` (pure, `tests/tonight.test.ts` compares with Astronomy Engine): `nightAt` takes the night that is now or the next one, a planet counts as seen when
   it is brighter than the sky model's limit there (so it depends on the user's `sqm`). `src/tonight.ts`: the window, always from the real time.
   `?tonight=1`, or `?tonight=2026-12-27` for another night (then without the ISS).
+- Is it cloudy there? `build-clouds.mjs` also writes `clouds.cover.json` (a digit per half degree, up to 58° latitude), read by `src/astro/cover.ts`;
+  only with the user's own place and a picture younger than 8 hours. Infrared sees fog and low clouds badly: "clear" is said with that warning.
 - Text in the panels on the right at least 14 px (the user found 12–13 too small, 2026-12-13); their width is `--right` in `style.css`.
 
 ## Meteor showers
@@ -362,9 +374,9 @@ Agreed with the user on 2026-12-13 ("merk dir alles davon als todo"), in this or
    little fuel) and more tours (Apollo 11, Saturn's rings, exoplanets).
 2. Done 2026-12-13, the user has not seen it yet: "Tonight in the sky", a window with the planets to be seen, the Moon, meetings, comets and the ISS.
 3. Done 2026-12-13, the user has not seen it yet: meteor showers as events, with their stream and the radiant in the sky.
-4. The Apollo landing sites on the Moon, like the rovers on Mars.
+4. Done 2026-12-13, the user has not seen it yet: the Apollo landing sites on the Moon, like the rovers on Mars.
 5. A quiz after a tour (for children and schools).
-6. Saturn costs by far the most time per frame in `tools/touch-test.sh` (54 ms against 4 ms for the Earth, on a busy computer): find out why.
+6. Done: Saturn is no problem. 6 ms per frame on 2026-12-13 (the 54 ms were a busy computer), and the user says it runs very smoothly on the phone.
 7. Lightning over Europe and Africa (EUMETSAT account, licence) and real light pollution (see "Open" above): only if the licences allow it.
 8. The user tries the phone: sky view, menus, compass, steering the ship. Only pictures and made-up touches so far.
 

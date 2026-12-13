@@ -415,6 +415,33 @@
         },
         {
           "what": {
+            "de": "Scharfe Bilder vom Boden, wo Apollo gelandet ist, bis 50 cm pro Bildpunkt (Kamera LROC des Lunar Reconnaissance Orbiter), eingefärbt nach der Mondkarte",
+            "en": "Sharp pictures of the ground where Apollo landed, up to 50 cm per pixel (camera LROC of the Lunar Reconnaissance Orbiter), coloured after the map of the Moon"
+          },
+          "by": "NASA/GSFC/Intuitive Machines (Arizona State University), PDS, USGS",
+          "license": "public-domain",
+          "url": "https://data.lroc.im-ldi.com/lroc/rdr_product_select"
+        },
+        {
+          "what": {
+            "de": "Wo die Landefähren, Messgeräte und Mondautos stehen",
+            "en": "Where the landers, instruments and lunar rovers stand"
+          },
+          "by": "Wagner et al. (2017), LROC",
+          "license": "citation",
+          "url": "https://www.lroc.asu.edu/data/support/downloads/2016_LROC_Coordinates_of_Human_Features.pdf"
+        },
+        {
+          "what": {
+            "de": "Apollo-Landungen: Zeiten, Ausstiege, Gestein, gefahrene Strecken",
+            "en": "Apollo landings: times, moonwalks, samples, distances driven"
+          },
+          "by": "NASA, Apollo by the Numbers (SP-2000-4029), NSSDC",
+          "license": "facts",
+          "url": "https://nssdc.gsfc.nasa.gov/planetary/lunar/apolloland.html"
+        },
+        {
+          "what": {
             "de": "Fahrspur und letzter Ort von Spirit und Opportunity",
             "en": "Path and last place of Spirit and Opportunity"
           },

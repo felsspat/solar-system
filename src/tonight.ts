@@ -1,5 +1,6 @@
 // The window 'Tonight in the sky': what can be seen from the user's place in the night that is coming; a click shows the sky at that moment.
 // Always from the real time, whatever the clock of the view shows.
+import { type CoverFile, coverAt } from './astro/cover';
 import type { Pass } from './astro/passes';
 import { SolarSystem } from './astro/system';
 import { type Night, type Seen, nightAt } from './astro/tonight';
@@ -83,10 +84,19 @@ export class Tonight {
         this.sky.showPass(station, pass);
       })))), 30);
     }
+    const clouds = el('div');
+    // Only with the user's own place: what the weather is like in Frankfurt helps nobody else.
+    if (this.sky.known && this.at == null) {
+      void this.cover().then(f => {
+        const c = f && coverAt(f, place.lat, place.lon, now);
+        if (c) clouds.append(row({ clear: '✅', some: '⛅', cloudy: '☁️' }[c.cover], t(`tonight.clouds.${c.cover}`), t(`tonight.clouds.${c.cover}Text`, { time: clock(c.time) })));
+      });
+    }
     const soon = this.hooks.events(night.start, night.start + 21);
     const m = night.moon;
     return { title: t('tonight.title'), kids: [
       ...head,
+      clouds,
       el('h3', {}, t('tonight.night', { day: day(night.start, 'long') })),
       row('🌇', this.light(night), night.dark ? t('tonight.dark', { from: clock(night.dark[0]), to: clock(night.dark[1]) }) : t('tonight.neverDark')),
       row(PHASES[place.lat < 0 ? (8 - m.phase) % 8 : m.phase], `${t('tonight.moon')}: ${t(`tonight.phase.${m.phase}`)}`, this.moon(night),
@@ -103,6 +113,11 @@ export class Tonight {
       ...(soon.length ? [el('h3', {}, t('tonight.soon')), ...soon] : []),
       el('p', { class: 'dim' }, t('tonight.note')),
     ] };
+  }
+
+  /** The cloud cover made with the newest cloud picture; null without it (e.g. while developing). */
+  private cover(): Promise<CoverFile | null> {
+    return fetch(`${import.meta.env.BASE_URL}data/clouds.cover.json`, { cache: 'no-cache' }).then(r => (r.ok ? r.json() : null)).catch(() => null);
   }
 
   private light(n: Night): string {

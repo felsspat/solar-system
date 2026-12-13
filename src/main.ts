@@ -1,5 +1,7 @@
-import { type RoversFile, roverBodies } from './astro/rovers';
+import { type RoversFile, apolloBodies, roverBodies } from './astro/rovers';
+import apollo from './data/apollo.json';
 import sites from './data/mars-sites.json';
+import moonSites from './data/moon-sites.json';
 import type { Site } from './view/sites';
 import { type SpacecraftFile, spacecraftBodies } from './astro/spacecraft';
 import { type Body, SolarSystem } from './astro/system';
@@ -59,6 +61,8 @@ function main() {
     if (f === 'rosetta' && !await cometsHere) return null; // its place is counted from the comet
     return loadJson<MissionFile>(`${import.meta.env.BASE_URL}data/missions/${f}.json`, 'mission');
   }));
+  system.add(apolloBodies(apollo.sites));
+  app.setSites('moon', moonSites as Site[]);
   const ui = new Ui(app);
 
   const fromHash = parseHash(app);
@@ -255,7 +259,7 @@ function main() {
       if (!data) return;
       system.add(roverBodies(data));
       app.setRoverTracks(data.rovers);
-      app.setRoverSites(sites as Site[]);
+      app.setSites('mars', sites as Site[]);
       ui.renderTree();
       const t = parseHash(app);
       if (t && t.type === 'body' && t.body.parent === 'mars' && t.body.kind === 'spacecraft') {

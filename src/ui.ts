@@ -274,10 +274,10 @@ export class Ui {
     this.craftButtons = [];
     const craft = app.system.bodies.filter(b => b.kind === 'spacecraft');
     if (craft.length) {
-      const kinds = ['station', 'telescope', 'probe', 'crewed', 'mars', 'earth', 'weather'];
+      const kinds = ['station', 'telescope', 'probe', 'crewed', 'moon', 'mars', 'earth', 'weather'];
       const kids: Node[] = [];
       for (const k of kinds) {
-        const list = craft.filter(b => (b.craft?.rover ? 'mars' : b.craft?.kind) === k);
+        const list = craft.filter(b => (b.craft?.rover ? 'mars' : b.craft?.apollo ? 'moon' : b.craft?.kind) === k);
         if (!list.length) continue;
         kids.push(el('div', { class: 'subhead' }, t(`craft.group.${k}`)), ...list.map(b => {
           const btn = body(b) as HTMLButtonElement;
@@ -578,6 +578,10 @@ export class Ui {
       return [t('lagrange.note.general', names), t(`lagrange.note.${key}`, names), t('lagrange.noteLines', names)];
     }
     if (b.kind === 'hypothetical') return [t('hypo.note'), ...(b.assumed ?? []).map(a => t(`hypo.assumed.${a}`))];
+    if (b.craft?.apollo) {
+      const s = b.craft.apollo;
+      return [t(`apollo.see.${s.mission}`), t('apollo.notePictures'), t('apollo.noteLight')];
+    }
     if (b.craft?.rover) {
       const r = b.craft.rover;
       return [t(r.source === 'mer' ? 'rover.noteMer' : r.source === 'nasa' ? (r.ended ? 'rover.noteNasaEnded' : 'rover.noteNasa') : 'rover.noteWikidata', { date: r.date ? dateText(daysFromDate(Date.parse(r.date))) : '' }),
@@ -728,12 +732,26 @@ export class Ui {
       if (b.craft) {
         const earthPos = app.system.pos[app.system.get('earth')!.index];
         const p = app.system.pos[b.index];
-        const r = b.craft.rover;
+        const r = b.craft.rover, s = b.craft.apollo;
+        if (s) {
+          const time = (iso: string) => new Date(iso).toLocaleString(lang, { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' }) + ' UTC';
+          const hours = (Date.parse(s.left) - Date.parse(s.landed)) / 3600e3;
+          rows.push([t('apollo.where'), s.where[lang]]);
+          rows.push([t('apollo.landed'), time(s.landed)]);
+          rows.push([t('apollo.left'), `${time(s.left)} (${t('apollo.after', { h: fmt(Math.round(hours)) })})`]);
+          rows.push([t('apollo.ground'), s.crew.slice(0, 2).join(', ')]);
+          rows.push([t('apollo.orbit'), s.crew[2]]);
+          rows.push([t('apollo.walks'), t(s.walks === 1 ? 'apollo.walk1' : 'apollo.walkN', { n: s.walks, h: Math.floor(s.minutes / 60), min: s.minutes % 60 })]);
+          if (s.km) rows.push([t('apollo.car'), `${fmt(s.km, 3)} km`]);
+          rows.push([t('apollo.samples'), `${fmt(s.kg, 3)} kg`]);
+          rows.push([t('rover.place'), `${fmtDeg(Math.abs(s.lat))}° ${s.lat >= 0 ? 'N' : 'S'}, ${fmtDeg(Math.abs(s.lon))}° ${s.lon >= 0 ? t('rover.east') : t('rover.west')}`]);
+          return rows;
+        }
         if (r) {
           const day = (s: string) => dateText(daysFromDate(Date.parse(s + 'T12:00:00Z')));
           rows.push([t('rover.status'), r.ended ? t(r.kind === 'helicopter' ? 'rover.lastFlight' : 'rover.ended', { date: day(r.ended) }) : t('rover.active')]);
           rows.push([t('rover.landed'), day(r.landed)]);
-          rows.push([t('rover.place'), `${fmtDeg(Math.abs(r.lat))} ${r.lat >= 0 ? 'N' : 'S'}, ${fmtDeg(Math.abs(r.lon))} ${r.lon >= 0 ? t('rover.east') : t('rover.west')}`]);
+          rows.push([t('rover.place'), `${fmtDeg(Math.abs(r.lat))}° ${r.lat >= 0 ? 'N' : 'S'}, ${fmtDeg(Math.abs(r.lon))}° ${r.lon >= 0 ? t('rover.east') : t('rover.west')}`]);
           if (r.sol != null) rows.push([t('rover.sol'), `${fmt(r.sol)} (${day(r.date!)})`]);
           if (r.flights != null) rows.push([t('rover.flights'), String(r.flights)]);
           if (r.distKm != null) rows.push([t(r.kind === 'helicopter' ? 'rover.flown' : 'rover.driven'), `${fmt(r.distKm)} km`]);

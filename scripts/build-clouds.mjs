@@ -17,7 +17,7 @@ const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const CACHE = path.join(ROOT, '.cache', 'clouds');
 const OUT = path.join(ROOT, 'public', 'data');
 const BUCKET = 'https://noaa-gmgsi-pds.s3.amazonaws.com';
-const RESULT = ['clouds.jpg', 'clouds.json', 'clouds'];
+const RESULT = ['clouds.jpg', 'clouds.json', 'clouds.cover.json', 'clouds'];
 const DAYS = 8; // for the clear sky, today included
 const W = 4096, H = 2048;
 const FADE = [58, 70]; // degrees of latitude over which the satellites' view gives way to the general cloud map
@@ -132,6 +132,22 @@ for (let d = 1; d < DAYS; d++) {
 }
 const { out, covered } = clouds(now, warmest, await generalMap(W, H), W, H);
 await jpeg(out, W, H, 80, 'clouds.jpg');
+
+// ---------- how cloudy it is where (for "Tonight in the sky"): one digit for every half degree, as far as the satellites see well ----------
+const STEPS = 2, TO = FADE[0]; // cells per degree, latitude
+const rows = [];
+for (let r = 0; r < 2 * TO * STEPS; r++) {
+  let row = '';
+  const y0 = Math.round(((90 - TO + r / STEPS) / 180) * H), y1 = Math.round(((90 - TO + (r + 1) / STEPS) / 180) * H);
+  for (let c = 0; c < 360 * STEPS; c++) {
+    const x0 = Math.round((c / (360 * STEPS)) * W), x1 = Math.round(((c + 1) / (360 * STEPS)) * W);
+    let sum = 0, n = 0;
+    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) if (now[y * W + x]) { sum += out[y * W + x]; n++; }
+    row += n ? Math.min(9, Math.floor((sum / n / 255) * 10)) : '-';
+  }
+  rows.push(row);
+}
+fs.writeFileSync(path.join(OUT, 'clouds.cover.json'), JSON.stringify({ time: new Date(when).toISOString(), to: TO, perDegree: STEPS, rows }) + '\n');
 
 // ---------- the last 24 hours, one picture an hour, in half the size: to see the clouds move ----------
 const w = W / 2, h = H / 2;

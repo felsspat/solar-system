@@ -137,6 +137,16 @@
 - Pictures in the rover panel: loaded live from the English Wikipedia article's media list (Wikimedia Commons); each
   picture links to its file page with author and licence.
 
+## Where Apollo landed (`src/data/apollo.json`, `public/textures/moon/`, `scripts/build-moon-sites.py`)
+
+- Places of landers, instruments, lunar rovers and Surveyor 3: R. V. Wagner et al. (2017), "Coordinates of anthropogenic
+  features on the Moon", Icarus 283, 92–103; table of 28 July 2016 at lroc.asu.edu.
+- Times, crews and moonwalks: R. W. Orloff, "Apollo by the Numbers", NASA SP-2000-4029; samples and distances driven: NSSDC.
+- Ground, coloured after the global map: Lunar Reconnaissance Orbiter Camera, NASA/GSFC/Intuitive Machines (until 2024
+  Arizona State University). Products of the PDS archive are in the public domain (https://lroc.im-ldi.com/about/terms).
+  - Wide angle camera, 100 m per pixel: global mosaic of June 2013, USGS copy.
+  - Narrow angle camera: mosaics NAC_ROI_APOLLO… (5 m) and orthophotos NAC_DTM_APOLLO… (50 and 60 cm).
+
 ## Software
 
 - three.js (MIT), Vite (MIT), Vitest (MIT), h5wasm (BSD-style, NIST) and sharp (Apache-2.0) for building, TypeScript (Apache-2.0).

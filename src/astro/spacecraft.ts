@@ -9,7 +9,7 @@ import type { Axes, SampledPath } from './paths';
 import type { SolarSystem } from './system';
 import { J2000_JD, dateFromDays, daysFromDate } from './time';
 
-export type CraftKind = 'station' | 'telescope' | 'earth' | 'weather' | 'probe' | 'rover' | 'helicopter' | 'crewed';
+export type CraftKind = 'station' | 'telescope' | 'earth' | 'weather' | 'probe' | 'rover' | 'helicopter' | 'crewed' | 'apollo';
 
 export interface CraftInfo {
   kind: CraftKind;
@@ -36,6 +36,8 @@ export interface CraftInfo {
   mission?: import('./missions').Mission;
   /** On Mars: everything about the rover (src/astro/rovers.ts). */
   rover?: import('./rovers').RoverData;
+  /** On the Moon: where Apollo landed (same file). */
+  apollo?: import('./rovers').ApolloSite;
 }
 
 /** Satellites are shown this many days around the day of their elements: farther off the place means nothing (and SGP4 needs long). */

@@ -17,7 +17,7 @@ import type { Compass } from '../compass';
 import { ellipse, elementsAt, pointOnEllipse, referencePlane } from '../astro/orbit';
 import { AT_LAGRANGE } from '../astro/lagrange';
 import { fromAxes, type SampledPath, turningAxes, turningPath } from '../astro/paths';
-import { type RoverData, surfacePoint } from '../astro/rovers';
+import { onGround, type RoverData, surfacePoint } from '../astro/rovers';
 import { type Place, type SkyNow, altAz, artificialFromSqm, direction, observer, skyNow } from '../astro/sky';
 import { PER_REVOLUTION, curve } from '../astro/spacecraft';
 import type { Body, Frame, SolarSystem } from '../astro/system';
@@ -118,7 +118,7 @@ interface Flight {
 /** Distance of the ground from the planet's centre: at a rover its own place, else the equator's radius. */
 const groundHeight = (look: V3, planet: Body) => {
   const r = length(look);
-  return r > planet.radiusEq! * 0.98 && r < planet.radiusEq! * 1.001 ? r : planet.radiusEq!;
+  return r > (planet.radiusEq ?? planet.radius!) * 0.98 && r < (planet.radiusEq ?? planet.radius!) * 1.001 ? r : (planet.radiusEq ?? planet.radius!);
 };
 
 export const DEFAULT_SETTINGS: Settings = { orbits: true, labels: true, moons: true, small: true, stars: true, milkyWay: true, hypothetical: true,
@@ -153,7 +153,7 @@ export class App {
   private focalPx = 1;
   private listeners: { focus: ((t: Target) => void)[] } = { focus: [] };
   private roverTracks: Line[] = [];
-  private sitePatches: SitePatch[] = [];
+  private sites: { view: BodyView; patches: SitePatch[] }[] = [];
   /** Paths of spacecraft, and those around Sun–Earth L1 and L2 in the frame that turns with the Earth. */
   private paths = new Map<string, PathLine>();
   /** 3D models asked for so far. */
@@ -603,7 +603,7 @@ export class App {
     // Something standing on a surface (a rover): look straight down on it. At a small body (Hera): look from the Sun, so
     // its angular path (in front of the asteroid's day side) is seen face on.
     const near = t.type === 'body' && t.body.craft?.near?.at(this.days);
-    if (t.type === 'body' && (t.body.craft?.rover || near) && t.body.parentBody && this.system.known(t.body)) {
+    if (t.type === 'body' && (onGround(t.body) || near) && t.body.parentBody && this.system.known(t.body)) {
       const up = near ? scale(this.system.pos[t.body.index], -1) : sub(this.system.pos[t.body.index], this.system.pos[t.body.parentBody.index]);
       const r = length(up);
       const yaw = Math.atan2(up[1], up[0]), pitch = Math.asin(up[2] / r);
@@ -695,10 +695,10 @@ export class App {
         const look = flying ? this.aroundLook : sub(from, this.system.pos[planet.index]);
         const camera = add(look, scale(start, d0));
         const end = sub(to, this.system.pos[planet.index]);
-        const way = apart(look, end) * planet.radiusEq!;
+        const way = apart(look, end) * (planet.radiusEq ?? planet.radius!);
         this.flight.hump = way > Math.max(d0, d1) ? Math.log(way / Math.max(d0, d1)) * 0.9 : 0;
         this.flight.around = { planet, start: { look, camera, ground: groundHeight(look, planet) },
-          end: t.type === 'body' && t.body.craft?.rover && !view.from ? null : this.controls.goalDirection };
+          end: t.type === 'body' && onGround(t.body) && !view.from ? null : this.controls.goalDirection };
       }
     }
     for (const f of this.listeners.focus) f(t);
@@ -712,9 +712,10 @@ export class App {
     const of = (t: Target): { planet: Body; near: boolean } | null => {
       if (t.type !== 'body' || !this.system.known(t.body)) return null;
       const b = t.body, p = b.parentBody;
-      if (b.kind === 'planet') return { planet: b, near: false };
-      if (b.kind !== 'spacecraft' || p?.kind !== 'planet') return null;
-      return length(sub(this.system.pos[b.index], this.system.pos[p.index])) < 20 * p.radiusEq! ? { planet: p, near: true } : null;
+      const big = (x: Body | null | undefined) => x?.kind === 'planet' || x?.id === 'moon'; // the Moon: between the places where Apollo landed
+      if (big(b)) return { planet: b, near: false };
+      if (b.kind !== 'spacecraft' || !p || !big(p)) return null;
+      return length(sub(this.system.pos[b.index], this.system.pos[p.index])) < 20 * (p.radiusEq ?? p.radius!) ? { planet: p, near: true } : null;
     };
     const b = of(to), a = from ? of(from) : known ? { planet: known, near: true } : null;
     return a && b && a.planet === b.planet && (a.near || b.near) ? a.planet : null;
@@ -730,7 +731,7 @@ export class App {
       return;
     }
     this.dockFrame = null;
-    const planet = this.focus.type !== 'body' ? null : this.play ? this.focus.body : this.focus.body.craft?.rover ? this.focus.body.parentBody : null;
+    const planet = this.focus.type !== 'body' ? null : this.play ? this.focus.body : onGround(this.focus.body) ? this.focus.body.parentBody : null;
     if (!planet) {
       this.ground = null;
       return;
@@ -845,7 +846,7 @@ export class App {
           for (const ball of [body, body?.parentBody]) {
             if (!ball?.radius || !this.system.known(ball)) continue;
             const look = sub(this.origin, this.system.pos[ball.index]);
-            const ground = (ball.radiusEq ?? ball.radius) * (body!.craft?.rover ? 1 : 1.02);
+            const ground = (ball.radiusEq ?? ball.radius) * (onGround(body!) ? 1 : 1.02);
             this.origin = add(this.origin, pushOut(add(look, scale(this.controls.direction, this.controls.distance)), ground));
           }
         }
@@ -868,8 +869,7 @@ export class App {
       if (earth.pixels > 25) this.askLightning();
     }
     for (const v of this.bodyViews) v.update(this.system, this.origin, this.camera, this.focalPx, sunRel);
-    const mars = this.sitePatches.length ? this.bodyViews.find(v => v.body.id === 'mars')! : null;
-    for (const p of this.sitePatches) p.update(this.camera, this.focalPx, mars!.group.visible && mars!.pixels > 200);
+    for (const { view, patches } of this.sites) for (const p of patches) p.update(this.camera, this.focalPx, view.group.visible && view.pixels > 200, sunRel);
     this.demoView?.update(this.paused ? 0 : dt, this.origin, this.camera, this.focalPx);
     this.updateModels();
     this.updateOrbits();
@@ -985,15 +985,17 @@ export class App {
     return Math.max(0, Math.min(1, (Math.log10(r) + 2.3) / 0.7));
   }
 
-  /** Sharper pictures of the ground around the rovers. They belong to the map of Mars, so no switch hides them. */
-  setRoverSites(sites: Site[]) {
-    const view = this.bodyViews.find(v => v.body.id === 'mars');
+  /** Sharper pictures of the ground around rovers and landing places. They belong to the body's map, so no switch hides them. */
+  setSites(id: string, sites: Site[]) {
+    const view = this.bodyViews.find(v => v.body.id === id);
     if (!view) return;
+    const patches: SitePatch[] = [];
+    this.sites.push({ view, patches });
     for (const s of sites) {
       s.views.forEach((v, level) => {
         const p = new SitePatch(view.body, v, level, this.renderer);
         view.spin.add(p.mesh);
-        this.sitePatches.push(p);
+        patches.push(p);
       });
     }
   }
@@ -1054,7 +1056,7 @@ export class App {
     const dark = (lat: number, lon: number) => dot(onSun(lat, lon), s) < -0.2;
     const [north, south] = [a.best(1, dark), a.best(-1, dark)], top = !north || (south && south.chance > north.chance) ? south : north;
     const [x, y, z] = onSun((top?.lat ?? 65) * 0.62, top?.lon ?? 0);
-    this.setFocus({ type: 'body', body: earth }, false, { dist: 2.5 * earth.radiusEq!, from: add(add(scale(f.x, x), scale(f.y, y)), scale(f.z, z)) });
+    this.setFocus({ type: 'body', body: earth }, false, { dist: 2.5 * (earth.radiusEq ?? earth.radius!), from: add(add(scale(f.x, x), scale(f.y, y)), scale(f.z, z)) });
   }
 
   /** Lightning of 20 minutes, a few hours old at most, and samples of the day before; null: not loaded. */
@@ -1281,6 +1283,7 @@ export class App {
   private nearest(t: Target): number {
     if (this.demoView?.nearest && t.type === 'body' && t.body.id === this.demoView.body) return this.demoView.nearest;
     const model = t.type === 'body' ? CRAFT_MODELS[t.body.id] : undefined;
+    if (t.type === 'body' && t.body.craft?.apollo) return 0.12; // the pictures show no more from nearer by
     return model ? (model.metres * 0.15) / 1000 : targetRadius(t) * 1.03;
   }
 
@@ -1388,7 +1391,9 @@ export class App {
     const chain = this.focusChain();
     const sp = { x: 0, y: 0 }, pp = { x: 0, y: 0 };
     const focusKey = targetKey(this.focus);
-    const modelPx = this.modelShown ? (CRAFT_MODELS[(this.focus as { body: Body }).body.id].metres / 2000 / this.controls.distance) * this.focalPx : 0;
+    const site = this.focus.type === 'body' && this.controls.distance < 4 ? this.focus.body.craft?.apollo : undefined;
+    // The lander in the picture of the ground: its name beside it, not on it.
+    const modelPx = site ? (0.009 / this.controls.distance) * this.focalPx : this.modelShown ? (CRAFT_MODELS[(this.focus as { body: Body }).body.id].metres / 2000 / this.controls.distance) * this.focalPx : 0;
     const pair = this.lagrangePair();
     const visited = this.focus.type === 'body' ? flybyNow(this.focus.body, this.days)?.body : undefined;
     const viewByBody = new Map(this.bodyViews.map(v => [v.body, v]));
@@ -1453,8 +1458,9 @@ export class App {
           dot: !!st.planets, disk: 0, focus: isFocus });
       }
     }
-    for (const m of this.marks) {
-      const p = add(this.system.pos[m.body.index], scale(this.system.ground(m.body, m.lat, m.lon), 1.002)), s = this.screen(p, sp);
+    const marks = site ? [...this.marks, ...site.things.map(x => ({ body: this.system.get('moon')!, lat: x.lat, lon: x.lon, text: () => x[lang()] }))] : this.marks;
+    for (const m of marks) {
+      const p = add(this.system.pos[m.body.index], scale(this.system.ground(m.body, m.lat, m.lon), site ? 1 : 1.002)), s = this.screen(p, sp);
       if (s && !hidden(s.x, s.y, this.distanceFromCamera(p), undefined, p)) items.push({ x: s.x, y: s.y, text: m.text(), color: '#ffc46b', priority: 940, dot: true, disk: 0 });
     }
     for (const l of this.demoView?.labels() ?? []) {
