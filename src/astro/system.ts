@@ -137,6 +137,12 @@ export class SolarSystem {
     return sub(p, scale(offset, 1 / total));
   }
 
+  /** A place on the ground (latitude, east longitude) from the body's middle, km. */
+  ground(b: Body, lat: number, lon: number): V3 {
+    const { x, y, z } = this.frame(b), [a, o] = [(lat * Math.PI) / 180, (lon * Math.PI) / 180], r = b.radius ?? 1;
+    return add(add(scale(x, r * Math.cos(a) * Math.cos(o)), scale(y, r * Math.cos(a) * Math.sin(o))), scale(z, r * Math.sin(a)));
+  }
+
   /** Orientation at the current time. */
   frame(b: Body): Frame {
     const d = this.days;

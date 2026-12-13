@@ -11,6 +11,7 @@ import { lang as currentLang, t } from '../i18n';
 import type { Belt } from '../astro/belt';
 import { USUAL_SATELLITE, apparentMagnitude, satelliteMagnitude } from '../astro/magnitude';
 import { cometMagnitude } from '../astro/comets';
+import { type ShowerNow, fromEye, showerOf, showersNow } from '../astro/meteors';
 import { type Look, altAzOf, turned } from '../astro/compass';
 import type { Compass } from '../compass';
 import { ellipse, elementsAt, pointOnEllipse, referencePlane } from '../astro/orbit';
@@ -30,6 +31,8 @@ import { MilkyWay } from './background';
 import { BodyView, TEXTURE_BASE, sharpNeeded } from './bodies';
 import { BeltView } from './belt';
 import { FlightView } from './flight';
+import { TripView } from './trips';
+import { type TripId, isTrip } from '../astro/trips';
 import { CometOrbit, CometTail } from './comets';
 import { LagrangeLines } from './lagrange';
 import { relative, toThree } from './convert';
@@ -40,6 +43,7 @@ import { type LabelItem, Labels } from './labels';
 import { OrbitLine, PathLine } from './orbits';
 import { type Site, SitePatch, TRACK_LIFT } from './sites';
 import { StarField } from './stars';
+import { MeteorShow, StreamView } from './meteors';
 import { type Constellation, SkyView } from './sky';
 
 export interface Settings {
@@ -163,6 +167,12 @@ export class App {
   sky: SkyState | null = null;
   skyView: SkyView | null = null;
   skyStats: SkyStats | null = null;
+  /** Showers of the moment in the sky, and whether more meteors than real ones are shown. */
+  showers: ShowerNow[] = [];
+  manyMeteors = true;
+  private meteors = new MeteorShow();
+  /** The dust of a shower around the Sun. */
+  stream: StreamView | null = null;
   private skyComputed = 0;
   private spaceFov = 50;
   /** Pixels per CSS pixel: less than the screen's when the device cannot keep up. */
@@ -244,7 +254,7 @@ export class App {
     const au = this.controls.distance / AU_KM;
     const near = Math.min(1, Math.max(0, Math.log10(au / 0.2)));
     const far = Math.min(1, (12 / au) ** 0.8);
-    this.belt?.update(this.days, this.origin, 2 * this.renderer.getPixelRatio(), this.settings.belt ? 0.5 * near * far : 0);
+    this.belt?.update(this.days, this.origin, 2 * this.renderer.getPixelRatio(), this.settings.belt && !this.stream ? 0.5 * near * far : 0);
   }
 
   private cometMagnitude(b: Body, from: V3): number | null {
@@ -265,7 +275,7 @@ export class App {
       tail.update(this.days, pos, this.origin, this.focalPx * this.renderer.getPixelRatio(), shown && near > 0, near);
       orbit.line.visible = false;
       // Unchosen: only a hint, and only when looking at the planets' region or farther.
-      const strength = body === chosen ? 0.8 : 0.12 * this.zoomFit(4 * AU_KM);
+      const strength = body === chosen || body.id === this.stream?.shower.parent ? 0.8 : 0.12 * this.zoomFit(4 * AU_KM);
       if (shown && this.settings.orbits && strength > 0.01 && this.distanceFromCamera(pos) > 5000 /* it would run through the nucleus */) orbit.update(body.comet!.conicAt(this.days), pos, this.origin, strength);
     }
   }
@@ -321,6 +331,8 @@ export class App {
   /** Stands on the Earth at a place and looks up (alt, az in degrees; fov in degrees). */
   enterSky(state: SkyState, look = { az: 180, alt: 30, fov: 70 }) {
     if (!this.sky) this.spaceFov = this.camera.fov;
+    this.hideStream();
+    this.meteors.clear();
     this.sky = state;
     this.flight = null;
     this.ground = null;
@@ -377,6 +389,7 @@ export class App {
       this.skyView.compute(s);
       this.starField?.setSky(this.skyView, s.model.k);
       this.skyStats = this.computeStats(s);
+      this.showers = showersNow(this.system, s);
       this.sunCovered = s.sun.cover.kind === 'total';
     }
     this.skyView?.orient(o);
@@ -438,6 +451,10 @@ export class App {
     this.skyView?.setVisible(true, this.settings.constellations);
     this.renderer.render(this.scene, this.camera);
     this.labels.draw(this.skyLabels(o), this.settings.labels);
+    const sv = this.skyView;
+    if (!sv) return;
+    this.meteors.update(dt, this.paused ? 0 : this.rate * 86400, this.manyMeteors, this.showers, (a, z) => sv.limitAt(a, z));
+    this.labels.paint(g => this.meteors.draw(g, p => this.screen(add(o.pos, fromEye(o, p)), { x: 0, y: 0 })));
   }
 
   private computeStats(s: SkyNow): SkyStats {
@@ -472,6 +489,12 @@ export class App {
     for (const [az, key] of COMPASS) {
       const s = this.screen(far(direction(o, 0.4, az)), { x: 0, y: 0 });
       if (s) items.push({ x: s.x, y: s.y, text: key.length === 1 ? tCompass(key) : tCompass(key), color: '#ffcf7a', priority: 900, dot: false, disk: 0 });
+    }
+    // Where the meteors of the moment come from.
+    for (const x of this.showers) {
+      if (x.rate < 1) continue;
+      const s = this.screen(far(x.dir), { x: 0, y: 0 });
+      if (s) items.push({ x: s.x, y: s.y, text: `🌠 ${x.shower[lang()]}`, color: '#ffd9a0', priority: 850, dot: true, disk: 0 });
     }
     const viewByBody = new Map(this.bodyViews.map(v => [v.body, v]));
     for (const id of ['sun', 'moon', ...PLANET_IDS]) {
@@ -548,6 +571,7 @@ export class App {
 
   /** Flies to a target; instant = jump without a flight (start-up); view: how far off to stop, and from which direction to look. */
   setFocus(t: Target, instant = false, view: { dist?: number; from?: V3 } = {}) {
+    this.hideStream();
     // A mission's path is loaded only now, and one that is over is shown at a time of its own.
     const craft = t.type === 'body' ? t.body.craft : undefined;
     this.wanted = t;
@@ -789,7 +813,7 @@ export class App {
     // A target without a place at this time (a probe outside its data): the view stays where it was.
     const place = (t: Target): V3 => {
       const p = targetPosition(t, this.system, this.days);
-      const beside = t.type === 'body' && t.body.id === 'earth' ? this.demoView?.anchor : null;
+      const beside = t.type === 'body' && t.body.id === this.demoView?.body ? this.demoView.anchor : null;
       if (beside) return add(p, beside);
       return Number.isFinite(p[0]) ? [...p] : [...this.origin];
     };
@@ -852,6 +876,7 @@ export class App {
     this.updatePaths();
     this.updateComets();
     this.updateBelt();
+    this.stream?.update(this.days, this.origin, this.renderer.getPixelRatio(), this.focalPx / this.controls.distance);
     this.updateExo();
     const camDist = this.controls.distance;
     if (this.starField) {
@@ -866,18 +891,35 @@ export class App {
   }
 
   // ---------- the flight of the tour about orbits ----------
-  private demoView: FlightView | null = null;
+  /** A tour may leave out all moons but these. */
+  onlyMoons: Set<string> | null = null;
+  /** Places named on the ground by a tour. */
+  marks: { body: Body; lat: number; lon: number; text: () => string }[] = [];
+  private demoView: FlightView | TripView | null = null;
+  /** The view the trip asked for last: near, far, at the Moon. */
+  private tripLook: string | null = null;
   private dockFrame: Frame | null = null;
-  private demoIs: { id: DemoId | 'dock'; manual: boolean } | null = null;
-  get demo(): FlightView | null {
+  private demoIs: { id: DemoId | 'dock' | TripId; manual: boolean } | null = null;
+  get demo(): FlightView | TripView | null {
     return this.demoView;
   }
   /** Shows a made-up ship around the Earth, flying by itself or (manual) by the buttons. It moves the clock itself. */
-  startDemo(id: DemoId | 'dock', manual: boolean, instant: boolean) {
+  startDemo(id: DemoId | 'dock' | TripId, manual: boolean, instant: boolean) {
     this.stopPlay(true);
     const was = this.demoView, close = id === 'dock' || !!was?.docking;
     const same = !!was && this.demoIs?.id === id;
-    const view = this.demoView = was ?? new FlightView(this.system, this.scene);
+    if (was && !!was.trip !== isTrip(id)) this.endDemo();
+    if (isTrip(id)) {
+      const view = this.demoView ??= new TripView(this.system, this.scene), { from, dist } = (view as TripView).start(id, manual), { body, name } = view.trip!.view;
+      const still = same && this.tripLook === name;
+      this.demoIs = { id, manual };
+      this.days = view.days;
+      this.paused = false;
+      this.tripLook = name;
+      if (!still) this.setFocus({ type: 'body', body: this.system.get(body)! }, instant || !was || close, { dist, from });
+      return;
+    }
+    const view = (this.demoView ??= new FlightView(this.system, this.scene)) as FlightView;
     const { from, dist } = view.start(id, manual);
     this.demoIs = { id, manual };
     this.days = view.days;
@@ -890,16 +932,21 @@ export class App {
   }
   restartDemo() {
     if (!this.demoView || !this.demoIs) return;
-    this.demoView.start(this.demoIs.id, this.demoIs.manual);
+    if (this.demoView.trip) this.startDemo(this.demoIs.id, this.demoIs.manual, false);
+    else (this.demoView as FlightView).start(this.demoIs.id as DemoId, this.demoIs.manual);
   }
   endDemo() {
     this.demoView?.dispose();
-    this.demoView = this.demoIs = this.dockFrame = null;
+    this.demoView = this.demoIs = this.dockFrame = this.tripLook = null;
   }
   private demoFrame(dt: number) {
     const f = this.demoView!;
     if (!this.paused) f.model.advance(dt);
     this.days = f.days;
+    const look = f.trip?.view;
+    if (!look || look.name === this.tripLook) return;
+    this.tripLook = look.name;
+    this.setFocus({ type: 'body', body: this.system.get(look.body)! }, false, look);
   }
 
   // ---------- helpers ----------
@@ -1039,6 +1086,28 @@ export class App {
     this.setFocus({ type: 'body', body: earth }, instant, { dist, from: add(add(scale(f.x, x), scale(f.y, y)), scale(f.z, z)) });
   }
 
+  /** The Earth in the stream of dust a shower comes from (the clock stands at that day already). */
+  showStream(code: string, instant = false) {
+    const shower = showerOf(code)!, earth = this.system.get('earth')!, now = this.days;
+    const stream = new StreamView(shower, d => {
+      this.system.update(d);
+      return this.system.pos[earth.index];
+    }, now);
+    this.system.update(now);
+    const n = cross(stream.conic.P, stream.conic.Q);
+    // From above the planets' plane, leaning to where the stream is seen from the side of its own plane.
+    this.setFocus({ type: 'body', body: earth }, instant, { dist: 3.4 * AU_KM, from: add(scale(n, n[2] < 0 ? -0.8 : 0.8), [0, 0, 1]) });
+    this.stream = stream;
+    this.scene.add(stream.points);
+  }
+
+  private hideStream() {
+    if (!this.stream) return;
+    this.scene.remove(this.stream.points);
+    this.stream.free();
+    this.stream = null;
+  }
+
   /** Goes to a flare and plays it over and over, seen from the side: it then stands at the edge of the disk. at: where to start, 0 … 1. */
   playFlare(f: Flare, at = 0, instant = false) {
     const sun = this.system.get('sun')!, before = this.play?.of === 'sun' ? this.play : { before: this.days, at: Date.now() };
@@ -1126,7 +1195,8 @@ export class App {
   }
 
   private bodyShown(b: Body): boolean {
-    if (b.kind === 'moon' && !this.settings.moons) return false;
+    if (b.kind === 'moon' && this.demoView?.trip) return b.id === 'moon' || (b.radius ?? 0) > 1000;
+    if (b.kind === 'moon' && (!this.settings.moons || (this.onlyMoons && !this.onlyMoons.has(b.id)))) return false;
     if (SMALL.has(b.kind) && !this.settings.small) return false;
     if (b.kind === 'hypothetical' && !this.settings.hypothetical) return false;
     if (b.kind === 'spacecraft' && (!this.settings.spacecraft || this.demoView)) return false;
@@ -1209,7 +1279,7 @@ export class App {
   }
   /** How near one can come. */
   private nearest(t: Target): number {
-    if (this.demoView?.docking && t.type === 'body' && t.body.id === 'earth') return 0.03;
+    if (this.demoView?.nearest && t.type === 'body' && t.body.id === this.demoView.body) return this.demoView.nearest;
     const model = t.type === 'body' ? CRAFT_MODELS[t.body.id] : undefined;
     return model ? (model.metres * 0.15) / 1000 : targetRadius(t) * 1.03;
   }
@@ -1345,7 +1415,7 @@ export class App {
       disks.some(k => k.body !== self && k.d < dist &&
         (p && k.r > 200 ? behindSphere(k, p) : Math.hypot(k.x - x, k.y - y) < k.r));
     for (const b of this.system.bodies) {
-      if (!this.system.known(b) || (this.demoView && b.id === 'earth')) continue;
+      if (!this.system.known(b) || (this.demoView && !this.demoView.trip && b.id === 'earth')) continue;
       if (!this.bodyShown(b) && !chain.has(b)) continue;
       const s = this.screen(this.system.pos[b.index], sp);
       if (!s) continue;
@@ -1382,6 +1452,10 @@ export class App {
           priority: isFocus ? 1000 : (st.planets ? 120 : 60) - (st.absmag ?? 10), target: { type: 'star', star: st },
           dot: !!st.planets, disk: 0, focus: isFocus });
       }
+    }
+    for (const m of this.marks) {
+      const p = add(this.system.pos[m.body.index], scale(this.system.ground(m.body, m.lat, m.lon), 1.002)), s = this.screen(p, sp);
+      if (s && !hidden(s.x, s.y, this.distanceFromCamera(p), undefined, p)) items.push({ x: s.x, y: s.y, text: m.text(), color: '#ffc46b', priority: 940, dot: true, disk: 0 });
     }
     for (const l of this.demoView?.labels() ?? []) {
       const s = this.screen(l.p, sp);

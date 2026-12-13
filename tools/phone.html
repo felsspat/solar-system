@@ -181,7 +181,8 @@
     {
       await press($('#menu'));
       await press($('#tours-open'));
-      [...d.querySelectorAll('#tours .tour-card')].pop().click();
+      const school = n => [...d.querySelectorAll('#tours .tour-card')].filter(c => /Flugschule|Flight school/.test(c.textContent))[n].click();
+      school(0);
       await wait(1500);
       d.querySelectorAll('#tour .dot')[9].click();
       await wait(1500);
@@ -204,6 +205,18 @@
       for (let k = 0; k < 140 && !dock.ended; k++) await wait(500);
       const c = app.camera.position;
       say('the show docks', dock.ended === 'docked' && Math.hypot(c.x, c.y, c.z) < 1, `${dock.ended} after ${dock.t.toFixed(0)} s, ${dock.gap.toFixed(1)} m, at ${app.days.toFixed(3)} paused ${app.paused}, camera ${(Math.hypot(c.x, c.y, c.z) * 1000).toFixed(0)} m off`);
+      await press($('#tour .close'));
+      await press($('#menu'));
+      await press($('#tours-open'));
+      school(1);
+      await wait(1500);
+      d.querySelectorAll('#tour .dot')[5].click();
+      await wait(1500);
+      const moon = app.demo.trip;
+      say('thrust on the way to the Moon', await hold('forward', 1500) && moon.used > 0.05, `${(moon.used * 1000).toFixed(0)} m/s`);
+      d.querySelectorAll('.looks .mode')[2].click();
+      await wait(3500);
+      say('the view goes to the Moon', app.focus.body?.id === 'moon' && moon.view.name === 'moon');
       await press($('#tour .close'));
       say('the ship is gone, time is back', !app.demo && Math.abs(app.days - (Date.now() - Date.UTC(2000, 0, 1, 12)) / 864e5) < 0.1);
       await wait(500);

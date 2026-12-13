@@ -11,8 +11,8 @@
           "title": { "de": "Aufbruch", "en": "Departure" },
           "date": "1977-09-08T00:00Z", "target": "body=sc-31", "dist": 1.6e9, "from": "above",
           "text": {
-            "de": "Im Spätsommer 1977 starten zwei baugleiche Sonden: Voyager 2 am 20. August, Voyager 1 am 5. September. Voyager 1 nimmt den schnelleren Weg und überholt ihre Schwester bald. Der Zeitpunkt ist kein Zufall: Jupiter, Saturn, Uranus und Neptun stehen gerade so, dass jeder Planet die Sonde zum nächsten weiterlenken kann. Das kommt nur etwa alle 176 Jahre vor.",
-            "en": "In late summer 1977 two identical probes set off: Voyager 2 on 20 August, Voyager 1 on 5 September. Voyager 1 takes the faster route and soon overtakes its sister. The date is no accident: Jupiter, Saturn, Uranus and Neptune are placed so that each planet can bend the probe's path on to the next. That happens only about every 176 years."
+            "de": "Im Spätsommer 1977 starten zwei baugleiche Sonden: Voyager 2 am 20. August, Voyager 1 am 5. September. Voyager 1 nimmt den schnelleren Weg und überholt ihre Schwester bald. Der Zeitpunkt ist kein Zufall: Jupiter, Saturn, Uranus und Neptun stehen gerade so, dass jeder Planet die Sonde zum nächsten weiterlenken kann. Das kommt nur etwa alle 176 Jahre vor. Im Kino läuft in diesem Sommer übrigens der allererste „Star Wars“-Film: Er kam in den USA am 25. Mai 1977 heraus, keine drei Monate vor dem ersten Start.",
+            "en": "In late summer 1977 two identical probes set off: Voyager 2 on 20 August, Voyager 1 on 5 September. Voyager 1 takes the faster route and soon overtakes its sister. The date is no accident: Jupiter, Saturn, Uranus and Neptune are placed so that each planet can bend the probe's path on to the next. That happens only about every 176 years. In the cinemas, by the way, the very first “Star Wars” film is running that summer: it came out in the USA on 25 May 1977, less than three months before the first launch."
           }
         },
         {
@@ -851,6 +851,336 @@
             {"name": {"de": "Oberth-Effekt", "en": "Oberth effect"},
              "text": {"de": "Derselbe Schub bringt mehr Energie, wenn das Schiff schnell ist. Für weite Reisen zündet man deshalb tief unten, an der Periapsis.", "en": "The same burn brings more energy when the ship is fast. For long journeys one therefore fires low down, at periapsis."}}
           ]
+        }
+      ]
+    },
+    {
+      "id": "orbits-2",
+      "icon": "🌔",
+      "title": {"de": "Flugschule 2: Zum Mond und weiter", "en": "Flight school 2: to the Moon and beyond"},
+      "intro": {"de": "Warum Raketen sich zur Seite neigen, wie man den Mond trifft, dort bremst und an Jupiter Schwung holt. Am Ende fliegst du selbst zum Mond.", "en": "Why rockets tilt sideways, how to hit the Moon and brake there, and how to gather speed at Jupiter. In the end you fly to the Moon yourself."},
+      "stops": [
+        {
+          "title": {"de": "Starten: nicht hoch, sondern schnell", "en": "Launching: not high, but fast"},
+          "demo": "launch",
+          "text": {
+            "de": "Die erste Rakete fliegt senkrecht nach oben. Sie kommt fast 300 Kilometer hoch, also längst in den Weltraum, und fällt trotzdem zurück. Die zweite neigt sich nach und nach zur Seite. Erst mit 7,8 Kilometern pro Sekunde quer zum Boden fällt sie um die Erde herum statt auf sie. Samt Schwerkraft und Luft kostet das über 9 Kilometer pro Sekunde, dreimal so viel wie danach der Weg zum Mond.",
+            "en": "The first rocket flies straight up. It gets almost 300 kilometres high, well into space, and falls back all the same. The second tilts sideways little by little. Only at 7.8 kilometres per second along the ground does it fall around the Earth instead of onto it. With gravity and air this costs more than 9 kilometres per second, three times as much as the way to the Moon afterwards."
+          },
+          "terms": [
+            {"name": {"de": "Gravity Turn", "en": "Gravity turn"},
+             "text": {"de": "Die Rakete neigt sich nach dem Start ein wenig und lässt die Schwerkraft ihren Weg immer weiter zur Seite biegen.", "en": "After lift-off the rocket tilts a little and lets gravity bend its path further and further sideways."}},
+            {"name": {"de": "Suborbital", "en": "Suborbital"},
+             "text": {"de": "Hoch genug für den Weltraum, aber zu langsam für eine Umlaufbahn: Es geht wieder hinunter.", "en": "High enough for space but too slow for an orbit: it comes down again."}},
+            {"name": {"de": "Gravitationsverlust", "en": "Gravity loss"},
+             "text": {"de": "Schub, der nur dazu dient, nicht herunterzufallen. Deshalb soll ein Start nicht trödeln.", "en": "Thrust that only keeps the rocket from falling. That is why a launch should not dawdle."}},
+            {"name": {"de": "Stufe", "en": "Stage"},
+             "text": {"de": "Ein Teil der Rakete mit eigenem Triebwerk und Tank. Ist er leer, wird er abgeworfen. Das zeigen wir hier nicht.", "en": "A part of the rocket with its own engine and tank. Once empty it is dropped. We do not show that here."}}
+          ]
+        },
+        {
+          "title": {"de": "Zum Mond: zielen, wo er sein wird", "en": "To the Moon: aim where it will be"},
+          "demo": "moon",
+          "text": {
+            "de": "Aus der niedrigen Umlaufbahn reicht ein einziger Schub nach vorn, 3,2 Kilometer pro Sekunde. Er hebt die andere Seite der Bahn bis zum Mond. Gut drei Tage ist das Schiff unterwegs, meist ohne Triebwerk, und wird dabei immer langsamer. Der Mond wandert in dieser Zeit rund 40 Grad weiter. Das Schiff zielt deshalb auf eine leere Stelle, und der Mond kommt gerade rechtzeitig dort an.",
+            "en": "From the low orbit a single burn forwards is enough, 3.2 kilometres per second. It lifts the other side of the orbit up to the Moon. The ship travels for a good three days, mostly with its engine off, getting slower and slower. Meanwhile the Moon moves on by about 40 degrees. So the ship aims at an empty place, and the Moon arrives there just in time."
+          },
+          "terms": [
+            {"name": {"de": "TLI", "en": "TLI"},
+             "text": {"de": "Trans-Lunar Injection: der Schub, der ein Schiff aus der Erdumlaufbahn auf den Weg zum Mond bringt.", "en": "Trans-lunar injection: the burn that sends a ship from Earth orbit on its way to the Moon."}},
+            {"name": {"de": "Parkbahn", "en": "Parking orbit"},
+             "text": {"de": "Die niedrige Kreisbahn, auf der man wartet, bis die richtige Stelle für den Schub kommt.", "en": "The low circle on which one waits until the right place for the burn comes round."}},
+            {"name": {"de": "Startfenster", "en": "Launch window"},
+             "text": {"de": "Die Zeit, in der das Ziel passend steht. Zum Mond passt es in der Parkbahn einmal pro Runde, zum Mars nur alle 26 Monate.", "en": "The time when the target stands right. For the Moon it fits once per round in the parking orbit, for Mars only every 26 months."}}
+          ]
+        },
+        {
+          "title": {"de": "Ohne Bremsen: einmal herum und heim", "en": "Without braking: once around and home"},
+          "demo": "pass",
+          "text": {
+            "de": "Was passiert am Mond, wenn man nichts tut? Das Schiff ist zu schnell, um zu bleiben. Der Mond biegt seine Bahn nur herum, knapp 500 Kilometer über dem Boden. Trifft man ihn genau richtig, führt der Weg von allein zur Erde zurück. So waren die ersten Apollo-Flüge geplant, und so flog im April 2026 auch die Crew von Artemis II.",
+            "en": "What happens at the Moon if you do nothing? The ship is too fast to stay. The Moon merely bends its path around, just under 500 kilometres above the ground. If you aim exactly right, the way leads back to the Earth by itself. The first Apollo flights were planned like this, and in April 2026 the crew of Artemis II flew this way too."
+          },
+          "terms": [
+            {"name": {"de": "Freie Rückkehrbahn", "en": "Free-return trajectory"},
+             "text": {"de": "Eine Bahn um den Mond, die ohne weiteren Schub zur Erde zurückführt. Fällt das Triebwerk aus, kommt die Crew trotzdem heim.", "en": "A path around the Moon that leads back to the Earth without another burn. If the engine fails, the crew still comes home."}},
+            {"name": {"de": "Einflusssphäre", "en": "Sphere of influence"},
+             "text": {"de": "Der Bereich, in dem der Mond das Schiff stärker lenkt als die Erde, rund 66 000 Kilometer um ihn herum.", "en": "The region where the Moon steers the ship more than the Earth does, about 66,000 kilometres around it."}}
+          ]
+        },
+        {
+          "title": {"de": "Bremsen, um zu bleiben", "en": "Braking to stay"},
+          "demo": "brake",
+          "text": {
+            "de": "Wer bleiben will, muss bremsen, und zwar am tiefsten Punkt. Knapp 900 Meter pro Sekunde machen aus dem Vorbeiflug eine Umlaufbahn. Eine Runde dauert hier gut zweieinhalb Stunden. Bei Apollo lag diese Stelle hinter dem Mond. Dort hatte niemand Funkkontakt, und die Erde musste warten, ob das Triebwerk gezündet hatte.",
+            "en": "If you want to stay you must brake, and at the lowest point. Just under 900 metres per second turn the pass into an orbit. One round takes a good two and a half hours here. For Apollo this place lay behind the Moon. Nobody had radio contact there, and the Earth had to wait to learn whether the engine had fired."
+          },
+          "terms": [
+            {"name": {"de": "LOI", "en": "LOI"},
+             "text": {"de": "Lunar Orbit Insertion: der Bremsschub in eine Umlaufbahn um den Mond.", "en": "Lunar orbit insertion: the braking burn into an orbit around the Moon."}},
+            {"name": {"de": "Hyperbel", "en": "Hyperbola"},
+             "text": {"de": "Die offene Bahn eines Schiffs, das zu schnell ist, um zu bleiben. Durch Bremsen wird daraus eine Ellipse.", "en": "The open path of a ship that is too fast to stay. Braking turns it into an ellipse."}},
+            {"name": {"de": "Periselen", "en": "Perilune"},
+             "text": {"de": "Der tiefste Punkt einer Bahn um den Mond, also seine Periapsis.", "en": "The lowest point of an orbit around the Moon, its periapsis."}}
+          ]
+        },
+        {
+          "title": {"de": "Schwung holen ohne Treibstoff", "en": "Gathering speed without fuel"},
+          "demo": "swing",
+          "text": {
+            "de": "Wie kamen die Voyager-Sonden so weit? Sie ließen sich ziehen. Fliegt ein Schiff hinter Jupiter vorbei, nimmt der Planet es auf seinem Weg um die Sonne ein Stück mit. Zu Jupiter ist das Schiff danach so schnell wie davor, zur Sonne aber viel schneller: hier rund 26 statt 14 Kilometer pro Sekunde. Vor Jupiter vorbei bremst es. Dafür wird Jupiter langsamer, aber unmessbar wenig.",
+            "en": "How did the Voyager probes get so far? They let themselves be pulled. When a ship passes behind Jupiter, the planet takes it along on its way around the Sun. Compared with Jupiter the ship is afterwards as fast as before, but compared with the Sun much faster: here about 26 instead of 14 kilometres per second. Passing in front of Jupiter slows it down. In return Jupiter gets slower, but immeasurably little."
+          },
+          "terms": [
+            {"name": {"de": "Swing-by", "en": "Gravity assist"},
+             "text": {"de": "Ein naher Vorbeiflug, der die Bahn biegt und das Tempo gegenüber der Sonne ändert. Auch Gravity Assist oder Slingshot genannt.", "en": "A close pass that bends the path and changes the speed around the Sun. Also called swing-by or slingshot."}},
+            {"name": {"de": "Bezugssystem", "en": "Frame of reference"},
+             "text": {"de": "Tempo gilt immer gegenüber etwas. Der orange Pfeil zeigt es gegenüber der Sonne, die Linie den Weg gegenüber Jupiter.", "en": "Speed is always measured against something. The orange arrow shows it against the Sun, the line shows the path as seen from Jupiter."}}
+          ]
+        },
+        {
+          "title": {"de": "Jetzt du: flieg zum Mond!", "en": "Your turn: fly to the Moon!"},
+          "demo": "moon", "fly": true,
+          "text": {
+            "de": "Deine Aufgabe: eine Umlaufbahn um den Mond, mindestens 10 Kilometer hoch. Warte auf die blaue Marke und halte dann Vorwärts, bis die Linie beim Mond ankommt. Korrigiere unterwegs mit kurzem Tippen; je früher, desto billiger. Am tiefsten Punkt über dem Mond bremst du. Wer unter 3950 Metern pro Sekunde bleibt, bekommt drei Sterne. Im Tank sind 5000.",
+            "en": "Your task: an orbit around the Moon, at least 10 kilometres high. Wait for the blue mark, then hold Forwards until the line arrives at the Moon. Correct on the way with short taps; the earlier, the cheaper. At the lowest point above the Moon you brake. If you stay below 3,950 metres per second you get three stars. There are 5,000 in the tank."
+          },
+          "terms": [
+            {"name": {"de": "Kurskorrektur", "en": "Course correction"},
+             "text": {"de": "Ein kleiner Schub unterwegs. Früh reicht oft ein Meter pro Sekunde, kurz vor dem Mond braucht es ein Vielfaches.", "en": "A small burn on the way. Early on a metre per second is often enough, shortly before the Moon it takes many times more."}}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "apollo-11",
+      "icon": "👣",
+      "title": {"de": "Apollo 11: der erste Schritt", "en": "Apollo 11: the first step"},
+      "intro": {"de": "Acht Tage im Juli 1969: vom Start über die Landung im Meer der Ruhe bis nach Hause.", "en": "Eight days in July 1969: from the launch to the landing in the Sea of Tranquility and home again."},
+      "stops": [
+        {
+          "title": {"de": "Drei Menschen auf 3000 Tonnen", "en": "Three people on 3,000 tonnes"},
+          "date": "1969-07-16T13:32Z", "target": "body=earth", "dist": 17000, "over": [20, -72], "marks": [{"body": "earth", "lat": 28.608, "lon": -80.604, "name": {"de": "Start der Saturn V", "en": "Saturn V launch"}}],
+          "text": {
+            "de": "16. Juli 1969, 9:32 Uhr in Florida: Neil Armstrong, Buzz Aldrin und Michael Collins starten mit einer Saturn V, 110 Meter hoch und fast 3000 Tonnen schwer. Das meiste davon ist Treibstoff. Zwölf Minuten später sind sie in der Umlaufbahn.",
+            "en": "16 July 1969, 9:32 in the morning in Florida: Neil Armstrong, Buzz Aldrin and Michael Collins launch on a Saturn V, 110 metres tall and almost 3,000 tonnes heavy. Most of that is fuel. Twelve minutes later they are in orbit."
+          }
+        },
+        {
+          "title": {"de": "Drei Tage Stille", "en": "Three days of silence"},
+          "date": "1969-07-16T17:00Z", "until": "1969-07-19T17:00Z", "rate": 3, "target": "body=earth", "dist": 900000, "from": "above",
+          "text": {
+            "de": "Nach anderthalb Runden um die Erde zündet die dritte Stufe noch einmal, und es geht zum Mond. Die Linie ist die echte Bahn dieser Raketenstufe, aus Messdaten von damals nachgerechnet. Das Raumschiff löste sich kurz danach von ihr und flog auf fast demselben Weg voraus. Von ihm selbst gibt es in unseren Daten keine Bahn.",
+            "en": "After one and a half rounds of the Earth the third stage fires once more, and off they go to the Moon. The line is the real path of this rocket stage, reconstructed from tracking data of the time. The spacecraft separated from it soon after and flew ahead on almost the same way. For the spacecraft itself our data have no path."
+          }
+        },
+        {
+          "title": {"de": "Hinter dem Mond", "en": "Behind the Moon"},
+          "date": "1969-07-19T17:22Z", "target": "body=moon", "dist": 9000, "from": "antiearth",
+          "text": {
+            "de": "Am 19. Juli um 17:22 Uhr Weltzeit bremst Apollo 11 sechs Minuten lang, um beim Mond zu bleiben. Das geschieht über der Rückseite, die du hier siehst, ohne Funkkontakt. In Houston können sie nur auf die Uhr schauen. Kommt das Schiff pünktlich wieder hervor, hat es geklappt.",
+            "en": "On 19 July at 17:22 universal time Apollo 11 brakes for six minutes in order to stay at the Moon. This happens above the far side, which you see here, without radio contact. In Houston they can only watch the clock. If the ship comes round on time, it has worked."
+          }
+        },
+        {
+          "title": {"de": "Der Adler ist gelandet", "en": "The Eagle has landed"},
+          "date": "1969-07-20T20:17:40Z", "target": "body=moon", "dist": 6500, "over": [-6, 36], "marks": [{"body": "moon", "lat": 0.674, "lon": 23.473, "name": {"de": "Landeplatz von Apollo 11", "en": "Apollo 11 landing site"}}],
+          "text": {
+            "de": "Am 20. Juli fliegen Armstrong und Aldrin mit der Landefähre Eagle hinunter, Collins bleibt in der Umlaufbahn. Der Autopilot steuert auf einen Krater voller Felsen zu. Armstrong übernimmt und fliegt weiter, der Treibstoff reicht am Ende nur noch für weniger als eine Minute. Um 20:17 Uhr Weltzeit stehen sie im Meer der Ruhe. Dort ist gerade Morgen, deshalb sind die Schatten lang.",
+            "en": "On 20 July Armstrong and Aldrin fly down in the lunar module Eagle, Collins stays in orbit. The autopilot is heading for a crater full of boulders. Armstrong takes over and flies on; in the end there is fuel for less than a minute. At 20:17 universal time they stand in the Sea of Tranquility. It is morning there, so the shadows are long."
+          }
+        },
+        {
+          "title": {"de": "Ein kleiner Schritt", "en": "One small step"},
+          "date": "1969-07-21T02:56Z", "target": "body=earth", "dist": 24000, "from": "moon", "marks": [{"body": "earth", "lat": 35.426, "lon": -116.89, "name": {"de": "Goldstone", "en": "Goldstone"}}, {"body": "earth", "lat": -35.584, "lon": 148.977, "name": {"de": "Honeysuckle Creek", "en": "Honeysuckle Creek"}}],
+          "text": {
+            "de": "So stand die Erde am Himmel über der Landefähre, als Armstrong am 21. Juli um 2:56 Uhr Weltzeit den Mond betrat. Nur von dieser Hälfte der Erde aus war der Mond zu sehen. Darum fingen Antennen in Kalifornien und Australien die Fernsehbilder auf. Rund eine halbe Milliarde Menschen schaute zu. Gut zweieinhalb Stunden dauerte der Spaziergang, 21,5 Kilogramm Gestein kamen mit.",
+            "en": "This is how the Earth stood in the sky above the lander when Armstrong set foot on the Moon on 21 July at 2:56 universal time. Only from this half of the Earth could the Moon be seen. That is why antennas in California and Australia received the television pictures. About half a billion people watched. The walk lasted a good two and a half hours, and 21.5 kilograms of rock came along."
+          }
+        },
+        {
+          "title": {"de": "Nach Hause", "en": "Coming home"},
+          "date": "1969-07-24T16:50Z", "target": "body=earth", "dist": 17000, "over": [8, -155], "marks": [{"body": "earth", "lat": 13.3, "lon": -169.15, "name": {"de": "Landung im Pazifik", "en": "Splashdown in the Pacific"}}],
+          "text": {
+            "de": "21 Stunden und 36 Minuten stehen sie auf dem Mond. Dann startet die obere Hälfte der Fähre und trifft Collins in der Umlaufbahn, mit denselben Manövern wie in unserer Flugschule. Am 24. Juli landet die Kapsel im Pazifik, kurz vor Sonnenaufgang. Danach müssen die drei in Quarantäne, falls es auf dem Mond doch Keime gibt.",
+            "en": "For 21 hours and 36 minutes they stand on the Moon. Then the upper half of the lander takes off and meets Collins in orbit, with the same manoeuvres as in our flight school. On 24 July the capsule lands in the Pacific, shortly before sunrise. Afterwards the three have to go into quarantine, in case there are germs on the Moon after all."
+          }
+        },
+        {
+          "title": {"de": "Und die Raketenstufe?", "en": "And the rocket stage?"},
+          "date": "1969-07-19T14:00Z", "until": "1969-07-22T12:00Z", "rate": 3, "target": "body=moon", "dist": 90000, "from": "above",
+          "text": {
+            "de": "Die leere dritte Stufe zog knapp drei Stunden nach dem Bremsmanöver der Crew am Mond vorbei, gut 3300 Kilometer über dem Boden. Er gab ihr so viel Schwung mit, dass sie die Erde verließ. Seitdem kreist sie um die Sonne, eine Runde in 338 Tagen. Wo genau sie heute ist, weiß niemand.",
+            "en": "The empty third stage passed the Moon just under three hours after the crew's braking burn, a good 3,300 kilometres above the ground. The Moon gave it so much speed that it left the Earth. Ever since it has been circling the Sun, one round in 338 days. Nobody knows exactly where it is today."
+          }
+        },
+        {
+          "title": {"de": "Sechs Landungen, zwölf Menschen", "en": "Six landings, twelve people"},
+          "date": "2026-12-23T22:00Z", "target": "body=moon", "dist": 7000, "from": "earth", "marks": [{"body": "moon", "lat": 0.674, "lon": 23.473, "name": {"de": "11", "en": "11"}}, {"body": "moon", "lat": -3.012, "lon": -23.422, "name": {"de": "12", "en": "12"}}, {"body": "moon", "lat": -3.645, "lon": -17.471, "name": {"de": "14", "en": "14"}}, {"body": "moon", "lat": 26.132, "lon": 3.634, "name": {"de": "15", "en": "15"}}, {"body": "moon", "lat": -8.973, "lon": 15.5, "name": {"de": "16", "en": "16"}}, {"body": "moon", "lat": 20.191, "lon": 30.772, "name": {"de": "17", "en": "17"}}],
+          "text": {
+            "de": "Bis Dezember 1972 landeten sechs Apollo-Missionen, alle auf der Seite, die wir von der Erde aus sehen. Die Zahlen zeigen, welche wo. Zwölf Menschen gingen auf dem Mond, insgesamt brachten sie 382 Kilogramm Gestein mit. Apollo 13 musste nach einer Explosion umkehren und kam auf einer Rückkehrbahn um den Mond heil nach Hause. Seitdem war niemand mehr dort unten.",
+            "en": "By December 1972 six Apollo missions had landed, all on the side we see from the Earth. The numbers show which one where. Twelve people walked on the Moon and brought back 382 kilograms of rock in all. Apollo 13 had to turn back after an explosion and came home safely on a return path around the Moon. Nobody has been down there since."
+          }
+        }
+      ]
+    },
+    {
+      "id": "rings",
+      "icon": "💍",
+      "title": {"de": "Saturns Ringe", "en": "Saturn's rings"},
+      "intro": {"de": "Riesig, hauchdünn und voller Lücken, in denen Monde wohnen.", "en": "Huge, wafer-thin and full of gaps where moons live."},
+      "stops": [
+        {
+          "title": {"de": "Milliarden kleiner Monde", "en": "Billions of little moons"},
+          "date": "2017-05-24T12:00Z", "target": "body=saturn", "dist": 520000, "yaw": 35, "pitch": 32, "moons": ["mimas", "enceladus"],
+          "text": {
+            "de": "Saturns Ringe sind keine Scheibe. Sie bestehen aus unzähligen Brocken, fast nur Wassereis, vom Staubkorn bis zur Größe eines Hauses. Jeder kreist für sich um den Planeten, wie ein winziger Mond. Die hellen Hauptringe sind 270 000 Kilometer breit, gut zwei Drittel des Weges von der Erde zum Mond.",
+            "en": "Saturn's rings are not a disk. They consist of countless chunks, almost pure water ice, from grains of dust to the size of a house. Each circles the planet on its own like a tiny moon. The bright main rings are 270,000 kilometres across, a good two thirds of the way from the Earth to the Moon."
+          }
+        },
+        {
+          "title": {"de": "Dünner als Papier", "en": "Thinner than paper"},
+          "date": "2025-03-23T16:00Z", "target": "body=saturn", "dist": 420000, "from": "earth", "moons": [],
+          "text": {
+            "de": "Alle 13 bis 16 Jahre blicken wir von der Erde genau auf die Kante der Ringe, zuletzt im März 2025. Dann verschwinden sie fast, denn sie sind meist nur etwa zehn Meter dick. Ein Blatt Papier mit denselben Proportionen wäre gut zweieinhalb Kilometer breit. Als Galilei das 1612 sah, fragte er sich, ob Saturn seine Kinder verschlungen habe.",
+            "en": "Every 13 to 16 years we look from the Earth exactly at the edge of the rings, most recently in March 2025. Then they almost vanish, because they are mostly only about ten metres thick. A sheet of paper with the same proportions would be a good two and a half kilometres wide. When Galileo saw this in 1612 he wondered whether Saturn had devoured his children."
+          }
+        },
+        {
+          "title": {"de": "Mimas räumt auf", "en": "Mimas sweeps up"},
+          "date": "2017-05-24T12:00Z", "until": "2017-05-26T12:00Z", "rate": 3, "target": "body=saturn", "dist": 620000, "yaw": 20, "pitch": 62, "moons": ["mimas"],
+          "text": {
+            "de": "Die breite dunkle Lücke heißt Cassini-Teilung, fast 5000 Kilometer breit. Schuld ist der Mond Mimas, der viel weiter draußen kreist. Ein Brocken am inneren Rand der Lücke läuft zweimal um Saturn, während Mimas eine Runde schafft. So zieht Mimas immer an derselben Stelle an ihm, wie beim Anschubsen einer Schaukel, bis er seine Bahn verlässt.",
+            "en": "The wide dark gap is called the Cassini Division, almost 5,000 kilometres wide. The moon Mimas, circling much farther out, is to blame. A chunk at the inner edge of the gap goes round Saturn twice while Mimas manages one round. So Mimas always pulls at it in the same place, like pushing a swing, until it leaves its orbit."
+          },
+          "terms": [
+            {"name": {"de": "Bahnresonanz", "en": "Orbital resonance"},
+             "text": {"de": "Zwei Umlaufzeiten stehen in einem einfachen Verhältnis, hier 2 zu 1. Kleine Züge summieren sich dann, statt sich auszugleichen.", "en": "Two orbital periods are in a simple ratio, here 2 to 1. Small pulls then add up instead of cancelling out."}}
+          ]
+        },
+        {
+          "title": {"de": "Pan, der Mond in der Lücke", "en": "Pan, the moon in the gap"},
+          "date": "2017-05-24T12:00Z", "target": "body=pan", "dist": 4000, "yaw": 35, "pitch": 35, "moons": ["pan"],
+          "text": {
+            "de": "Weiter außen liegt eine schmale Lücke, 325 Kilometer breit. Darin kreist Pan, nur 28 Kilometer groß, und hält sie frei. Cassini fotografierte ihn 2017 aus der Nähe: Um seinen Äquator läuft ein dicker Wulst aus Ringstaub, er sieht aus wie eine gefüllte Nudel. Wir haben keine Karte von ihm und zeigen ihn als schlichte Kugel.",
+            "en": "Farther out lies a narrow gap, 325 kilometres wide. In it circles Pan, only 28 kilometres across, and keeps it clear. Cassini photographed it from close by in 2017: a thick ridge of ring dust runs around its equator, so it looks like a filled pasta. We have no map of it and show it as a plain ball."
+          }
+        },
+        {
+          "title": {"de": "Prometheus, der Hirte", "en": "Prometheus, the shepherd"},
+          "date": "2017-05-24T12:00Z", "until": "2017-05-25T18:00Z", "rate": 3, "target": "body=saturn", "dist": 430000, "yaw": 20, "pitch": 70, "moons": ["prometheus", "pandora"],
+          "text": {
+            "de": "Knapp außerhalb der Hauptringe liegt der F-Ring, ein schmales, verdrehtes Band. Er ist so fein, dass man ihn hier kaum sieht. Auf seiner Innenseite läuft der Mond Prometheus, außen Pandora. Lange galten beide als Hirten, die den Ring zusammenhalten. Cassini sah vor allem, wie Prometheus bei jeder Begegnung Fäden aus dem Ring zieht.",
+            "en": "Just outside the main rings lies the F ring, a narrow, twisted band. It is so fine that you can hardly see it here. On its inner side runs the moon Prometheus, outside it Pandora. For a long time both were thought to be shepherds that hold the ring together. What Cassini saw above all was Prometheus pulling threads out of the ring at every encounter."
+          }
+        },
+        {
+          "title": {"de": "Es regnet Ringe", "en": "It is raining rings"},
+          "date": "2017-05-24T12:00Z", "target": "body=saturn", "dist": 190000, "yaw": 30, "pitch": 18, "moons": [],
+          "text": {
+            "de": "Die Ringe verschwinden. Eisstaub rieselt auf Saturn hinab, jede Sekunde mindestens einige Hundert Kilogramm. In vielleicht 100 bis 300 Millionen Jahren könnte alles weg sein. Wie alt die Ringe sind, ist umstritten: Die einen halten sie für jünger als die ersten Dinosaurier, die anderen für so alt wie Saturn selbst. Vielleicht zerriss einst ein Eismond, der zu nahe kam.",
+            "en": "The rings are vanishing. Ice dust trickles down onto Saturn, at least some hundred kilograms every second. In perhaps 100 to 300 million years everything could be gone. How old the rings are is disputed: some think they are younger than the first dinosaurs, others that they are as old as Saturn itself. Perhaps an icy moon once came too close and was torn apart."
+          },
+          "terms": [
+            {"name": {"de": "Roche-Grenze", "en": "Roche limit"},
+             "text": {"de": "Näher als das zerreißen die Gezeiten eines Planeten einen Mond, den nur seine eigene Schwerkraft zusammenhält.", "en": "Closer than this a planet's tides tear apart a moon that is held together only by its own gravity."}}
+          ]
+        },
+        {
+          "title": {"de": "Auch andere tragen Ringe", "en": "Others wear rings too"},
+          "date": "2026-12-12T12:00Z", "target": "body=uranus", "dist": 190000, "from": "sun",
+          "text": {
+            "de": "Alle vier Riesenplaneten haben Ringe. Die von Uranus fand man 1977 durch Zufall: Ein Stern flackerte mehrmals, bevor Uranus ihn verdeckte, und danach noch einmal genauso. Sie sind schmal und fast schwarz wie Kohle. Hier zeichnen wir sie heller, als sie sind, sonst sähe man sie nicht.",
+            "en": "All four giant planets have rings. Those of Uranus were found by chance in 1977: a star flickered several times before Uranus covered it, and then again in the same way afterwards. They are narrow and almost as black as coal. Here we draw them brighter than they are, or you would not see them."
+          }
+        }
+      ]
+    },
+    {
+      "id": "exoplanets",
+      "icon": "🔭",
+      "title": {"de": "Fremde Welten", "en": "Alien worlds"},
+      "intro": {"de": "Planeten bei anderen Sternen: glühend, im Sturzflug, fotografiert und vielleicht ein wenig wie die Erde.", "en": "Planets of other stars: glowing hot, diving at their star, photographed, and perhaps a little like the Earth."},
+      "stops": [
+        {
+          "title": {"de": "Die ersten: bei einem toten Stern", "en": "The first: around a dead star"},
+          "target": "star=PSR B1257+12", "rate": 5,
+          "text": {
+            "de": "1992 finden Astronomen die ersten Planeten außerhalb des Sonnensystems, dort, wo niemand sie erwartet: bei einem Pulsar, dem Rest eines explodierten Sterns. Er blinkt im Radio 161-mal pro Sekunde, genauer als die meisten Uhren. Kleine Verspätungen verraten, dass Planeten an ihm ziehen. Heute kennt man drei.",
+            "en": "In 1992 astronomers find the first planets outside the solar system, in the last place anybody expected: around a pulsar, the remains of an exploded star. It blinks in radio waves 161 times a second, more precisely than most clocks. Small delays give away that planets are pulling at it. Today three are known."
+          },
+          "terms": [
+            {"name": {"de": "Pulsar", "en": "Pulsar"},
+             "text": {"de": "Ein Neutronenstern, etwas schwerer als die Sonne und so groß wie eine Stadt, der beim Drehen wie ein Leuchtturm strahlt.", "en": "A neutron star, slightly heavier than the Sun and as big as a city, which shines like a lighthouse as it spins."}}
+          ]
+        },
+        {
+          "title": {"de": "Ein Jahr in vier Tagen", "en": "A year in four days"},
+          "target": "star=Helvetios", "rate": 3,
+          "text": {
+            "de": "1995 folgt der erste Planet bei einem Stern wie der Sonne: 51 Pegasi b, 51 Lichtjahre entfernt. Er umkreist seinen Stern in nur 4,2 Tagen, fast zwanzigmal näher als die Erde die Sonne, und das als Gasriese. So etwas galt als unmöglich. Seine Entdecker Michel Mayor und Didier Queloz bekamen 2019 den Nobelpreis. Sie sahen nicht den Planeten, sondern wie der Stern wackelt.",
+            "en": "In 1995 came the first planet around a star like the Sun: 51 Pegasi b, 51 light years away. It circles its star in only 4.2 days, almost twenty times closer than the Earth is to the Sun, and it is a gas giant. This had been thought impossible. Its discoverers Michel Mayor and Didier Queloz received the Nobel Prize in 2019. They did not see the planet but the wobble of its star."
+          },
+          "terms": [
+            {"name": {"de": "Radialgeschwindigkeit", "en": "Radial velocity"},
+             "text": {"de": "Der Planet zieht seinen Stern hin und her. Kommt der Stern auf uns zu, wird sein Licht etwas blauer, sonst röter. Das lässt sich messen.", "en": "The planet pulls its star to and fro. When the star comes towards us its light gets slightly bluer, otherwise redder. This can be measured."}},
+            {"name": {"de": "Heißer Jupiter", "en": "Hot Jupiter"},
+             "text": {"de": "Ein Gasriese ganz dicht an seinem Stern.", "en": "A gas giant very close to its star."}}
+          ]
+        },
+        {
+          "title": {"de": "Sieben auf einmal", "en": "Seven at once"},
+          "target": "star=TRAPPIST-1", "rate": 3,
+          "text": {
+            "de": "Um den kleinen roten Stern TRAPPIST-1 kreisen sieben Planeten, alle ungefähr so groß wie die Erde. Das ganze System passt mehrmals in die Bahn des Merkur. Von hier aus ziehen alle sieben vor ihrem Stern vorbei und verdunkeln ihn dabei ein wenig. So findet man heute die meisten Planeten. Auf drei oder vier von ihnen könnte es Wasser geben, falls sie eine Lufthülle haben.",
+            "en": "Seven planets circle the small red star TRAPPIST-1, all roughly the size of the Earth. The whole system fits several times inside the orbit of Mercury. Seen from here all seven pass in front of their star and dim it a little. This is how most planets are found today. On three or four of them there could be water, if they have an atmosphere."
+          },
+          "terms": [
+            {"name": {"de": "Transit", "en": "Transit"},
+             "text": {"de": "Ein Planet zieht vor seinem Stern vorbei. Aus der Verdunklung folgt, wie groß er ist, aus der Wiederholung, wie lange sein Jahr dauert.", "en": "A planet passes in front of its star. The dimming tells how big it is, the repetition how long its year lasts."}},
+            {"name": {"de": "Habitable Zone", "en": "Habitable zone"},
+             "text": {"de": "Der Abstand vom Stern, in dem Wasser flüssig sein könnte. Es heißt nicht, dass dort jemand wohnt.", "en": "The distance from a star at which water could be liquid. It does not mean that anybody lives there."}}
+          ]
+        },
+        {
+          "title": {"de": "Sturzflug zum Stern", "en": "Diving towards the star"},
+          "target": "star=HD 80606", "rate": 4,
+          "text": {
+            "de": "HD 80606 b hat eine der wildesten Bahnen. Die meiste Zeit seines Jahres von 111 Tagen ist er weit draußen. Dann stürzt er auf seinen Stern zu, bis auf ein Dreißigstel des Abstands zwischen Erde und Sonne. In wenigen Stunden wird er dabei um Hunderte Grad heißer, und Stürme rasen um den ganzen Planeten.",
+            "en": "HD 80606 b has one of the wildest orbits. For most of its year of 111 days it is far out. Then it dives towards its star, down to a thirtieth of the distance between the Earth and the Sun. Within hours it gets hundreds of degrees hotter, and storms race around the whole planet."
+          }
+        },
+        {
+          "title": {"de": "Heißer als mancher Stern", "en": "Hotter than many a star"},
+          "target": "star=KELT-9", "rate": 3,
+          "text": {
+            "de": "KELT-9 b umkreist einen heißen blauweißen Stern in anderthalb Tagen. Er ist im Mittel rund 3600 Grad heiß, auf der Tagseite noch heißer. Damit ist er heißer als viele rote Sterne, zum Beispiel TRAPPIST-1. In seiner Luft schwebt verdampftes Eisen, und der Stern bläst sie nach und nach ins All.",
+            "en": "KELT-9 b circles a hot blue-white star in a day and a half. It is about 3,600 degrees Celsius hot on average, and hotter still on its day side. That makes it hotter than many red stars, TRAPPIST-1 for example. Vaporised iron floats in its air, and the star is gradually blowing it away into space."
+          }
+        },
+        {
+          "title": {"de": "Ein echtes Foto", "en": "A real photograph"},
+          "target": "star=HR 8799", "rate": 7,
+          "text": {
+            "de": "Fast immer verrät sich ein Planet nur indirekt. Bei HR 8799 gelang 2008 ein Bild: Teleskope blendeten den Stern aus und sahen erst drei, später vier Planeten als Lichtpunkte, jeder viel schwerer als Jupiter. Sie sind jung und glühen noch von ihrer Entstehung. Der äußerste braucht für eine Runde über 400 Jahre.",
+            "en": "A planet almost always gives itself away only indirectly. At HR 8799 a picture succeeded in 2008: telescopes blocked out the star and saw first three, later four planets as points of light, each much heavier than Jupiter. They are young and still glowing from their formation. The outermost takes more than 400 years for one round."
+          }
+        },
+        {
+          "title": {"de": "Der Nachbar", "en": "The neighbour"},
+          "target": "star=Proxima Centauri", "rate": 3,
+          "text": {
+            "de": "Ganz so weit müssen wir nicht suchen. Auch der allernächste Stern, Proxima Centauri, hat Planeten. Proxima b ist wohl etwas schwerer als die Erde und bekommt etwas weniger Wärme als sie, dafür heftige Strahlungsausbrüche. 4,2 Lichtjahre klingen nah. Eine Sonde wie Voyager 1 bräuchte dafür über 70 000 Jahre.",
+            "en": "We need not search that far. Even the very nearest star, Proxima Centauri, has planets. Proxima b is probably slightly heavier than the Earth and gets a little less warmth, but violent bursts of radiation. 4.2 light years sounds close. A probe like Voyager 1 would take more than 70,000 years."
+          }
+        },
+        {
+          "title": {"de": "Und das ist erst der Anfang", "en": "And this is only the beginning"},
+          "target": "body=sun", "dist": 600000000000000.0, "from": "above",
+          "text": {
+            "de": "Mehr als 6000 Planeten bei anderen Sternen sind bekannt, fast alle in unserer Umgebung der Milchstraße. Jeder grünliche Name hier ist ein Stern mit Planeten. Klick einen an! Eine zweite Erde mit Leben hat noch niemand gefunden. Aber vermutlich hat im Durchschnitt jeder Stern, den du nachts siehst, mindestens einen Planeten.",
+            "en": "More than 6,000 planets of other stars are known, almost all of them in our part of the Milky Way. Every greenish name here is a star with planets. Click on one! Nobody has found a second Earth with life yet. But on average every star you see at night probably has at least one planet."
+          }
         }
       ]
     }

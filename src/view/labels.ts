@@ -98,6 +98,11 @@ export class Labels {
     }
   }
 
+  /** Something else to draw on the same canvas, under the names of the next picture. */
+  paint(draw: (g: CanvasRenderingContext2D) => void) {
+    draw(this.ctx);
+  }
+
   private dot(it: LabelItem) {
     const g = this.ctx;
     g.fillStyle = it.color;

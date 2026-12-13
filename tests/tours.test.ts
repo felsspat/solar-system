@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { type CometsFile, cometBodies } from '../src/astro/comets';
 import { solarEclipseAt } from '../src/astro/eclipses';
-import { AU_KM, length, sub } from '../src/astro/math';
+import { AU_KM, type V3, add, dot, length, normalize, sub } from '../src/astro/math';
 import { type RoversFile, roverBodies } from '../src/astro/rovers';
 import { type MissionFile, type MissionHead, missionBodies } from '../src/astro/missions';
 import { moonInShadow } from '../src/astro/shadow';
@@ -48,7 +48,9 @@ describe('guided tours', () => {
       for (const t of [tour.title, tour.intro, s.title, s.text]) expect(t.de && t.en, where).toBeTruthy();
       if (s.date) expect(Number.isFinite(day(s.date)), where).toBe(true);
       for (const x of s.terms ?? []) for (const t of [x.name, x.text]) expect(t.de && t.en, where).toBeTruthy();
-      if (s.demo) continue; // tests/flight.test.ts
+      for (const m of s.marks ?? []) expect(system.get(m.body), where).toBeTruthy();
+      for (const m of s.moons ?? []) expect(system.get(m)?.kind, where).toBe('moon');
+      if (s.demo) continue; // tests/flight.test.ts, tests/trips.test.ts
       if (s.until) expect(day(s.until), where).toBeGreaterThan(day(s.date!));
       const [kind, id] = (s.target ?? `body=${s.sky!.at}`).split('=');
       if (kind === 'star') {
@@ -126,6 +128,71 @@ describe('guided tours', () => {
     expect(relative('sc-61', 'jupiter', '2016-07-05T02:49Z')).toBeCloseTo(57.9, 0);
     expect(relative('sc-82', 'saturn', '2017-09-15T10:26Z')).toBeCloseTo(34, 0);
     expect(relative('sc-1024', 'earth', '2026-04-10T23:47Z')).toBeGreaterThan(10);
+  });
+
+  it('tell the truth about Apollo 11', () => {
+    const up = (body: string, lat: number, lon: number, to: string, iso: string) => {
+      system.update(day(iso));
+      const b = system.get(body)!, p = system.pos[b.index], g = system.ground(b, lat, lon), way = sub(system.pos[system.get(to)!.index], add(p, g));
+      return (Math.asin(dot(way, g) / length(way) / length(g)) * 180) / Math.PI;
+    };
+    // Morning at the landing site: the Sun some 10° up. Moon over California and Australia at the first step; not over Europe.
+    expect(up('moon', 0.674, 23.473, 'sun', '1969-07-20T20:17:40Z')).toBeCloseTo(10.5, -0.3);
+    expect(up('earth', 35.426, -116.89, 'moon', '1969-07-21T02:56Z')).toBeGreaterThan(5);
+    expect(up('earth', -35.584, 148.977, 'moon', '1969-07-21T02:56Z')).toBeGreaterThan(5);
+    expect(up('earth', 51, 10, 'moon', '1969-07-21T02:56Z')).toBeLessThan(0);
+    // Splashdown shortly before sunrise. All six sites on the near side, by day at the date shown.
+    const dawn = up('earth', 13.3, -169.15, 'sun', '1969-07-24T16:50Z');
+    expect(dawn).toBeLessThan(0);
+    expect(dawn).toBeGreaterThan(-12);
+    const last = (tours.tours as Tour[]).find(t => t.id === 'apollo-11')!.stops.at(-1)!;
+    expect(last.marks).toHaveLength(6);
+    for (const m of last.marks!) for (const to of ['earth', 'sun']) expect(up('moon', m.lat, m.lon, to, last.date!), m.name.en).toBeGreaterThan(30);
+    // The stage: past the Moon a good 3300 km up, just under three hours after 17:22.
+    const near = Array.from({ length: 400 }, (_, k) => gap('sc-399110', 'moon', new Date(Date.parse('1969-07-19T17:22Z') + k * 60e3).toISOString()));
+    const least = Math.min(...near);
+    expect(least - 1737).toBeGreaterThan(3300);
+    expect(least - 1737).toBeLessThan(3450);
+    expect(near.indexOf(least) / 60).toBeGreaterThan(2.7);
+    expect(near.indexOf(least) / 60).toBeLessThan(3);
+  });
+
+  it("tell the truth about Saturn's rings", () => {
+    const gm = system.get('saturn')!.gm!, round = (r: number) => (2 * Math.PI * Math.sqrt(r ** 3 / gm)) / 3600;
+    // The inner edge of the Cassini Division runs twice while Mimas runs once (Saturn's flattening aside).
+    expect((360 / system.get('mimas')!.orbit!.n!) * 24 / round(117580)).toBeCloseTo(2, 1);
+    expect((2 * 136775) / 384400).toBeCloseTo(0.71, 2);
+    // 10 m to 273 550 km as 0.1 mm to 2.7 km.
+    expect((2 * 136775e3 / 10) * 1e-4).toBeCloseTo(2700, -2);
+    system.update(day('2025-03-23T16:00Z'));
+    const saturn = system.get('saturn')!, way = normalize(sub(system.pos[system.get('earth')!.index], system.pos[saturn.index]));
+    expect(Math.abs((Math.asin(dot(way, system.frame(saturn).z)) * 180) / Math.PI)).toBeLessThan(0.1);
+    expect(system.get('prometheus')!.orbit!.a).toBeLessThan(140180);
+    expect(system.get('pandora')!.orbit!.a).toBeGreaterThan(140180);
+  });
+
+  it('tell the truth about the exoplanets', () => {
+    const star = (name: string) => stars.find(s => s.name === name)!, planet = (s: string, p: string) => star(s).planets!.find(x => x.name === p)!;
+    const far = (name: string) => length(star(name).pos as V3);
+    expect(star('PSR B1257+12').planets!.map(p => p.year).sort()).toEqual([1992, 1992, 1994]);
+    expect(far('Helvetios')).toBeCloseTo(51, 0);
+    expect(planet('Helvetios', '51 Peg b').period).toBeCloseTo(4.2, 1);
+    expect(1 / planet('Helvetios', '51 Peg b').a!).toBeCloseTo(19, 0);
+    const seven = star('TRAPPIST-1').planets!;
+    expect(seven).toHaveLength(7);
+    expect(Math.max(...seven.map(p => p.a!)) * 3).toBeLessThan(0.387);
+    const dive = planet('HD 80606', 'HD 80606 b');
+    expect(dive.period).toBeCloseTo(111, 0);
+    expect(1 / (dive.a! * (1 - dive.e!))).toBeCloseTo(32, 0);
+    const hot = planet('KELT-9', 'KELT-9 b').teq!;
+    expect(hot - 273).toBeCloseTo(3600, -2);
+    expect(hot).toBeGreaterThan(star('TRAPPIST-1').teff!);
+    expect(star('HR 8799').planets).toHaveLength(4);
+    expect(Math.max(...star('HR 8799').planets!.map(p => p.period!)) / 365.25).toBeGreaterThan(400);
+    expect(Math.min(...star('HR 8799').planets!.map(p => p.mass!)) / 317.8).toBeGreaterThan(5);
+    expect(planet('Proxima Centauri', 'Proxima Cen b').teq).toBeLessThan(255);
+    expect((far('Proxima Centauri') * 299792.458) / 17).toBeGreaterThan(70000);
+    expect(stars.reduce((n, s) => n + (s.planets?.length ?? 0), 0)).toBeGreaterThan(6000);
   });
 
   it('tell the truth about the comets', () => {

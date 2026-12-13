@@ -15,6 +15,9 @@ const MISSIONS = [
     passes: [['earth', '2013-10-09']], orbit: ['jupiter', '2016-05-20'], arrived: '2016-07-05' },
   { file: 'artemis-2', id: '-1024', name: 'Artemis II', kind: 'crewed', wiki: 'Artemis II', show: '2026-04-06T23:01', from: '2026-04-02 02:05', to: '2026-04-10 23:51', ended: true,
     passes: [], orbit: ['earth', null], moon: '2026-04-06' },
+  // The only path there is of Apollo 11: its third stage (reconstructed by D. Adamo). It flew on close to the crew, past the Moon and around the Sun.
+  { file: 'apollo-11', id: '-399110', name: 'Apollo 11 (S-IVB)', kind: 'probe', wiki: 'Apollo 11', show: '1969-07-19T17:22', from: '1969-07-16 16:50', to: '1969-07-27 12:00', ended: true,
+    passes: [], orbit: ['earth', null], moon: '1969-07-19' },
   // Its path at the comet (km away, at walking speed) in units of a metre. The asteroids are not among our bodies: ESA's numbers (from their centres).
   { file: 'rosetta', id: '-226', name: 'Rosetta', kind: 'probe', wiki: 'Rosetta (spacecraft)', show: '2014-09-15T00:00', from: '2004-03-02 09:30', to: '2016-09-30 10:41', ended: true,
     passes: [['earth', '2005-03-04'], ['mars', '2007-02-25'], ['earth', '2007-11-13'], ['earth', '2009-11-13']], orbit: ['churyumov-gerasimenko', '2014-05-20 00:01'], arrived: '2014-08-06', at: [2456875.87917, 100], unit: 0.001,

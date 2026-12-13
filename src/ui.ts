@@ -10,6 +10,7 @@ import { filmWindow, videoBox } from './videos';
 import { type Entry, Welcome } from './welcome';
 import { EventList } from './eventlist';
 import { SkyPanel } from './skypanel';
+import { Tonight } from './tonight';
 import { TOURS, Tours } from './tours';
 import { periodDays, planetRadius, semiMajorAxisAu, starPosKm, EARTH_RADIUS_KM } from './astro/exo';
 import { AU_KM, PC_LY, length, scale, sub } from './astro/math';
@@ -42,6 +43,7 @@ export class Ui {
   readonly sky: SkyPanel;
   readonly events: EventList;
   readonly tours: Tours;
+  readonly tonight: Tonight;
   readonly compare: Compare;
   readonly welcome: Welcome;
 
@@ -49,6 +51,11 @@ export class Ui {
     this.about = new About(app.system);
     this.sky = new SkyPanel(app, $('side'), () => this.setTime(daysFromDate(Date.now())), days => this.setTime(days));
     this.events = new EventList(app, this.sky, days => this.setTime(days));
+    this.tonight = new Tonight(app, this.sky, { jump: days => this.setTime(days), events: (a, b) => this.events.soon(a, b) });
+    $('tonight-open').addEventListener('click', () => {
+      document.body.classList.remove('side-open');
+      this.tonight.open();
+    });
     filmWindow.changed = on => { app.resting = on; };
     this.compare = new Compare(app.system, on => { app.resting = on; });
     $('compare-open').addEventListener('click', () => {
@@ -148,6 +155,7 @@ export class Ui {
         else app.setFocus(body('sun'), false, { dist: 3e6 });
       } },
       { icon: '🚀', key: 'tour', go: () => this.tours.start('voyager') },
+      { icon: '🌙', key: 'tonight', go: () => this.tonight.open() },
       { icon: '🔭', key: 'sky', go: () => this.sky.open() },
       { icon: '🛰️', key: 'iss', go: () => {
         space();
@@ -195,6 +203,7 @@ export class Ui {
     again.addEventListener('click', () => this.about.open());
     $('side-more').replaceChildren(again, el('p', {}, el('a', { href: `./${lang}/` }, t('page.about'))), el('p', {}, t('credits')));
     $('menu').setAttribute('aria-label', t('menu'));
+    $('tonight-open').textContent = '🌙 ' + t('tonight.title');
     $('events-open').textContent = '📅 ' + t('event.open');
     $('tours-open').textContent = '🧭 ' + t('tour.title');
     $('compare-open').textContent = '⚖️ ' + t('compare.title');
@@ -577,7 +586,7 @@ export class Ui {
     if (b.craft?.epoch) return [t('craft.noteSgp4')];
     if (b.craft?.mission) {
       const m = b.craft.mission;
-      return [t(m.ended ? 'craft.noteEnded' : 'craft.noteRunning', { from: dateText(b.craft.from!), to: dateText(b.craft.to!) }), t(b.id === 'sc-226' ? 'craft.noteComet' : b.id === 'sc-64' ? 'craft.noteBennu' : b.craft.path ? 'craft.noteMission' : 'craft.noteMoonTrip')];
+      return [t(m.ended ? 'craft.noteEnded' : 'craft.noteRunning', { from: dateText(b.craft.from!), to: dateText(b.craft.to!) }), t(b.id === 'sc-226' ? 'craft.noteComet' : b.id === 'sc-64' ? 'craft.noteBennu' : b.id === 'sc-399110' ? 'craft.noteApollo' : b.craft.path ? 'craft.noteMission' : 'craft.noteMoonTrip')];
     }
     if (b.craft) {
       const source = t('craft.noteHorizons', { from: dateText(b.craft.from!), to: dateText(b.craft.to!) });

@@ -1,18 +1,22 @@
 // The window 'Events': what happens when, with a filter; a click goes to the day and the place.
-import { type EventKind, type SkyEvent, bestView, cometEvents, heightKm, planetEvents, probeEvents } from './astro/events';
+import { type EventKind, type SkyEvent, bestView, cometEvents, heightKm, planetEvents, probeEvents, showerEvents } from './astro/events';
 import { type LocalView, eclipseEvents, lunarEclipseAt, solarEclipseAt } from './astro/eclipses';
 import { AU_KM, DEG, type V3, add, normalize, scale, sub } from './astro/math';
+import { bestOfShower, showerOf } from './astro/meteors';
 import { SolarSystem } from './astro/system';
 import { dateFromDays, daysFromDate } from './astro/time';
+import { say } from './dom';
 import { fmt, lang, t } from './i18n';
 import { type SkyPanel, loadSkyState } from './skypanel';
 import { bodyName } from './targets';
 import type { App } from './view/app';
 
-const ICON: Record<EventKind, string> = { eclipse: '🌒', sky: '🔭', probe: '🛰️', comet: '☄️' };
-const KINDS: EventKind[] = ['eclipse', 'sky', 'probe', 'comet'];
+const ICON: Record<EventKind, string> = { meteor: '🌠', eclipse: '🌒', sky: '🔭', probe: '🛰️', comet: '☄️' };
+const KINDS: EventKind[] = ['eclipse', 'meteor', 'sky', 'probe', 'comet'];
 /** Years of the meetings in the sky (JPL's planet elements hold until 2050). */
 const SKY_YEARS = [1980, 2050];
+/** Meteor showers change within decades: only around today. */
+const SHOWER_YEARS = [2020, 2040];
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Record<string, string> = {}, ...kids: (Node | string)[]) {
   const e = document.createElement(tag);
@@ -53,8 +57,8 @@ export class EventList {
   /** Meetings of planets and eclipses (the same whatever else is loaded). */
   private inSky(): SkyEvent[] {
     if (!this.computed) {
-      const { bodies } = this.app.system, [from, to] = SKY_YEARS.map(y => daysFromDate(Date.UTC(y, 0, 1)));
-      this.computed = [...planetEvents(bodies, from, to), ...eclipseEvents(bodies, from, to)];
+      const { bodies } = this.app.system, [from, to, first, last] = [...SKY_YEARS, ...SHOWER_YEARS].map(y => daysFromDate(Date.UTC(y, 0, 1)));
+      this.computed = [...planetEvents(bodies, from, to), ...eclipseEvents(bodies, from, to), ...showerEvents(bodies, first, last)];
     }
     return this.computed;
   }
@@ -85,6 +89,11 @@ export class EventList {
     return b.comet ? cometEvents([b]) : b.craft ? probeEvents([b]) : [];
   }
 
+  /** Eclipses and meetings of planets between two moments, as buttons. */
+  soon(from: number, to: number): HTMLElement[] {
+    return this.inSky().filter(e => e.days >= from && e.days <= to).sort((a, b) => a.days - b.days).map(e => this.button(e));
+  }
+
   open() {
     this.render();
     this.dialog.showModal();
@@ -103,6 +112,7 @@ export class EventList {
         : here.cover!.kind === 'total' ? t('event.here.total') : here.cover!.kind === 'annular' ? t('event.here.annular') : t('event.here.part', { x: fmt(Math.max(1, here.cover!.area * 100), 2) });
       return `${t(`event.${e.type}.${e.eclipse}`, { x: fmt(e.magnitude! * 100, 2) })} – ${seen}`;
     }
+    if (e.shower) return t('event.shower', { name: showerOf(e.shower)![lang], n: fmt(showerOf(e.shower)!.zhr) });
     if (e.type === 'perihelion') return t('event.perihelion', { name: a, au: fmt(e.km! / AU_KM) });
     if (e.type === 'arrival') return t('event.arrival', { name: a, at: b });
     if (e.type === 'flyby') {
@@ -126,7 +136,7 @@ export class EventList {
     const date = new Date(dateFromDays(e.days)).toLocaleDateString(lang, { timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric' });
     const b = el('button', { class: 'event', 'data-days': String(e.days) }, el('span', { class: 'when' }, date), el('span', {}, short && e.kind !== 'eclipse' ? this.text(e).replace(/^.*?: /, '') : `${ICON[e.kind]} ${this.text(e)}`));
     b.addEventListener('click', () => this.go(e));
-    if (e.kind !== 'eclipse') return b;
+    if (e.kind !== 'eclipse' && e.kind !== 'meteor') return b;
     const out = el('button', { class: 'outside', title: t('event.outside'), 'aria-label': t('event.outside') }, '🌍');
     out.addEventListener('click', () => this.go(e, true));
     return el('div', { class: 'event-row' }, b, out);
@@ -155,6 +165,31 @@ export class EventList {
         this.jump(e.days);
         this.fromSpace(e, instant);
       }
+      return;
+    }
+    if (e.shower) {
+      const s = showerOf(e.shower)!, from = s.from[lang];
+      if (outside) {
+        this.leave();
+        if (app.sky) this.panel.close();
+        this.jump(e.days);
+        app.showStream(s.code, instant);
+        say(t('shower.stream', { name: s[lang], from }), 14);
+        return;
+      }
+      const state = app.sky ?? loadSkyState();
+      this.small ??= new SolarSystem(app.system.bodies.filter(b => ['sun', 'earth', 'moon'].includes(b.id)));
+      const best = bestOfShower(this.small, state.place, e.days, state.sqm, s.code);
+      if (!best || best.rate < 0.5) {
+        if (!this.dialog.open) this.open();
+        this.message(t('event.notVisible', { what: this.text(e), lat: fmt(state.place.lat), lon: fmt(state.place.lon) }));
+        return;
+      }
+      this.leave();
+      this.jump(best.days);
+      // Not at the radiant itself: beside it the streaks are longest.
+      this.panel.open(state, { az: best.az, alt: Math.max(28, Math.min(50, best.alt - 15)), fov: 95 });
+      say(t('shower.sky', { name: s[lang], n: fmt(Math.max(1, Math.round(best.rate))), from }), 14);
       return;
     }
     if (e.kind === 'sky') {
@@ -194,7 +229,7 @@ export class EventList {
   }
 
   private leave() {
-    if (this.dialog.open) this.dialog.close();
+    document.querySelectorAll<HTMLDialogElement>('dialog[open]').forEach(d => d.close());
     document.body.classList.remove('side-open');
   }
 

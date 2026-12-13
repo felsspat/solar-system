@@ -1,6 +1,7 @@
 // The controls of the flight in the tour about orbits: what is happening, the numbers, and buttons to fly oneself.
 import type { Dir } from './astro/flight';
 import { DEMOS, type DemoId, PACES, TANK } from './astro/flight';
+import { MOON_TANK, type TripId, type Value, isTrip } from './astro/trips';
 import { el } from './dom';
 import { fmt, t } from './i18n';
 import { announce } from './keys';
@@ -13,13 +14,16 @@ const SIGN: Record<Dir, string> = { forward: '▲', back: '▼', left: '◀', ri
 const REST = 3;
 
 export class FlightPanel {
-  private id: DemoId | 'dock' | null = null;
+  private id: DemoId | 'dock' | TripId | null = null;
   private manual = false;
   private line: HTMLElement | null = null;
   private values = new Map<string, HTMLElement>();
   private pads = new Map<Dir, HTMLButtonElement>();
   private clock: { rate: HTMLElement; slower: HTMLButtonElement; faster: HTMLButtonElement } | null = null;
   private over = 0;
+  /** The numbers of a trip change with the place. */
+  private grid: HTMLElement | null = null;
+  private looks = new Map<string, HTMLElement>();
 
   constructor(private app: App, private changed: () => void) {
     setInterval(() => this.tick(), 100);
@@ -36,10 +40,11 @@ export class FlightPanel {
   }
 
   private get pad(): readonly Dir[] {
+    if (this.id && isTrip(this.id)) return this.app.demo?.trip?.pad ?? [];
     return this.id === 'dock' ? ['forward', 'back', 'up', 'down', 'left', 'right'] : this.id ? DEMOS[this.id].pad : [];
   }
 
-  start(id: DemoId | 'dock', manual: boolean, instant: boolean) {
+  start(id: DemoId | 'dock' | TripId, manual: boolean, instant: boolean) {
     this.id = id;
     this.manual = manual;
     this.app.startDemo(id, manual, instant);
@@ -81,19 +86,33 @@ export class FlightPanel {
     for (const [d, b] of this.pads) b.classList.toggle('on', d === now);
   }
 
-  /** The box in the tour's card. */
-  box(): HTMLElement {
+  private rows(keys: string[]) {
     this.values.clear();
-    this.pads.clear();
-    const dock = this.id === 'dock', demo = this.id && this.id !== 'dock' ? DEMOS[this.id] as { ahead?: number } : null;
-    // Read out only when the line changes, not with every number.
-    const box = el('div', { class: this.manual ? 'flight flying' : 'flight', 'aria-live': 'off' }, this.line = el('div', { class: 'say' }));
-    const rows = dock ? ['gap', 'closing', 'beside'] : ['height', 'speed', 'high', 'low', ...(demo?.ahead ? ['gap'] : ['period']), this.manual ? 'fuel' : 'used'];
-    box.append(el('div', { class: 'values' }, ...rows.map(k => {
+    this.grid!.replaceChildren(...keys.map(k => {
       const v = el('b');
       this.values.set(k, v);
       return el('span', {}, t(`flight.value.${k}`), v);
-    })));
+    }));
+  }
+
+  /** The box in the tour's card. */
+  box(): HTMLElement {
+    this.pads.clear();
+    const dock = this.id === 'dock', trip = this.app.demo?.trip, demo = this.id && this.id !== 'dock' && !isTrip(this.id) ? DEMOS[this.id] as { ahead?: number } : null;
+    // Read out only when the line changes, not with every number.
+    const box = el('div', { class: this.manual ? 'flight flying' : 'flight', 'aria-live': 'off' }, this.line = el('div', { class: 'say' }));
+    const rows = trip ? [] : dock ? ['gap', 'closing', 'beside'] : ['height', 'speed', 'high', 'low', ...(demo?.ahead ? ['gap'] : ['period']), this.manual ? 'fuel' : 'used'];
+    box.append(this.grid = el('div', { class: 'values' }));
+    this.rows(rows);
+    this.looks.clear();
+    if (this.manual && trip?.views.length) {
+      box.append(el('div', { class: 'modes looks' }, ...trip.views.map(name => {
+        const b = el('button', { class: 'mode' }, t(`flight.view.${name}`));
+        b.addEventListener('click', () => this.app.demo?.trip?.look(name));
+        this.looks.set(name, b);
+        return b;
+      })));
+    }
     if (this.manual) {
       const keys = el('div', { class: 'pad' });
       for (const d of this.pad) {
@@ -124,7 +143,8 @@ export class FlightPanel {
     });
     const again = el('button', { class: 'mode' }, '↻ ' + t('flight.again'));
     again.addEventListener('click', () => this.again());
-    const modes = el('div', { class: 'modes' }, swap, again);
+    // Nothing to steer at the launch and at Jupiter.
+    const modes = el('div', { class: 'modes' }, ...(trip && !trip.pad.length ? [] : [swap]), again);
     this.clock = null;
     if (this.manual) {
       const rate = el('span', { class: 'rate' });
@@ -141,15 +161,21 @@ export class FlightPanel {
     return box;
   }
 
+  private number(v: Value): string {
+    const n = v.unit === 'm/s' ? 0 : v.unit === 'km/s' ? 2 : 1;
+    return (Math.abs(v.v) < 0.005 ? 0 : v.v).toLocaleString(document.documentElement.lang, { minimumFractionDigits: n, maximumFractionDigits: n });
+  }
+
   private tick() {
     const view = this.app.demo;
     if (!view || !this.id || !this.line) return;
-    const m = view.model, say = t(`flight.say.${m.say}`);
+    const m = view.model, stars = 'stars' in m ? m.stars : 0;
+    const say = (stars ? `${'★'.repeat(stars)}${'☆'.repeat(3 - stars)} ` : '') + t(`flight.say.${m.say}`) + (stars && stars < 3 ? ' ' + t('flight.less') : '');
     if (this.line.textContent !== say) {
       this.line.textContent = say;
       announce(say);
     }
-    const bad = ['air', 'hard', 'beside', 'lost'].includes(m.say) && this.manual, good = m.say === 'won' || m.say === 'docked';
+    const bad = ['air', 'hard', 'beside', 'lost', 'crashMoon'].includes(m.say) && this.manual, good = m.say === 'won' || m.say === 'wonMoon' || m.say === 'docked';
     this.line.classList.toggle('bad', bad);
     this.line.classList.toggle('good', good);
     if (m.ended && !this.manual && !this.app.paused && (this.over += 0.1) > REST) this.again();
@@ -165,6 +191,12 @@ export class FlightPanel {
       this.clock.faster.disabled = m.pace === PACES[PACES.length - 1];
     }
     const km = (v: number) => (v < 10 ? `${fmt(v, 2)} km` : `${fmt(v < 100 ? Math.round(v) : Math.round(v / 10) * 10, 5)} km`);
+    if (view.trip) {
+      const list = view.trip.values();
+      if (list.length !== this.values.size || list.some(v => !this.values.has(v.key))) this.rows(list.map(v => v.key));
+      for (const v of list) set(v.key, v.key === 'low' && v.v < 0 ? t('flight.inGround') : v.unit === 'km' ? km(v.v) : this.number(v) + (v.key === 'fuel' ? ` / ${fmt(MOON_TANK * 1000, 4)}` : '') + ` ${v.unit === 'days' ? t('flight.days') : v.unit}`);
+      for (const [name, b] of this.looks) b.classList.toggle('on', name === view.trip.view.name);
+    }
     if (f) {
       const circle = f.orbit.high - f.orbit.low < 5;
       set('height', km(f.height));

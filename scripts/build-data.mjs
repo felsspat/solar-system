@@ -340,7 +340,8 @@ async function main() {
     if (IAU[b.id]) b.pole = IAU[b.id];
     else if (b.kind === 'moon') b.locked = true; // regular moons turn the same side to their planet
     if (TEXTURES.has(b.id)) b.texture = b.id;
-    if (b.id === 'saturn') b.rings = { inner: 74658, outer: 136775, texture: 'saturn-rings' };
+    // The edges of the map, fitted to the edges of the B and A rings and the Encke gap in it (tests/rings.test.ts).
+    if (b.id === 'saturn') b.rings = { inner: 69678, outer: 140978, texture: 'saturn-rings' };
   }
   await addWikipedia(bodies);
   await addWikidataSizes(bodies);

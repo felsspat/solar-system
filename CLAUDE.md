@@ -239,6 +239,20 @@ pictures of the article (REST `page/media-list`).
 - `src/compare.ts`: two bodies side by side with a renderer of its own, the main picture rests (`app.resting`). `?compare=earth,jupiter`.
 - `?sky=…&look=sun` looks at the Sun.
 
+## Tonight in the sky
+
+- `src/astro/tonight.ts` (pure, `tests/tonight.test.ts` compares with Astronomy Engine): `nightAt` takes the night that is now or the next one, a planet counts as seen when
+  it is brighter than the sky model's limit there (so it depends on the user's `sqm`). `src/tonight.ts`: the window, always from the real time.
+  `?tonight=1`, or `?tonight=2026-12-27` for another night (then without the ISS).
+- Text in the panels on the right at least 14 px (the user found 12–13 too small, 2026-12-13); their width is `--right` in `style.css`.
+
+## Meteor showers
+
+- `src/data/showers.json` (by hand: IMO calendar 2027, Jenniskens 1994) and `src/astro/meteors.ts` (pure, `tests/meteors.test.ts`): numbers by the Sun's longitude, radiant height and
+  the sky model's limit. `streamOrbit` computes the dust's orbit from radiant and period; the test compares it with the measured orbits.
+- `src/view/meteors.ts`: single meteors on the labels' canvas (made up, but flying through real air away from the radiant), 60 times as many as real ones unless switched off
+  in the sky panel (`manyMeteors`); `StreamView`: the dust. Events 2020–2040 only. `?event=shower-gem-9844`, `&from=space` shows the stream.
+
 ## Films
 
 - `src/data/videos.json` (by hand): German ARTE, ZDF (Terra X), ARD (tagesschau, Quarks, SWR, Die Maus), English PBS (NOVA, News, Space Time, Terra), BBC, official channels only; `for`: ids of bodies and
@@ -261,7 +275,7 @@ pictures of the article (REST `page/media-list`).
 ## Guided tours
 
 - `src/data/tours.json` (texts in both languages, stops with time, target, distance, direction) and `src/tours.ts`.
-  `?tour=voyager|light|eclipses|new-horizons|comets|mars|cassini|juno|rosetta|osiris-rex|artemis-2|orbits&stop=<n>`. `rate` is an index into `RATES` in `ui.ts`: inserting a speed shifts it.
+  `?tour=voyager|light|eclipses|new-horizons|comets|mars|cassini|juno|rosetta|osiris-rex|artemis-2|orbits|orbits-2|apollo-11|rings|exoplanets&stop=<n>`. `rate` is an index into `RATES` in `ui.ts`: inserting a speed shifts it.
   Numbers in the texts are checked against the data in `tests/tours.test.ts`: extend it for new claims.
 
 ## Flight school (tour `orbits`)
@@ -274,6 +288,18 @@ pictures of the article (REST `page/media-list`).
 - `app.demo` runs the clock itself, hides real spacecraft and orbits; while docking `anchor` moves the view's middle away from the Earth. `src/flightpanel.ts`: numbers,
   buttons (hold; keys W A S D R F), time slower and faster (`PACES`; also the time bar's buttons and the keys , and .). `tools/touch-test.sh` flies and docks.
 - The dev server answered folders of `public/` (`de/`, `en/license/`) with the app; `publicFolders` in `vite.config.ts` mends that. GitHub Pages never had the problem.
+
+## Flight school 2 (tour `orbits-2`): launch, Moon, Jupiter
+
+- `src/astro/trips.ts` (pure, `tests/trips.test.ts` checks every number in the texts): class `Trip` with what there is to see (`picture()`, `values()`, `view`);
+  `MoonTrip`: Earth and the real Moon of 1 January 2027 pull together (Runge–Kutta), `ahead()` predicts the way; `FIRE` (place and size of the burn) was found by
+  trying, so that it leads around the Moon and home: look for it again if `MOON_DAY` changes. `Launch` flies twice (straight up, tilted), `Swing` passes behind and in
+  front of Jupiter (two-body hyperbola). Three stars for little fuel: `MOON_STARS`, `stars` in `DEMOS`.
+- `src/view/trips.ts` draws them. When `view.name` changes, the app flies to the new place by itself (`tripLook`). A `LineSegmentsGeometry` never draws more pieces than it
+  had at first: `Path.way` makes a new one when a line grows.
+- Stops can name places on the ground (`marks`), look from straight above one (`over`) and leave out moons (`moons`: only these).
+- Apollo 11: JPL only has the path of the rocket's third stage (`sc-399110`, `build-missions.mjs`), the texts say so.
+- Saturn's ring map reaches from 69 678 to 140 978 km (fitted to its edges, tested with Pan in the Encke gap); until 2026-12-13 it was squeezed into 74 658–136 775.
 
 ## Phone
 
@@ -329,6 +355,18 @@ pictures of the article (REST `page/media-list`).
    (CelesTrak accepts GitHub's servers), but the data were unchanged, so commit and publish from the workflow are still
    unproven. Good: a commit "Refresh satellite, probe and rover data" and the jobs `refresh` and `publish` successful.
 2. **Phone:** the user reports (2026-12-12) that Saturn runs smoothly and the Voyager tour is great; the sky view, the menus and holding the phone up to the sky (compass, 2026-12-12) are not reported on yet.
+
+Agreed with the user on 2026-12-13 ("merk dir alles davon als todo"), in this order:
+
+1. Done 2026-12-13, the user has not seen it yet: flight school, part 2 (launch, to the Moon and braking there, swing-by, tasks with stars for
+   little fuel) and more tours (Apollo 11, Saturn's rings, exoplanets).
+2. Done 2026-12-13, the user has not seen it yet: "Tonight in the sky", a window with the planets to be seen, the Moon, meetings, comets and the ISS.
+3. Done 2026-12-13, the user has not seen it yet: meteor showers as events, with their stream and the radiant in the sky.
+4. The Apollo landing sites on the Moon, like the rovers on Mars.
+5. A quiz after a tour (for children and schools).
+6. Saturn costs by far the most time per frame in `tools/touch-test.sh` (54 ms against 4 ms for the Earth, on a busy computer): find out why.
+7. Lightning over Europe and Africa (EUMETSAT account, licence) and real light pollution (see "Open" above): only if the licences allow it.
+8. The user tries the phone: sky view, menus, compass, steering the ship. Only pictures and made-up touches so far.
 
 Small things:
 - The user has not yet reported on fast time-lapse and clicking in the event list (I only see still pictures).

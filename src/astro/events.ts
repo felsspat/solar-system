@@ -2,13 +2,14 @@
 // of the viewer itself, so the list always fits what the view shows.
 import type { BodyData } from '../data/types';
 import { type V3, sub } from './math';
+import { SHOWERS, dayOfLongitude } from './meteors';
 import { ellipse, elementsAt, pointOnEllipse, referencePlane } from './orbit';
 import { type Place, altAz, observer, separation } from './sky';
 import type { SolarSystem } from './system';
 import { daysFromDate } from './time';
 
-export type EventType = 'solar' | 'lunar' | 'perihelion' | 'flyby' | 'arrival' | 'conjunction' | 'opposition' | 'elongation';
-export type EventKind = 'comet' | 'probe' | 'sky' | 'eclipse';
+export type EventType = 'shower' | 'solar' | 'lunar' | 'perihelion' | 'flyby' | 'arrival' | 'conjunction' | 'opposition' | 'elongation';
+export type EventKind = 'meteor' | 'comet' | 'probe' | 'sky' | 'eclipse';
 
 export interface SkyEvent {
   /** Also the address: ?event=<key>. */
@@ -21,6 +22,8 @@ export interface SkyEvent {
   bodies: string[];
   /** An asteroid passed that is not among our bodies. */
   name?: string;
+  /** Meteors (src/astro/meteors.ts). */
+  shower?: string;
   /** Distance from the Sun (perihelion) or from the centre of what is passed, km. */
   km?: number;
   /** Between two planets, or from the Sun. */
@@ -35,7 +38,7 @@ export interface SkyEvent {
   lon?: number;
 }
 
-const event = (e: Omit<SkyEvent, 'key'>): SkyEvent => ({ ...e, key: [e.type, ...e.bodies, ...(e.name ? [e.name.toLowerCase()] : []), Math.round(e.days)].join('-') });
+const event = (e: Omit<SkyEvent, 'key'>): SkyEvent => ({ ...e, key: [e.type, ...e.bodies, ...(e.name ? [e.name.toLowerCase()] : []), ...(e.shower ? [e.shower] : []), Math.round(e.days)].join('-') });
 
 /** Every time a comet is closest to the Sun within the years of the data. */
 export function cometEvents(bodies: BodyData[]): SkyEvent[] {
@@ -71,6 +74,19 @@ export function probeEvents(bodies: BodyData[]): SkyEvent[] {
 const EYE = ['mercury', 'venus', 'mars', 'jupiter', 'saturn'];
 /** Meetings closer than this count; the pair must be this far from the Sun to be seen. */
 const CLOSE = 1.2, CLEAR = 15;
+
+/** The peaks of the meteor showers, every year. */
+export function showerEvents(bodies: BodyData[], from: number, to: number): SkyEvent[] {
+  const o = bodies.find(b => b.id === 'earth')!.orbit!, out: SkyEvent[] = [];
+  const earthAt = (d: number) => {
+    const el = ellipse(elementsAt(o, d), referencePlane(o, undefined));
+    return pointOnEllipse(el, el.E);
+  };
+  for (const s of SHOWERS) for (let d = dayOfLongitude(earthAt, s.peak, from); d < to; d = dayOfLongitude(earthAt, s.peak, d + 365.25)) {
+    if (d >= from) out.push(event({ kind: 'meteor', type: 'shower', days: d, bodies: [], shower: s.code }));
+  }
+  return out;
+}
 
 /** Planets as seen from the Earth: close meetings, oppositions, and Venus at its farthest from the Sun. */
 export function planetEvents(bodies: BodyData[], from: number, to: number): SkyEvent[] {

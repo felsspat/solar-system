@@ -106,9 +106,13 @@ function main() {
     // &from=space: an eclipse from outside instead of from the ground.
     if (event && ui.events.goTo(event, new URLSearchParams(location.search).get('from') === 'space')) event = null;
     ui.events.refresh();
+    ui.tonight.refresh();
   };
   if (new URLSearchParams(location.search).has('events')) ui.events.open();
-  if (event && /^(conjunction|opposition|elongation|solar|lunar)/.test(event)) setTimeout(openEvent);
+  // ?tonight=1: what is to be seen tonight; with a date instead of 1: in that night.
+  const tonight = new URLSearchParams(location.search).get('tonight');
+  if (tonight) ui.tonight.open(/^\d{4}-/.test(tonight) ? daysFromDate(Date.parse(/T.*(Z|[+-]\d\d:\d\d)$/.test(tonight) ? tonight : `${tonight.slice(0, 10)}T${tonight.slice(11) || '12:00'}Z`)) : null);
+  if (event && /^(shower|conjunction|opposition|elongation|solar|lunar)/.test(event)) setTimeout(openEvent);
 
   // ?tour=<id>&stop=<n>: starts a guided tour.
   const tour = new URLSearchParams(location.search).get('tour');

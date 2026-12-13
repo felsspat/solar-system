@@ -119,6 +119,8 @@ export interface Demo {
   pad: Dir[];
   /** Arrows for speed and gravity. */
   arrows?: boolean;
+  /** Three stars, two stars for reaching the goal with less than this, km/s. */
+  stars?: [number, number];
 }
 
 const ALL: Dir[] = ['forward', 'back', 'up', 'down', 'left', 'right'], ALONG: Dir[] = ['forward', 'back'];
@@ -161,9 +163,9 @@ export const DEMOS = {
     height: STATION, deg: -45, ahead: GAP, pad: ALONG, steps: [
       { say: 'behind', do: 'coast', revs: 1 / 8 }, { say: 'burnBrake', do: 'burn', way: 'back', dv: catchUp(STATION, GAP, 2) },
       { say: 'shorter', do: 'to', at: 'high', times: 2 }, { say: 'burnMatch', do: 'burn', way: 'station' },
-      { say: 'together', do: 'coast', revs: 1 / 3 }],
+      { say: 'together', do: 'coast', revs: 1 / 3 }], stars: [0.11, 0.2],
   },
-  free: { height: LOW, deg: 0, target: GOAL, pad: ALL, steps: [{ say: 'circle', do: 'coast', revs: 1 }] },
+  free: { height: LOW, deg: 0, target: GOAL, pad: ALL, stars: [0.9, 1.1], steps: [{ say: 'circle', do: 'coast', revs: 1 }] },
 } satisfies Record<string, Demo>;
 export type DemoId = keyof typeof DEMOS;
 
@@ -194,6 +196,8 @@ export class Flight {
   ended: 'done' | 'air' | null = null;
   /** Flying oneself: goal reached. */
   won = false;
+  /** For little fuel, 1 to 3; 0: not there yet. */
+  stars = 0;
   /** Seconds flown per second on the screen. */
   rate = 0;
   pace: number;
@@ -338,7 +342,10 @@ export class Flight {
     const { target } = this.demo;
     if (target && Math.abs(this.orbit.low - target) < 100 && Math.abs(this.orbit.high - target) < 100) this.won = true;
     if (this.station && this.gap < 50 && this.drift < 0.03) this.won = true;
-    if (this.won) this.say = 'won';
+    if (!this.won) return;
+    this.say = 'won';
+    const [three, two] = this.demo.stars ?? [0, 0];
+    this.stars ||= this.used < three ? 3 : this.used < two ? 2 : 1;
   }
 
   private push(dir: V3, dv: number) {

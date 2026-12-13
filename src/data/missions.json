@@ -103,6 +103,36 @@
   ]
  },
  {
+  "id": "sc-399110",
+  "file": "apollo-11",
+  "name": "Apollo 11 (S-IVB)",
+  "kind": "probe",
+  "horizons": "-399110",
+  "from": 2440419.201388889,
+  "to": 2440430,
+  "ended": true,
+  "show": "1969-07-19T17:22",
+  "tour": "apollo-11",
+  "wiki": {
+   "en": "Apollo 11",
+   "de": "Apollo 11"
+  },
+  "passes": [
+   {
+    "body": "earth",
+    "jd": 2440419.201388889,
+    "km": 0,
+    "orbit": true,
+    "whole": true
+   },
+   {
+    "body": "moon",
+    "jd": 2440422.34375,
+    "km": 5119
+   }
+  ]
+ },
+ {
   "id": "sc-226",
   "file": "rosetta",
   "name": "Rosetta",

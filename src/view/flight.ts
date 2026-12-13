@@ -1,13 +1,13 @@
 // The picture of the flight in the tour about orbits (src/astro/flight.ts): orbit lines, ship and station drawn far too large so one
 // sees them, the flame, arrows; and the last metres of docking in true size.
-import { AdditiveBlending, Color, ConeGeometry, CylinderGeometry, Group, Matrix4, Mesh, MeshBasicMaterial, type MeshStandardMaterial, type PerspectiveCamera, Quaternion, type Scene, Vector3 } from 'three';
+import { AdditiveBlending, Color, ConeGeometry, CylinderGeometry, Group, Matrix4, Mesh, MeshBasicMaterial, type MeshStandardMaterial, type Object3D, type PerspectiveCamera, Quaternion, type Scene, Vector3 } from 'three';
 import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
 import { LineSegments2 } from 'three/examples/jsm/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/examples/jsm/lines/LineSegmentsGeometry.js';
 import { conicPoint } from '../astro/conic';
 import { wingAngles } from '../astro/attitude';
 import { DEMOS, type DemoId, Docking, EARTH, Flight, type Orbit, PORT, circling, direction, orbitOf } from '../astro/flight';
-import { type V3, add, cross, dot, normalize, scale, sub } from '../astro/math';
+import { type V3, add, cross, dot, length, normalize, scale, sub } from '../astro/math';
 import type { SolarSystem } from '../astro/system';
 import { daysFromDate } from '../astro/time';
 import { fmt, t } from '../i18n';
@@ -17,7 +17,7 @@ import { loadModel } from './models';
 /** The made-up flight happens on this day (only the place of the Sun and the turn of the Earth depend on it). */
 const DAY = daysFromDate(Date.parse('2026-12-21T12:00Z'));
 const SEGMENTS = 360;
-const SHIP = '#ffc46b', STATION = '#8fe3b4', OLD = '#8ea3c4', TARGET = '#7fb4ff', GRAVITY = '#ff8f8f';
+export const SHIP = '#ffc46b', STATION = '#8fe3b4', OLD = '#8ea3c4', TARGET = '#7fb4ff', GRAVITY = '#ff8f8f';
 /** Looked at while docking: between station and ship, metres ahead of the station's middle. */
 const MIDDLE = 30;
 
@@ -27,10 +27,10 @@ const unit = (yaw: number, pitch: number): V3 => [Math.cos(pitch) * Math.cos(yaw
 
 const NEARER = 0.5;
 /** Halfway to the eye: looks the same from there, but nothing of the Earth is in front of it. */
-const nearer = (p: V3, eye: V3 | null): V3 => (eye ? add(eye, scale(sub(p, eye), NEARER)) : p);
+export const nearer = (p: V3, eye: V3 | null): V3 => (eye ? add(eye, scale(sub(p, eye), NEARER)) : p);
 
 /** A line of constant width on the screen (px); dashed: every other piece. */
-class Path {
+export class Path {
   readonly line: LineSegments2;
   /** The part behind the Earth, faint (only when the orbit is seen at a slant). */
   readonly behind: LineSegments2;
@@ -59,6 +59,33 @@ class Path {
     for (let k = 0; k < n; k++) this.put(k, add(a, scale(way, k / n)), add(a, scale(way, (k + part) / n)), origin);
     this.done();
   }
+  /** Through many points; dashed: in pieces of equal length. */
+  way(points: V3[], origin: V3) {
+    if (this.dashed) {
+      const far = [0];
+      for (let k = 1; k < points.length; k++) far.push(far[k - 1] + length(sub(points[k], points[k - 1])));
+      const n = this.data.length / 6, piece = far[far.length - 1] / n;
+      let j = 0;
+      const at = (s: number): V3 => {
+        while (j < far.length - 2 && far[j + 1] < s) j++;
+        return add(points[j], scale(sub(points[j + 1], points[j]), Math.min(1, (s - far[j]) / (far[j + 1] - far[j] || 1))));
+      };
+      for (let k = 0; k < n; k++) this.put(k, at(k * piece), at((k + 0.5) * piece), origin);
+    } else {
+      // A geometry never draws more pieces than it had at first: a longer line needs a new one. What is left over lies on the end.
+      let n = this.data.length / 6;
+      if (points.length - 1 > n) {
+        while (n < points.length - 1) n *= 2;
+        this.data = new Float32Array(n * 6);
+        const old = this.line.geometry;
+        this.line.geometry = this.behind.geometry = new LineSegmentsGeometry();
+        old.dispose();
+      }
+      const end = points.length - 1;
+      for (let k = 0; k < n; k++) this.put(k, points[Math.min(k, end)], points[Math.min(k + 1, end)], origin);
+    }
+    this.done();
+  }
   private put(k: number, a: V3, b: V3, origin: V3) {
     this.data.set([a[0] - origin[0], a[2] - origin[2], origin[1] - a[1], b[0] - origin[0], b[2] - origin[2], origin[1] - b[1]], k * 6);
   }
@@ -68,7 +95,7 @@ class Path {
   }
 }
 
-class Arrow {
+export class Arrow {
   readonly group = new Group();
   constructor(color: string) {
     const m = new MeshBasicMaterial({ color, toneMapped: false });
@@ -86,7 +113,35 @@ class Arrow {
   }
 }
 
+/** Loads a model as a sign on a map: with some light of its own, so the night side does not swallow it. */
+export async function fillModel(file: 'orion' | 'tiangong', into: Group, each: (o: Object3D) => void = () => {}) {
+  try {
+    const model = await loadModel(file);
+    model.traverse(o => {
+      each(o);
+      if (!(o instanceof Mesh)) return;
+      for (const m of (Array.isArray(o.material) ? o.material : [o.material]) as MeshStandardMaterial[]) {
+        m.emissiveMap = m.map;
+        m.emissive.copy(m.color).multiplyScalar(0.3);
+      }
+    });
+    into.add(model);
+    into.userData.ready = true;
+  } catch (e) {
+    console.warn('model', file, e); // a dot shows where it is
+  }
+}
+export function freeAll(root: Group) {
+  root.traverse(o => {
+    const m = o as Mesh;
+    m.geometry?.dispose();
+    for (const x of m.material ? (Array.isArray(m.material) ? m.material : [m.material]) : []) x.dispose();
+  });
+}
+
 export class FlightView {
+  readonly trip = null;
+  readonly body = 'earth';
   flight: Flight | null = null;
   docking: Docking | null = null;
   manual = false;
@@ -118,36 +173,13 @@ export class FlightView {
     this.ship.add(this.flame);
     this.root.add(this.ship, this.station, this.jet, ...[this.now, this.old, this.goal, this.theirs].flatMap(l => [l.line, l.behind]), this.speed.group, this.gravity.group);
     scene.add(this.root);
-    void this.fill('orion', this.ship);
-    void this.fill('tiangong', this.station);
-  }
-
-  private async fill(file: 'orion' | 'tiangong', into: Group) {
-    try {
-      const model = await loadModel(file);
-      model.traverse(o => {
-        if (/^(alpha|beta)_/.test(o.name)) this.wings.push({ node: o, truss: o.name.startsWith('alpha') });
-        if (!(o instanceof Mesh)) return;
-        // Small signs on a map: light of their own, so the night side does not swallow them.
-        for (const m of (Array.isArray(o.material) ? o.material : [o.material]) as MeshStandardMaterial[]) {
-          m.emissiveMap = m.map;
-          m.emissive.copy(m.color).multiplyScalar(0.3);
-        }
-      });
-      into.add(model);
-      into.userData.ready = true;
-    } catch (e) {
-      console.warn('model', file, e); // a dot shows where it is
-    }
+    void fillModel('orion', this.ship);
+    void fillModel('tiangong', this.station, o => { if (/^(alpha|beta)_/.test(o.name)) this.wings.push({ node: o, truss: o.name.startsWith('alpha') }); });
   }
 
   dispose() {
     this.scene.remove(this.root);
-    this.root.traverse(o => {
-      const m = o as Mesh;
-      m.geometry?.dispose();
-      for (const x of m.material ? (Array.isArray(m.material) ? m.material : [m.material]) : []) x.dispose();
-    });
+    freeAll(this.root);
   }
 
   /** Starts a show or a flight of one's own; returns where to look from and how far off. */
@@ -179,6 +211,7 @@ export class FlightView {
   }
 
   get model(): Flight | Docking { return (this.flight ?? this.docking)!; }
+  get nearest(): number | null { return this.docking ? 0.03 : null; }
   get days() { return DAY + this.model.t / 86400; }
 
   /** The station while docking: its place and the axes that turn with it. */

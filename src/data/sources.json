@@ -163,6 +163,15 @@
         },
         {
           "what": {
+            "de": "Sternschnuppen: Höhepunkt, Anzahl, Radiant und Geschwindigkeit der Ströme; Verlauf, Umlaufzeit und Dicke (die einzelnen Sternschnuppen und Staubkörner sind erfunden)",
+            "en": "Meteor showers: peak, number, radiant and speed; how they rise and fall, period and thickness of the streams (the single meteors and grains are made up)"
+          },
+          "by": "J. Rendtel (ed.): IMO Meteor Shower Calendar 2027, International Meteor Organization; P. Jenniskens, A&A 287 (1994) 990",
+          "license": "citation",
+          "url": "https://www.imo.net/files/meteor-shower/cal2027.pdf"
+        },
+        {
+          "what": {
             "de": "Missweisung: wie weit der Kompass neben echtem Norden liegt (Handy an den Himmel halten)",
             "en": "Magnetic declination: how far the compass is off true north (phone held up to the sky)"
           },

@@ -10,6 +10,7 @@ import { fmt, lang, t } from './i18n';
 import { compassPoint, firstLook, passList } from './passlist';
 import { bodyName } from './targets';
 import type { App, SkyState } from './view/app';
+import { MANY } from './view/meteors';
 
 /** Zenith sky brightness (mag/arcsec²) on a clear moonless night, roughly, for kinds of places. */
 export const PRESETS: [number, string][] = [
@@ -110,6 +111,9 @@ export class SkyPanel {
     const natural = el('input', { type: 'checkbox' }) as HTMLInputElement;
     natural.checked = s.natural;
     natural.addEventListener('change', () => { s.natural = natural.checked; this.save(); });
+    const many = el('input', { type: 'checkbox' }) as HTMLInputElement;
+    many.checked = this.app.manyMeteors;
+    many.addEventListener('change', () => { this.app.manyMeteors = many.checked; });
     const back = el('button', { class: 'sky-back' }, '← ' + t('sky.back'));
     back.addEventListener('click', () => this.close());
     const ratio = nLFromMag(s.sqm) / nLFromMag(NATURAL_REFERENCE_MAG) - 1;
@@ -123,7 +127,7 @@ export class SkyPanel {
       el('label', { class: 'sky-row' }, t('sky.sqm'), sqm,
         el('span', { class: 'extra' }, ratio > 0.01 ? t('sky.ratio', { x: fmt(ratio * 100, 2) }) : t('sky.noArtificial'))),
       el('label', { class: 'sky-check' }, natural, t('sky.natural')),
-      this.stats, this.passes(), this.list,
+      this.stats, el('label', { class: 'sky-check' }, many, t('sky.manyMeteors', { n: String(MANY) })), this.passes(), this.list,
       el('p', { class: 'note' }, t('sky.note')),
       back,
     );
@@ -169,6 +173,8 @@ export class SkyPanel {
     const covered = n.sun.alt > -1 ? n.sun.cover.area : 0;
     if (covered > 0) rows.splice(1, 0, [t('sky.solarEclipse'), t(`sky.covered.${n.sun.cover.kind}`, { x: fmt(covered * 100, 2) })]);
     if (n.moon.umbra > 0 && n.moon.alt > -1) rows.splice(2, 0, [t('sky.lunarEclipse'), n.moon.umbra >= 1 ? t('sky.umbra.total') : t('sky.umbra.part', { x: fmt(n.moon.umbra * 100, 2) })]);
+    const showers = this.app.showers.filter(x => x.rate >= 1).sort((a, b) => b.rate - a.rate);
+    if (showers.length) rows.push([t('sky.meteors'), showers.map(x => t('sky.meteorRate', { name: x.shower[lang], n: fmt(Math.round(x.rate)) })).join('; ')]);
     this.stats.replaceChildren(...rows.map(([k, v]) => el('tr', {}, el('th', {}, k), el('td', {}, v))));
 
     const name = (c: (typeof st.constellations)[number]['c']) => (lang === 'de' ? c.de : c.en) || c.la;
@@ -191,6 +197,16 @@ export class SkyPanel {
 
   get place() {
     return this.state.place;
+  }
+
+  /** The user's own place and sky, also while a tour shows another one. */
+  get here(): SkyState {
+    return loadSkyState();
+  }
+
+  /** Has the user ever given a place? */
+  get known() {
+    return localStorage.getItem('sky') != null;
   }
 
   /** A satellite's pass: the sky where it comes up, half a minute before. */

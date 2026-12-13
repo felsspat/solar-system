@@ -30,6 +30,9 @@
   K. Krisciunas, B. E. Schaefer, "A model of the brightness of moonlight", PASP 103 (1991) 1033,
   https://doi.org/10.1086/132921; B. E. Schaefer, "Telescopic limiting magnitudes", PASP 102 (1990) 212. Formulas written
   anew in `src/astro/sky.ts`.
+- **Meteor showers** (`src/data/showers.json`): peak, number, radiant, speed from J. Rendtel (ed.), IMO Meteor Shower Calendar 2027,
+  International Meteor Organization, https://www.imo.net/files/meteor-shower/cal2027.pdf; rise and fall, drift, period and
+  thickness from P. Jenniskens, "Meteor stream activity I", Astronomy & Astrophysics 287 (1994) 990. Figures only.
 - **Planet magnitudes**: Explanatory Supplement to the Astronomical Almanac (1992), as given in J. Meeus, Astronomical
   Algorithms, 2nd ed. (1998), ch. 41.
 - **Constellation lines and names** (`public/data/constellations.json`, line points matched to HYG stars):

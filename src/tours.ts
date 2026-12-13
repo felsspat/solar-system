@@ -3,6 +3,7 @@ import data from './data/tours.json';
 import { type V3, scale, sub } from './astro/math';
 import { altAz, observer } from './astro/sky';
 import type { DemoId } from './astro/flight';
+import type { TripId } from './astro/trips';
 import { daysFromDate } from './astro/time';
 import { FlightPanel } from './flightpanel';
 import { lang, t } from './i18n';
@@ -24,13 +25,19 @@ export interface Stop {
   target?: string;
   dist?: number;
   /** Where to look from: the Sun's side, the far side from the Sun, high above the planets' plane, the Earth. */
-  from?: 'sun' | 'back' | 'above' | 'earth';
+  from?: 'sun' | 'back' | 'above' | 'earth' | 'moon' | 'antiearth';
+  /** Or straight above a place on the body (latitude, east longitude). */
+  over?: [number, number];
+  /** Of the moons only these (and those chosen). */
+  moons?: string[];
+  /** Names at places on the ground. */
+  marks?: { body: string; lat: number; lon: number; name: Text }[];
   /** Or at these angles (degrees), yaw counted from the direction to the Sun. */
   yaw?: number;
   pitch?: number;
   sky?: { lat: number; lon: number; height: number; sqm: number; at: string; fov: number };
   /** A made-up ship shows it (src/astro/flight.ts); fly: one starts at the controls. */
-  demo?: DemoId | 'dock';
+  demo?: DemoId | 'dock' | TripId;
   fly?: boolean;
   /** Technical terms, explained below the text. */
   terms?: { name: Text; text: Text }[];
@@ -44,7 +51,7 @@ export interface Tour {
   intro: Text;
   stops: Stop[];
 }
-export const TOURS = data.tours as Tour[];
+export const TOURS = data.tours as unknown as Tour[];
 
 const tx = (v: Text) => v[lang];
 
@@ -137,6 +144,8 @@ export class Tours {
     this.app.pathOf = null;
     this.end = Infinity;
     this.waiting = false;
+    this.app.marks = [];
+    this.app.onlyMoons = null;
     document.body.classList.remove('touring');
     if (this.app.sky) this.sky.close();
     this.sky.forget();
@@ -210,6 +219,8 @@ export class Tours {
   private show(instant: boolean) {
     const { app } = this, stop = this.tour!.stops[this.index];
     const target = stop.target ? this.host.find(stop.target) : null;
+    app.onlyMoons = stop.moons ? new Set(stop.moons) : null;
+    app.marks = (stop.marks ?? []).map(m => ({ body: app.system.get(m.body)!, lat: m.lat, lon: m.lon, text: () => tx(m.name) }));
     this.waiting = !!stop.target && !target;
     if (stop.demo) {
       this.end = Infinity;
@@ -237,7 +248,9 @@ export class Tours {
       const at = (yaw: number, pitch: number): V3 => [Math.cos(pitch) * Math.cos(yaw), Math.cos(pitch) * Math.sin(yaw), Math.sin(pitch)];
       if (stop.from === 'sun') from = scale(p, -1);
       else if (stop.from === 'back') from = p;
-      else if (stop.from === 'earth') from = sub(pos[app.system.get('earth')!.index], p);
+      else if (stop.from === 'earth' || stop.from === 'moon') from = sub(pos[app.system.get(stop.from)!.index], p);
+      else if (stop.from === 'antiearth') from = sub(p, pos[app.system.get('earth')!.index]);
+      else if (stop.over) from = app.system.ground(target.body, ...stop.over);
       else if (stop.from === 'above') from = at(toSun, 1.2);
       else if (stop.yaw != null) from = at(toSun + (stop.yaw * Math.PI) / 180, ((stop.pitch ?? 0) * Math.PI) / 180);
     }
