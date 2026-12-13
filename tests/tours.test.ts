@@ -47,6 +47,8 @@ describe('guided tours', () => {
       const where = `${tour.id}: ${s.title.en}`;
       for (const t of [tour.title, tour.intro, s.title, s.text]) expect(t.de && t.en, where).toBeTruthy();
       if (s.date) expect(Number.isFinite(day(s.date)), where).toBe(true);
+      for (const x of s.terms ?? []) for (const t of [x.name, x.text]) expect(t.de && t.en, where).toBeTruthy();
+      if (s.demo) continue; // tests/flight.test.ts
       if (s.until) expect(day(s.until), where).toBeGreaterThan(day(s.date!));
       const [kind, id] = (s.target ?? `body=${s.sky!.at}`).split('=');
       if (kind === 'star') {
@@ -79,6 +81,21 @@ describe('guided tours', () => {
     expect(gap('sc-98', 'earth', '2026-12-12T00:00Z') / 299792.458 / 3600).toBeGreaterThan(9);
     expect(speed('sc-31', '2026-12-12T00:00Z')).toBeGreaterThan(speed('sc-98', '2026-12-12T00:00Z') + 2);
     expect(system.get('charon')!.radius! / system.get('pluto')!.radius!).toBeCloseTo(0.5, 1);
+  });
+
+  it('tell the truth about OSIRIS-REx', () => {
+    const height = (iso: string) => Math.min(...Array.from({ length: 121 }, (_, k) => gap('sc-64', 'earth', new Date(Date.parse(iso) + (k - 60) * 60e3).toISOString()))) - 6378;
+    expect(height('2017-09-22T16:52Z')).toBeCloseTo(17200, -2);
+    expect(Math.abs(height('2023-09-24T14:45Z') - 774)).toBeLessThan(5);
+    expect(gap('sc-64', 'earth', '2023-09-24T10:42Z')).toBeGreaterThan(100000);
+    expect(gap('sc-64', 'earth', '2023-09-24T10:42Z')).toBeLessThan(115000);
+    expect(gap('sc-64', 'bennu', '2018-12-03T17:10Z')).toBeCloseTo(19, -0.3);
+    expect(gap('sc-64', 'bennu', '2020-10-20T21:50Z')).toBeLessThan(0.23);
+    expect(gap('sc-64', 'bennu', '2020-10-20T17:30Z')).toBeGreaterThan(0.7);
+    expect(system.get('bennu')!.orbit!.i).toBeCloseTo(6, 0);
+    const b = system.get('bennu')!, r = 1.75; // km: half way between the nearest and the farthest point
+    expect((2 * Math.PI * Math.sqrt(r ** 3 / b.gm!)) / 86400).toBeCloseTo(2.4, 0);
+    expect(Math.sqrt(b.gm! / r) * 1e5).toBeCloseTo(5, 0);
   });
 
   it('tell the truth about Rosetta', () => {

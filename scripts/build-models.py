@@ -4,15 +4,15 @@ NASA 3D Resources (github.com/nasa/NASA-3D-Resources, "free and without copyrigh
 Voyager (B), Cassini–Huygens (A), Juno (A), Rosetta; loaded once into .cache/models. Tiangong and Orion are built here from their published sizes
 (no free models were found). The nucleus of comet 67P: shape from scripts/build-nucleus.py, in km, axes as three.js wants them after export.
 
-Run from the project's folder:  blender -b --factory-startup -P scripts/build-models.py -- [iss hubble webb voyager tiangong cassini juno orion rosetta nucleus]
+Run from the project's folder:  blender -b --factory-startup -P scripts/build-models.py -- [iss hubble webb voyager tiangong cassini juno orion rosetta osiris_rex nucleus bennu]
 
 Every model in metres, in axes the page turns into place (src/view/models.ts). Here in Blender:
   stations: +X the way they fly, +Z away from the Earth, +Y to port (left).
   hubble:   +Z the way it looks.   webb: −Z towards the Sun, −Y the way it looks.   voyager, cassini, juno: +Z the way the dish points.
-  rosetta: −Z the way the cameras look, wings along Y with the cells towards +Z.
+  rosetta, osiris-rex: −Z the way the cameras look, wings along Y with the cells towards +Z.
   orion: +Z the way the capsule's tip points (away from the Sun while coasting).
 Solar wings are nodes of their own: `alpha_*` turn around the truss (Y), in them `beta_<where the cells look: pY, mY, pZ>_*` around
-their length (X). `until_<date>`: shown only before that day (Huygens, Philae; `_<hhmm>` UTC may follow).
+their length (X). `until_<date>`: shown only before that day (Huygens, Philae, the capsule of OSIRIS-REx; `_<hhmm>` UTC may follow).
 """
 import math
 import os
@@ -38,6 +38,7 @@ FILES = {
     'cassini-a': 'Cassini-Huygens (A)/Cassini-Huygens (A).glb',
     'juno-a': 'Juno (A)/Juno (A).glb',
     'rosetta': 'Rosetta/Rosetta.glb',
+    'osiris-rex': 'Origins, Spectral Interpretation, Resource Identification, and Security - Regolith Explorer (OSIRIS-REx)/OSIRIS-REx.glb',
 }
 
 
@@ -179,7 +180,7 @@ def middle(o):
     return sum((o.matrix_world @ Vector(c) for c in o.bound_box), Vector()) / 8
 
 
-def export(name):
+def export(name, uv_bits=12):
     bpy.context.view_layer.update()
     keep = [o for o in bpy.context.scene.objects if o.type == 'MESH']
     pts = [o.matrix_world @ Vector(c) for o in keep for c in o.bound_box]
@@ -188,7 +189,7 @@ def export(name):
     file = os.path.join(OUT, name + '.glb')
     bpy.ops.export_scene.gltf(filepath=file, export_format='GLB', export_image_format='WEBP', export_image_quality=80,
                               export_draco_mesh_compression_enable=True, export_draco_mesh_compression_level=6,
-                              export_draco_position_quantization=14, export_draco_normal_quantization=8, export_draco_texcoord_quantization=12,
+                              export_draco_position_quantization=14, export_draco_normal_quantization=8, export_draco_texcoord_quantization=uv_bits,
                               export_animations=False, export_yup=True, export_tangents=False)
     print(f'MODEL {name}: {os.path.getsize(file) / 1e6:.2f} MB, {sum(tris(o) for o in keep)} triangles, size {[round(s, 1) for s in size]} m')
 
@@ -315,6 +316,94 @@ def rosetta():
         hang(o, alpha)
         o.name = f'wing_{k}'
     export('rosetta')
+
+
+def osiris_rex():
+    """One mesh, 34.66 units wide for 6.2 m. The file: deck with cameras and capsule up, wings along Y, cells down: turned over. The many small
+    solar cells become one picture."""
+    o = next(x for x in load('osiris-rex') if x.type == 'MESH')
+    k = 6.2 / 34.66
+    settle([o], Matrix(((-k, 0, 0, 0), (0, k, 0, 0), (0, 0, -k, 0), (0, 0, 0, 1))))
+    names = [m.name for m in o.data.materials]
+    for m in list(bpy.data.materials):
+        plain(m, lambda i: 1024)
+
+    def split(test, name):
+        bpy.ops.object.select_all(action='DESELECT')
+        before = set(bpy.context.scene.objects)
+        for p in o.data.polygons:
+            p.select = test(p)
+        o.select_set(True)
+        bpy.context.view_layer.objects.active = o
+        bpy.context.tool_settings.mesh_select_mode = (False, False, True)
+        bpy.ops.object.mode_set(mode='EDIT')
+        bpy.ops.mesh.separate(type='SELECTED')
+        bpy.ops.object.mode_set(mode='OBJECT')
+        part = (set(bpy.context.scene.objects) - before).pop()
+        part.name = name
+        return part
+    split(lambda p: names[p.material_index].startswith('SRC-'), 'until_2023-09-24_1042')  # the capsule with the sample, set free then
+    cells = split(lambda p: 'SolarFaces' in names[p.material_index], 'cells')
+    wings = split(lambda p: abs(p.center.y) > 6.55 * k, 'wings')
+    pts = np.array([v.co for v in cells.data.vertices])
+    bpy.data.objects.remove(cells)
+    n = 480
+    rng = np.random.default_rng(2)
+    shade = np.kron(rng.uniform(0.75, 1.1, (24, 24)), np.ones((20, 20)))
+    line = (np.arange(n) % 20 == 0)
+    shade = np.where(line[:, None] | line[None, :], 1.7, shade)
+    image = bpy.data.images.new('cells', n, n)
+    image.pixels.foreach_set(np.dstack([shade * c for c in (0.11, 0.14, 0.30)] + [np.ones((n, n))]).astype(np.float32).ravel())
+    image.pack()
+    m = bpy.data.materials.new('cells')
+    bsdf = next(x for x in m.node_tree.nodes if x.type == 'BSDF_PRINCIPLED')
+    bsdf.inputs['Roughness'].default_value = 0.5
+    t = m.node_tree.nodes.new('ShaderNodeTexImage')
+    t.image = image
+    m.node_tree.links.new(t.outputs['Color'], bsdf.inputs['Base Color'])
+    parts = [wings]
+    for s in (-1, 1):
+        q = pts[pts[:, 1] * s > 0]
+        (x0, y0, _), (x1, y1, z) = q.min(0), q.max(0)
+        mesh = bpy.data.meshes.new('cells')
+        mesh.from_pydata([(x0, y0, z + 0.001), (x1, y0, z + 0.001), (x1, y1, z + 0.001), (x0, y1, z + 0.001)], [], [(0, 1, 2, 3)])
+        uv = mesh.uv_layers.new(name=wings.data.uv_layers[0].name if wings.data.uv_layers else 'UVMap')
+        for c, at in zip(uv.data, ((0, 0), (1, 0), (1, 1), (0, 1))):
+            c.uv = at
+        mesh.materials.append(m)
+        part = bpy.data.objects.new('cells', mesh)
+        bpy.context.scene.collection.objects.link(part)
+        parts.append(part)
+    wings = join(parts, 'wing')
+    root = np.array([v.co for v in wings.data.vertices])
+    root = root[np.abs(root[:, 1]) < 7.0 * k].mean(0)  # where they hang on their motors
+    print('MODEL axis of the wings', root)
+    hang(wings, node('alpha_wings', (root[0], 0, root[2])))
+    export('osiris-rex')
+
+
+def bennu():
+    """Asteroid Bennu as measured (scripts/build-bennu.py), km; the map lies on it by latitude and longitude (u 0.5: the prime meridian)."""
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    bpy.ops.wm.obj_import(filepath=os.path.join(CACHE, 'bennu.obj'), forward_axis='Y', up_axis='Z')
+    o = bpy.context.selected_objects[0]
+    o.name = 'bennu'
+    o.data.shade_smooth()
+    o.data.materials.clear()
+    uv = o.data.uv_layers.new(name='UVMap')
+    v = np.array([p.co for p in o.data.vertices])
+    u = 0.5 + np.arctan2(v[:, 1], v[:, 0]) / (2 * math.pi)
+    lat = np.arcsin(v[:, 2] / np.linalg.norm(v, axis=1)) / math.pi
+    flat = np.hypot(v[:, 0], v[:, 1])
+    for f in o.data.polygons:
+        a = u[list(f.vertices)]
+        if a.max() - a.min() > 0.5:  # across longitude 180°: on beyond the edge of the map
+            a = np.where(a < 0.5, a + 1, a)
+        for loop, x, k in zip(f.loop_indices, a, f.vertices):
+            if flat[k] < 1e-5:  # the pole itself
+                x = np.mean([y for y, j in zip(a, f.vertices) if j != k])
+            uv.data[loop].uv = (x, 0.5 - lat[k])  # glTF counts from the top, the page's maps from the bottom
+    export('bennu', 14)
 
 
 def nucleus():
@@ -564,6 +653,6 @@ def orion():
 
 
 wanted = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
-for f in (iss, hubble, webb, voyager, tiangong, cassini, juno, orion, rosetta, nucleus):
+for f in (iss, hubble, webb, voyager, tiangong, cassini, juno, orion, rosetta, osiris_rex, nucleus, bennu):
     if not wanted or f.__name__ in wanted:
         f()

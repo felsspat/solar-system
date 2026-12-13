@@ -53,6 +53,9 @@ jobs:
       # Where polar lights are expected, one file from NOAA.
       - run: node scripts/build-aurora.mjs
         continue-on-error: true
+      # Lightning of the last 20 minutes and samples of the last day, 240 files (85 MB) from NOAA.
+      - run: node scripts/build-lightning.mjs
+        continue-on-error: true
       # Type check + Vite build into dist/ (base './', so it works under /solar-system/)
       - run: npm run build
       - uses: actions/upload-pages-artifact@v5

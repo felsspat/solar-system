@@ -2,7 +2,9 @@
 import data from './data/tours.json';
 import { type V3, scale, sub } from './astro/math';
 import { altAz, observer } from './astro/sky';
+import type { DemoId } from './astro/flight';
 import { daysFromDate } from './astro/time';
+import { FlightPanel } from './flightpanel';
 import { lang, t } from './i18n';
 import type { SkyPanel } from './skypanel';
 import type { Target } from './targets';
@@ -27,6 +29,11 @@ export interface Stop {
   yaw?: number;
   pitch?: number;
   sky?: { lat: number; lon: number; height: number; sqm: number; at: string; fov: number };
+  /** A made-up ship shows it (src/astro/flight.ts); fly: one starts at the controls. */
+  demo?: DemoId | 'dock';
+  fly?: boolean;
+  /** Technical terms, explained below the text. */
+  terms?: { name: Text; text: Text }[];
   /** Offers the list of events. */
   events?: boolean;
 }
@@ -61,12 +68,16 @@ export class Tours {
   private tour: Tour | null = null;
   private index = 0;
   private end = Infinity;
+  private flight: FlightPanel;
+  /** Stays as one left it; open at first where there is room. */
+  private termsOpen = window.matchMedia('(min-width: 801px) and (min-height: 700px)').matches;
   /** A stop whose body has not been loaded yet. */
   private waiting = false;
   /** The time shown before the tour, and when that was. */
   private before: { days: number; at: number } | null = null;
 
   constructor(private app: App, private sky: SkyPanel, private host: TourHost) {
+    this.flight = new FlightPanel(app, () => this.render());
     this.dialog = el('dialog', { id: 'tours', class: 'window' }) as HTMLDialogElement;
     this.dialog.addEventListener('click', e => { if (e.target === this.dialog) this.dialog.close(); });
     this.panel = el('section', { id: 'tour', 'aria-live': 'polite' });
@@ -77,6 +88,13 @@ export class Tours {
       else if (e.key === 'ArrowLeft') this.go(this.index - 1);
       else if (e.key === 'Escape') this.close();
     });
+  }
+
+  /** The time bar's slower and faster while a ship is flown; false: there is none. */
+  pace(d: number): boolean {
+    if (!this.app.demo) return false;
+    this.flight.step(d);
+    return true;
   }
 
   /** The tour and stop (from 1) shown now. */
@@ -122,6 +140,7 @@ export class Tours {
     document.body.classList.remove('touring');
     if (this.app.sky) this.sky.close();
     this.sky.forget();
+    this.flight.stop();
     // Back to the time one came from, as if it had gone on.
     this.host.setTime(this.before!.days + (Date.now() - this.before!.at) / 86400000, 0);
     this.before = null;
@@ -168,16 +187,23 @@ export class Tours {
       });
       body.append(open);
     }
+    if (stop.terms) {
+      const box = el('details', { class: 'terms' }, el('summary', {}, `📖 ${t('tour.terms')} (${stop.terms.length})`),
+        el('dl', {}, ...stop.terms.flatMap(x => [el('dt', {}, tx(x.name)), el('dd', {}, tx(x.text))])));
+      box.open = this.termsOpen;
+      box.addEventListener('toggle', () => { this.termsOpen = box.open; });
+      body.append(box);
+    }
     body.append(...tourVideoBox(tour.id));
     this.panel.replaceChildren(close, el('div', { class: 'kind' }, `${tour.icon} ${tx(tour.title)} · ${index + 1}/${tour.stops.length}`),
-      el('h2', {}, tx(stop.title)), body, dots, el('div', { class: 'steps' }, back, next));
+      el('h2', {}, tx(stop.title)), body, ...(stop.demo ? [this.flight.box()] : []), dots, el('div', { class: 'steps' }, back, next));
   }
 
   private go(index: number, instant = false) {
     if (!this.tour || index < 0 || index >= this.tour.stops.length) return;
     this.index = index;
-    this.render();
     this.show(instant);
+    this.render();
   }
 
   /** Time and view of the current stop. */
@@ -185,6 +211,12 @@ export class Tours {
     const { app } = this, stop = this.tour!.stops[this.index];
     const target = stop.target ? this.host.find(stop.target) : null;
     this.waiting = !!stop.target && !target;
+    if (stop.demo) {
+      this.end = Infinity;
+      this.flight.start(stop.demo, !!stop.fly, instant);
+      return;
+    }
+    this.flight.stop();
     if (this.waiting) return;
     const days = daysFromDate(stop.date ? Date.parse(stop.date) : Date.now());
     this.end = stop.until ? daysFromDate(Date.parse(stop.until)) : Infinity;

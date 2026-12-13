@@ -289,8 +289,8 @@
         },
         {
           "what": {
-            "de": "Orte der Raumsonden und der Teleskope Webb, Euclid und Roman (2020–2035, Voyager ab 1977, alle 2 Tage; Vorbeiflüge an Planeten alle 5 Minuten, Hera bei Didymos alle 2 Stunden), Cassini, Juno, Artemis II und Rosetta, Bahnen von Didymos und Dimorphos",
-            "en": "Positions of the space probes and of the Webb, Euclid and Roman telescopes (2020–2035, Voyager from 1977, every 2 days; passes of planets every 5 minutes, Hera at Didymos every 2 hours), Cassini, Juno, Artemis II and Rosetta, orbits of Didymos and Dimorphos"
+            "de": "Orte der Raumsonden und der Teleskope Webb, Euclid und Roman (2020–2035, Voyager ab 1977, alle 2 Tage; Vorbeiflüge an Planeten alle 5 Minuten, Hera bei Didymos alle 2 Stunden), Cassini, Juno, Artemis II, Rosetta und OSIRIS-REx, Bahnen von Didymos, Dimorphos und Bennu",
+            "en": "Positions of the space probes and of the Webb, Euclid and Roman telescopes (2020–2035, Voyager from 1977, every 2 days; passes of planets every 5 minutes, Hera at Didymos every 2 hours), Cassini, Juno, Artemis II, Rosetta and OSIRIS-REx, orbits of Didymos, Dimorphos and Bennu"
           },
           "by": "JPL Horizons, NASA/JPL Solar System Dynamics",
           "license": "public-domain",
@@ -316,8 +316,8 @@
         },
         {
           "what": {
-            "de": "3D-Modelle von ISS, Hubble, James Webb, Voyager, Cassini, Juno und Rosetta (NASA 3D Resources, verkleinert). Tiangong und Orion sind eigene Modelle nach veröffentlichten Maßen",
-            "en": "3D models of the ISS, Hubble, James Webb, Voyager, Cassini, Juno and Rosetta (NASA 3D Resources, reduced). Tiangong and Orion are models of our own from published sizes"
+            "de": "3D-Modelle von ISS, Hubble, James Webb, Voyager, Cassini, Juno, Rosetta und OSIRIS-REx (NASA 3D Resources, verkleinert). Tiangong und Orion sind eigene Modelle nach veröffentlichten Maßen",
+            "en": "3D models of the ISS, Hubble, James Webb, Voyager, Cassini, Juno, Rosetta and OSIRIS-REx (NASA 3D Resources, reduced). Tiangong and Orion are models of our own from published sizes"
           },
           "by": "NASA",
           "license": "public-domain",
@@ -331,6 +331,24 @@
           "by": "ESA SPICE Service, NAIF",
           "license": "acknowledgement",
           "url": "https://naif.jpl.nasa.gov/pub/naif/ROSETTA/"
+        },
+        {
+          "what": {
+            "de": "Form und Drehung des Asteroiden Bennu, vom Laser-Höhenmesser und den Kameras der Sonde OSIRIS-REx vermessen (SPICE-Daten der Mission)",
+            "en": "Shape and rotation of asteroid Bennu, measured by the laser altimeter and the cameras of the probe OSIRIS-REx (SPICE data of the mission)"
+          },
+          "by": "NASA/University of Arizona/CSA, NAIF",
+          "license": "public-domain",
+          "url": "https://naif.jpl.nasa.gov/pub/naif/ORX/"
+        },
+        {
+          "what": {
+            "de": "Karte von Bennu aus Fotos von OSIRIS-REx (Bennett u. a. 2021), von 5 cm auf 20 cm pro Bildpunkt verkleinert",
+            "en": "Map of Bennu from photographs by OSIRIS-REx (Bennett et al. 2021), reduced from 5 cm to 20 cm per pixel"
+          },
+          "by": "NASA/Goddard/University of Arizona, USGS Astrogeology",
+          "license": "public-domain",
+          "url": "https://astrogeology.usgs.gov/search/map/bennu_osiris_rex_ocams_global_pan_mosaic_5cm"
         },
         {
           "what": {
@@ -358,6 +376,15 @@
           "by": "NOAA Space Weather Prediction Center",
           "license": "public-domain",
           "url": "https://www.swpc.noaa.gov/products/aurora-30-minute-forecast"
+        },
+        {
+          "what": {
+            "de": "Blitze aus 20 Minuten und Stichproben der letzten 24 Stunden, gemessen von den Wettersatelliten GOES-18 und GOES-19 (Geostationary Lightning Mapper), alle drei Stunden einmal für alle geholt",
+            "en": "Lightning of 20 minutes and samples of the last 24 hours, measured by the weather satellites GOES-18 and GOES-19 (Geostationary Lightning Mapper), fetched once for everyone every three hours"
+          },
+          "by": "NOAA NESDIS, Open Data Dissemination",
+          "license": "public-domain",
+          "url": "https://registry.opendata.aws/noaa-goes"
         },
         {
           "what": {
@@ -519,8 +546,8 @@
       "en": "Mars rovers (tests/rovers.test.ts): every rover stands on the surface of Mars at its latitude and longitude in Mars' own frame, while Mars turns; before landing it is not there; the path ends at the rover; Curiosity is in Gale crater, Perseverance in Jezero crater. Spirit and Opportunity stand where they ended, not where they landed; the sharp pictures lie at the right place around every rover. Checked in the picture: Curiosity's path leads around the dunes at Mount Sharp, Opportunity's along the rim of Endeavour crater."
     },
     {
-      "de": "Missionen (tests/missions.test.ts): Cassini, Juno, Artemis II und Rosetta stehen dort, wo JPL Horizons sie angibt (an über 800 Zeitpunkten, die wir nicht gespeichert haben). Beim Mondvorbeiflug von Artemis II verschwindet die Erde bei uns für 40 Minuten hinter dem Mond, so lange wie die gemeldete Funkstille, und danach die Sonne für fast eine Stunde. Cassini trifft Titan und Enceladus, Juno Ganymed und Io zur richtigen Zeit.",
-      "en": "Missions (tests/missions.test.ts): Cassini, Juno, Artemis II and Rosetta are where JPL Horizons has them (at more than 800 moments we did not store). When Artemis II passes the Moon, the Earth disappears behind it for 40 minutes, as long as the reported radio silence, and then the Sun for almost an hour. Cassini meets Titan and Enceladus, Juno Ganymede and Io at the right time."
+      "de": "Missionen (tests/missions.test.ts): Cassini, Juno, Artemis II, Rosetta und OSIRIS-REx stehen dort, wo JPL Horizons sie angibt (an über 1000 Zeitpunkten, die wir nicht gespeichert haben). Beim Mondvorbeiflug von Artemis II verschwindet die Erde bei uns für 40 Minuten hinter dem Mond, so lange wie die gemeldete Funkstille, und danach die Sonne für fast eine Stunde. Cassini trifft Titan und Enceladus, Juno Ganymed und Io zur richtigen Zeit. OSIRIS-REx kommt am 20. Oktober 2020 in der richtigen Minute am echten Landeplatz auf Bennu an, 4,5 Meter über dem vermessenen Boden: etwa so lang ist ihr Greifarm.",
+      "en": "Missions (tests/missions.test.ts): Cassini, Juno, Artemis II, Rosetta and OSIRIS-REx are where JPL Horizons has them (at more than 1000 moments we did not store). When Artemis II passes the Moon, the Earth disappears behind it for 40 minutes, as long as the reported radio silence, and then the Sun for almost an hour. Cassini meets Titan and Enceladus, Juno Ganymede and Io at the right time. OSIRIS-REx arrives at the real site on Bennu in the right minute of 20 October 2020, 4.5 metres above the measured ground: about the length of its arm."
     },
     {
       "de": "Monde (tests/moons.test.ts): Orte der großen Monde von Mars, Jupiter, Saturn, Uranus und Neptun, verglichen mit JPL Horizons an elf Tagen zwischen 1990 und 2030.",
@@ -575,8 +602,8 @@
   ],
   "planned": [
     {
-      "de": "Mehr vom echten Wetter: Blitze. (Die Wolken der letzten 24 Stunden gibt es schon.)",
-      "en": "More of the real weather: lightning. (The clouds of the last 24 hours are there already.)"
+      "de": "Blitze auch über Europa, Afrika und Asien. (Die über Amerika und den Meeren daneben gibt es schon.)",
+      "en": "Lightning over Europe, Africa and Asia too. (That over the Americas and the oceans beside them is there already.)"
     },
     {
       "de": "Lichtverschmutzung je Ort aus einem Weltatlas statt einer Eingabe (Datenquelle mit passender Lizenz wird noch geklärt).",

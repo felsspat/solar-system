@@ -156,5 +156,48 @@
     "orbit": true
    }
   ]
+ },
+ {
+  "id": "sc-64",
+  "file": "osiris-rex",
+  "name": "OSIRIS-REx",
+  "kind": "probe",
+  "horizons": "-64",
+  "from": 2457640.5069444445,
+  "to": 2462135.340277778,
+  "tour": "osiris-rex",
+  "wiki": {
+   "en": "OSIRIS-REx",
+   "de": "OSIRIS-REx"
+  },
+  "passes": [
+   {
+    "body": "earth",
+    "jd": 2458019.20278,
+    "km": 23595
+   },
+   {
+    "body": "bennu",
+    "jd": 2458456.21528,
+    "km": 19,
+    "arrival": true,
+    "orbit": true
+   },
+   {
+    "body": "earth",
+    "jd": 2460212.11528,
+    "km": 7152
+   },
+   {
+    "body": "earth",
+    "jd": 2460942.20972,
+    "km": 9824
+   },
+   {
+    "body": "earth",
+    "jd": 2461480.64583,
+    "km": 10564
+   }
+  ]
  }
 ]

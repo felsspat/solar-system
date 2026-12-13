@@ -5,7 +5,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { type CometsFile, cometBodies } from '../src/astro/comets';
 import { type MissionFile, type MissionHead, missionBodies } from '../src/astro/missions';
 import { type V3, dot, length, sub } from '../src/astro/math';
-import { SolarSystem } from '../src/astro/system';
+import { SolarSystem, poleFrame } from '../src/astro/system';
 import { J2000_JD, daysFromDate } from '../src/astro/time';
 import { eclipticFromEquatorial } from '../src/astro/math';
 import bodies from '../src/data/bodies.json';
@@ -33,6 +33,34 @@ describe('missions', () => {
       expect(off, `${h.name} at ${body}, ${jd}`).toBeLessThan(body === 'sun' ? 5000 : Math.max(15, r * 2e-4));
     }
     console.log('missions, largest difference as a share of the distance:', worst.toExponential(1));
+  });
+
+  it('bring OSIRIS-REx to the ground of Bennu, at the right place and minute', () => {
+    const craft = system.get('sc-64')!.craft!, bennu = system.get('bennu')!;
+    const { path } = craft.flybys!.find(f => f.orbit)!;
+    for (const [body, jd, ...p] of check['sc-64']) if (body === 'bennu') {
+      expect(length(sub(path!.at(jd - J2000_JD)!, p as V3)), String(jd)).toBeLessThan(Math.max(0.01, length(p as V3) * 2e-4));
+    }
+    const file = read('./bennu-check.json') as { touch: { jd: number; place: V3 }; axes: number[][] };
+    const off = (a: V3, b: V3) => (Math.acos(Math.min(1, dot(a, b) / length(a) / length(b))) * 180) / Math.PI;
+    for (const [d, ...v] of file.axes) {
+      const f = poleFrame(bennu.pole!, d);
+      expect(off(f.x, eclipticFromEquatorial(v.slice(0, 3) as V3)), String(d)).toBeLessThan(0.01);
+      expect(off(f.z, eclipticFromEquatorial(v.slice(3) as V3)), String(d)).toBeLessThan(0.01);
+    }
+    const days = file.touch.jd - J2000_JD, f = poleFrame(bennu.pole!, days), p = path!.at(days)!;
+    const place: V3 = [dot(p, f.x), dot(p, f.y), dot(p, f.z)];
+    expect(length(sub(place, file.touch.place))).toBeLessThan(0.003);
+    // The site Nightingale: 56° north, 42° east.
+    expect((Math.asin(place[2] / length(place)) * 180) / Math.PI).toBeCloseTo(56, -0.3);
+    expect((Math.atan2(place[1], place[0]) * 180) / Math.PI).toBeCloseTo(42, -0.3);
+    // After Bennu it flies on around the Sun, without a jump.
+    for (const iso of ['2018-10-01T00:00Z', '2021-06-19T23:30Z']) {
+      system.update(day(iso));
+      const a = system.pos[system.get('sc-64')!.index];
+      system.update(day(iso) + 0.05);
+      expect(length(sub(system.pos[system.get('sc-64')!.index], a)), iso).toBeLessThan(40 * 4320);
+    }
   });
 
   it('are exact to some metres at the comet', () => {

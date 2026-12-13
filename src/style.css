@@ -82,7 +82,7 @@ a { color: var(--accent); }
 
 /* 'Sources and tests' window */
 .link-button { background: none; border: 0; padding: 0; color: #8fb8ff; font: inherit; cursor: pointer; text-decoration: underline; }
-.window { max-width: 860px; width: calc(100vw - 32px); max-height: calc(100vh - 48px); padding: 20px 56px 20px 28px; overflow: auto;
+.window { max-width: 860px; width: calc(100vw - 32px); max-height: calc(100vh - 48px); padding: 20px 56px 20px 28px; overflow: hidden auto;
   background: rgba(14, 18, 28, 0.97); color: #dde3ec; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 12px; font-size: 14px; }
 .window::backdrop { background: rgba(0, 0, 0, 0.55); }
 .window h2 { margin: 0 0 6px; font-size: 22px; }
@@ -130,6 +130,28 @@ body.touring #info { display: none; }
 #tour .body { overflow: auto; font-size: 15px; line-height: 1.5; }
 #tour .body p { margin: 0 0 8px; }
 #tour .close { position: absolute; top: 4px; right: 6px; width: 36px; height: 36px; font-size: 22px; background: none; border: 0; cursor: pointer; }
+#tour .terms summary { cursor: pointer; color: #8fb8ff; }
+#tour .terms dl { margin: 6px 0 10px; font-size: 13.5px; line-height: 1.4; }
+#tour .terms dt { font-weight: 600; color: #ffc46b; }
+#tour .terms dd { margin: 0 0 7px; }
+#tour .flight { margin: 8px 0 2px; padding-top: 8px; border-top: 1px solid var(--line); flex: none; }
+.flight .say { min-height: 2.7em; line-height: 1.35; font-weight: 600; color: #ffc46b; }
+.flight .say.good { color: #8fe3b4; }
+.flight .say.bad { color: #ff9c8f; }
+.flight .values { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 14px; margin: 4px 0 8px; font-size: 12px; color: var(--dim); }
+.flight .values b { display: block; font-size: 15px; font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.flight .pad { display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 6px; margin-bottom: 8px; }
+.flight .thrust { padding: 6px 2px; border-radius: 8px; border: 1px solid rgba(255,196,107,.45); background: rgba(255,196,107,.14); cursor: pointer;
+  touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.flight .thrust span { margin-right: 6px; }
+.flight .thrust small { display: block; font-size: 11px; line-height: 1.2; opacity: .75; }
+.flight .thrust.on { background: #ffc46b; color: #221500; }
+.flight .modes { display: flex; flex-wrap: wrap; gap: 6px; }
+.flight .mode { flex: 1 1 auto; padding: 7px 8px; border-radius: 8px; border: 1px solid var(--line); background: rgba(255,255,255,.08); cursor: pointer; white-space: nowrap; }
+.flight .mode:disabled { opacity: .35; cursor: default; }
+.flight .clock { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; color: var(--dim); font-size: 12px; }
+.flight .clock .mode { flex: 0 0 48px; padding: 4px 8px; font-size: 18px; color: var(--text); }
+.flight .clock .rate { flex: 1; text-align: center; font-size: 15px; font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; }
 #tour .dots { display: flex; justify-content: center; margin: 8px 0 4px; }
 #tour .dot { width: 22px; height: 22px; padding: 7px; background: none; border: 0; cursor: pointer; }
 #tour .dot::before { content: ''; display: block; width: 8px; height: 8px; border-radius: 50%; background: rgba(255,255,255,.25); }
@@ -292,6 +314,14 @@ body:not(.sky-noinfo) #hold { margin-bottom: 64px; }
   #tour .close { width: 44px; height: 44px; top: 0; right: 0; }
   #tour .dots { margin: 2px 0; }
   #tour .step { min-height: 44px; }
+  /* Little room: while flying oneself only the controls, else the text scrolls above the numbers. */
+  #tour:has(.flight) { max-height: 56dvh; }
+  #tour:has(.flying) { max-height: 66dvh; }
+  #tour:has(.flying) .body, #tour:has(.flying) .dots { display: none; }
+  .flight .values { grid-template-columns: repeat(3, 1fr); gap: 2px 8px; margin: 2px 0 6px; font-size: 11px; }
+  .flight .values b { font-size: 13px; }
+  .flight .say { min-height: 0; }
+  .flight .thrust, .flight .mode { min-height: 44px; }
   /* A tour runs the time itself. */
   body.touring #bar { display: none; }
 
@@ -316,4 +346,8 @@ body:not(.sky-noinfo) #hold { margin-bottom: 64px; }
   #hold { bottom: calc(max(8px, env(safe-area-inset-bottom)) + 66px); }
   body.info-open #info { max-height: calc(100dvh - 130px); }
   #tour { top: 60px; max-height: none; }
+  #tour:has(.flight) { max-height: none; overflow-y: auto; }
+  #tour:has(.flight) .body { overflow: visible; flex: none; }
+  #tour:has(.flying) h2, #tour:has(.flying) .steps { display: none; }
+  #tour .flight.flying { margin-top: 0; padding-top: 4px; border: 0; }
 }

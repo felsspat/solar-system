@@ -10,7 +10,7 @@ import { flybyNow } from '../targets';
 import { relative } from './convert';
 
 export interface CraftModel {
-  file: 'iss' | 'tiangong' | 'hubble' | 'webb' | 'voyager' | 'cassini' | 'juno' | 'orion' | 'rosetta';
+  file: 'iss' | 'tiangong' | 'hubble' | 'webb' | 'voyager' | 'cassini' | 'juno' | 'orion' | 'rosetta' | 'osiris-rex';
   /** Largest size, metres. */
   metres: number;
   /** Download, MB. */
@@ -26,8 +26,18 @@ export const CRAFT_MODELS: Record<string, CraftModel> = {
   'sc-82': { file: 'cassini', metres: 18, mb: 0.3 },
   'sc-61': { file: 'juno', metres: 22, mb: 0.8 },
   'sc-226': { file: 'rosetta', metres: 32, mb: 0.4 },
+  'sc-64': { file: 'osiris-rex', metres: 6.2, mb: 0.9 },
   'sc-1024': { file: 'orion', metres: 19, mb: 0.1 },
 };
+/** Loads a model (public/models/<file>.glb). */
+export async function loadModel(file: string, progress?: (bytes: number) => void): Promise<Group> {
+  const draco = new DRACOLoader().setDecoderPath(`${import.meta.env.BASE_URL}draco/`);
+  try {
+    return (await new GLTFLoader().setDRACOLoader(draco).loadAsync(`${import.meta.env.BASE_URL}models/${file}.glb`, e => progress?.(e.loaded))).scene;
+  } finally {
+    draco.dispose();
+  }
+}
 /** A good distance to look from, km. */
 export const modelDistance = (m: CraftModel) => (m.metres * 1.5) / 1000;
 /** Light of the model's own colour on the side away from the Sun: else half of it would be plain black. */
@@ -42,7 +52,7 @@ export class ModelView {
   private wings: { node: Object3D; truss: boolean; cells: 'pY' | 'mY' | 'pZ' }[] = [];
   private materials: { m: MeshStandardMaterial; color: Color }[] = [];
   private lit = -1;
-  /** Parts there only until a day (Huygens on Cassini, Philae on Rosetta). */
+  /** Parts there only until a day (Huygens on Cassini, Philae on Rosetta, the capsule of OSIRIS-REx). */
   private leaving: { node: Object3D; until: number }[] = [];
   private spin = 0;
   private days = NaN;
@@ -59,12 +69,10 @@ export class ModelView {
   }
   private async fetch(progress?: (share: number) => void): Promise<boolean> {
     this.failed = false;
-    const draco = new DRACOLoader().setDecoderPath(`${import.meta.env.BASE_URL}draco/`);
     try {
-      const gltf = await new GLTFLoader().setDRACOLoader(draco).loadAsync(`${import.meta.env.BASE_URL}models/${this.model.file}.glb`,
-        e => progress?.(Math.min(1, e.loaded / (this.model.mb * 1e6))));
+      const scene = await loadModel(this.model.file, bytes => progress?.(Math.min(1, bytes / (this.model.mb * 1e6))));
       const seen = new Set<MeshStandardMaterial>();
-      gltf.scene.traverse(o => {
+      scene.traverse(o => {
         if (o.name.startsWith('alpha_')) this.wings.push({ node: o, truss: true, cells: 'pZ' });
         if (o.name.startsWith('beta_')) this.wings.push({ node: o, truss: false, cells: o.name.split('_')[1] as 'pY' });
         if (o.name.startsWith('until_')) this.leaving.push({ node: o, until: daysFromDate(Date.parse(`${o.name.slice(6, 16)}T${o.name.slice(17, 19) || '02'}:${o.name.slice(19, 21) || '00'}Z`)) });
@@ -75,7 +83,7 @@ export class ModelView {
         m.emissiveMap = m.map;
         this.materials.push({ m, color: m.color.clone() });
       }
-      this.group.add(gltf.scene);
+      this.group.add(scene);
       this.loaded = true;
       return true;
     } catch (e) {
@@ -83,8 +91,6 @@ export class ModelView {
       this.failed = true;
       this.loading = null;
       return false;
-    } finally {
-      draco.dispose();
     }
   }
 
@@ -128,7 +134,7 @@ export class ModelView {
 /** Which way a model lies now. */
 export function attitude(b: Body, model: CraftModel, system: SolarSystem): Attitude {
   const pos = system.pos[b.index], earth = system.pos[system.get('earth')!.index];
-  if (model.file === 'rosetta') {
+  if (model.file === 'rosetta' || model.file === 'osiris-rex') {
     const fly = flybyNow(b, system.days);
     return facing(fly?.orbit ? sub(pos, system.pos[system.get(fly.body!)!.index]) : scale(pos, -1), scale(pos, -1));
   }
@@ -146,12 +152,12 @@ export function bestSide(b: Body, model: CraftModel, system: SolarSystem): V3 {
   const att = attitude(b, model, system), sun = normalize(scale(system.pos[b.index], -1));
   if (model.file === 'iss' || model.file === 'tiangong') return normalize(add(add(scale(att[1], 0.75), scale(att[0], 0.7)), scale(sun, 0.6)));
   // Webb: the mirror's side, half from the Sun's side; Rosetta: not along its wings; the others: obliquely.
-  const best = model.file === 'rosetta' ? normalize(add(add(scale(att[0], 0.5), scale(att[2], 0.35)), sun)) : normalize(add(add(scale(att[2], model.file === 'webb' ? 0.9 : 0.7), scale(att[0], 0.5)), scale(sun, model.file === 'webb' ? -0.25 : 0.6)));
+  const best = model.file === 'rosetta' || model.file === 'osiris-rex' ? normalize(add(add(scale(att[0], 0.5), scale(att[2], 0.35)), sun)) : normalize(add(add(scale(att[2], model.file === 'webb' ? 0.9 : 0.7), scale(att[0], 0.5)), scale(sun, model.file === 'webb' ? -0.25 : 0.6)));
   // A mission close to its planet, on the day side: the planet's edge runs behind it.
   const fly = b.craft?.mission && flybyNow(b, system.days), planet = fly && system.get(fly.body!);
   if (planet) {
     const rel = sub(system.pos[b.index], system.pos[planet.index]), out = normalize(rel), far = length(rel);
-    if (far < (planet.comet ? 40 : 12) * planet.radius! && dot(out, sun) > -0.2) {
+    if (far < (planet.comet || planet.shape ? 40 : 12) * planet.radius! && dot(out, sun) > -0.2) {
       const edge = Math.asin(Math.min(1, planet.radius! / far)), aside = normalize(sub(best, scale(out, dot(best, out))));
       return add(scale(out, Math.cos(edge)), scale(aside, Math.sin(edge)));
     }

@@ -15,6 +15,8 @@ import { thinRings } from './rings';
 import { SunView } from './sun';
 import type { Aurora } from '../astro/aurora';
 import { AuroraView } from './aurora';
+import type { Lightning } from '../astro/lightning';
+import { LightningView } from './lightning';
 
 export const TEXTURE_BASE = `${import.meta.env.BASE_URL}textures/`;
 
@@ -70,7 +72,7 @@ export class BodyView {
   readonly sun?: SunView;
   private shadow?: ShadowUniforms;
   private nightUniform?: { value: Vector3 };
-  /** The measured shape of a comet's nucleus: 0 not asked for, 1 asked for. */
+  /** The measured shape of a comet's nucleus or of Bennu: 0 not asked for, 1 asked for. */
   private shape = 0;
   private async loadShape(model: string) {
     this.shape = 1;
@@ -81,7 +83,7 @@ export class BodyView {
         if (!(o instanceof Mesh)) return;
         this.mesh.geometry = o.geometry; // with how much sky every place sees as its colour
         this.mesh.scale.setScalar(1);
-        this.material.vertexColors = true;
+        this.material.vertexColors = !!o.geometry.attributes.color;
         this.material.needsUpdate = true;
       });
     } catch (e) {
@@ -195,8 +197,8 @@ export class BodyView {
     this.group.visible = this.pixels > 0.2 || this.body.kind === 'star';
     if (!this.group.visible) return;
     frameQuaternion(system.frame(this.body), this.spin.quaternion);
-    const nucleus = this.body.comet?.nucleus;
-    if (nucleus && !this.shape && this.pixels > 2) void this.loadShape(nucleus.model);
+    const shape = this.body.comet?.nucleus?.model ?? this.body.shape;
+    if (shape && !this.shape && this.pixels > 2) void this.loadShape(shape);
     if (this.glow) {
       // Glare of fixed apparent size, growing a bit as you come closer; never smaller than the disk.
       const s = Math.max(0.05, Math.min(1.2, this.pixels * 6 / focalPx));
@@ -225,6 +227,14 @@ export class BodyView {
       const toSun = sunRel.clone().sub(this.group.position).normalize().applyQuaternion(this.spin.quaternion.clone().invert());
       this.aurora.view.update(this.pixels > 25 && this.aurora.data.covers(system.days), toSun);
     }
+    if (this.lightning) {
+      const toSun = sunRel.clone().sub(this.group.position).normalize().applyQuaternion(this.spin.quaternion.clone().invert());
+      // While the clouds of a whole day pass by: the flashes of that day, in step with them.
+      const { data, view, day } = this.lightning, near = this.pixels > 25, ratio = this.renderer.getPixelRatio();
+      view.update(near && data.covers(system.days) && !this.cloudGlow, toSun, focalPx, ratio, this.running);
+      day?.at(system.days);
+      day?.update(near && this.cloudGlow && system.days > data.day!.from && system.days < data.day!.to, toSun, focalPx, ratio, false);
+    }
     const want = sharpNeeded(this.pixels, this.renderer.getPixelRatio()) ? 2 : this.pixels > 1.5 ? 1 : 0;
     if (want > this.mapLevel) this.loadMaps(want);
     if (this.clouds && this.mapLevel > 0) {
@@ -241,6 +251,21 @@ export class BodyView {
     this.aurora?.view.dispose();
     this.aurora = { data, view: new AuroraView(data, this.body.radiusEq!) };
     this.spin.add(this.aurora.view.group);
+  }
+
+  /** Does the clock run? */
+  running = true;
+  private lightning: { data: Lightning; view: LightningView; day: LightningView | null } | null = null;
+  /** Lightning of the last hours (scripts/build-lightning.mjs). */
+  setLightning(data: Lightning, pace: number) {
+    for (const v of this.lightning ? [this.lightning.view, this.lightning.day] : []) {
+      v?.points.removeFromParent();
+      v?.dispose();
+    }
+    const make = (l: Lightning, p?: number) => new LightningView(l, this.body.radiusEq!, this.body.radiusPolar ?? this.body.radiusEq!, p);
+    this.lightning = { data, view: make(data), day: data.day && make(data.day, pace) };
+    this.spin.add(this.lightning.view.points);
+    if (this.lightning.day) this.spin.add(this.lightning.day.points);
   }
 
   /** The real clouds (scripts/build-clouds.mjs): a map and the time it shows, days since J2000. */
@@ -297,6 +322,9 @@ export class BodyView {
   }
 
   /** Clouds lit a little on the night side (while they are played). */
+  get cloudGlow() {
+    return this.cloudBlend.cloudGlow.value > 0;
+  }
   set cloudGlow(on: boolean) {
     this.cloudBlend.cloudGlow.value = on ? 0.09 : 0;
   }
@@ -391,7 +419,7 @@ export class BodyView {
  * Maps with longitude 180° in the middle instead of 0°. From the USGS files themselves (centre of the projection); the maps of
  * Saturn's moons and Ceres by craters of known place (Herschel, Odysseus, Occator). Triton, Charon, Vesta and Io have 0°.
  */
-export const CENTRE_180 = new Set(['europa', 'ganymede', 'callisto', 'mimas', 'enceladus', 'tethys', 'dione', 'rhea', 'titan', 'iapetus', 'pluto', 'ceres']);
+export const CENTRE_180 = new Set(['europa', 'ganymede', 'callisto', 'mimas', 'enceladus', 'tethys', 'dione', 'rhea', 'titan', 'iapetus', 'pluto', 'ceres', 'bennu']);
 
 /** The small maps are 1024 px around the body, so in the middle of its disk they are sharp up to a radius of 1024 / 2π px. */
 export const sharpNeeded = (radiusPx: number, pixelRatio: number) => radiusPx * pixelRatio > 1024 / (2 * Math.PI);

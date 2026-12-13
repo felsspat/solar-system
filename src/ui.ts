@@ -117,6 +117,10 @@ export class Ui {
       }
       const panel = document.body.classList.contains('touring') ? $('tour') : $('info');
       const top = [panel, $('bar')].map(p => p.getBoundingClientRect()).filter(r => r.height).map(r => r.top);
+      if (app.demo && !phone.matches) {
+        app.setCovered(window.innerHeight - $('bar').getBoundingClientRect().top, 0);
+        return;
+      }
       app.setCovered(phone.matches && !document.body.classList.contains('info-open') ? Math.max(0, window.innerHeight - Math.min(window.innerHeight, ...top)) : 0, 0);
     };
     const watch = new ResizeObserver(measure);
@@ -389,6 +393,7 @@ export class Ui {
   }
 
   private step(d: number) {
+    if (this.tours.pace(d)) return;
     this.rateIndex = Math.max(0, Math.min(RATES.length - 1, this.rateIndex + d));
     this.app.paused = false;
     this.applyRate();
@@ -411,7 +416,7 @@ export class Ui {
     if (document.activeElement !== dateInput && valid && date.getUTCFullYear() > 0 && date.getUTCFullYear() < 10000) {
       dateInput.value = date.toISOString().slice(0, 16);
     }
-    const rateText = app.cloudsPlaying ? t('clouds.rate') : app.flarePlaying ? t('sun.rate') : this.rateIndex === 0 ? t('time.rate.realtime') : t('time.rate.perSecond', { amount: t(RATE_KEYS[this.rateIndex]) });
+    const rateText = app.demo ? t('flight.rate', { n: fmt(app.demo.model.rate, 3) }) : app.cloudsPlaying ? t('clouds.rate') : app.flarePlaying ? t('sun.rate') : this.rateIndex === 0 ? t('time.rate.realtime') : t('time.rate.perSecond', { amount: t(RATE_KEYS[this.rateIndex]) });
     $('t-rate').textContent = rateText + (this.reverse ? ` (${t('time.reversed')})` : '');
     $('t-play').textContent = app.paused ? '▶' : '⏸';
     $('t-play').title = app.paused ? t('time.play') : t('time.pause');
@@ -572,7 +577,7 @@ export class Ui {
     if (b.craft?.epoch) return [t('craft.noteSgp4')];
     if (b.craft?.mission) {
       const m = b.craft.mission;
-      return [t(m.ended ? 'craft.noteEnded' : 'craft.noteRunning', { from: dateText(b.craft.from!), to: dateText(b.craft.to!) }), t(b.id === 'sc-226' ? 'craft.noteComet' : b.craft.path ? 'craft.noteMission' : 'craft.noteMoonTrip')];
+      return [t(m.ended ? 'craft.noteEnded' : 'craft.noteRunning', { from: dateText(b.craft.from!), to: dateText(b.craft.to!) }), t(b.id === 'sc-226' ? 'craft.noteComet' : b.id === 'sc-64' ? 'craft.noteBennu' : b.craft.path ? 'craft.noteMission' : 'craft.noteMoonTrip')];
     }
     if (b.craft) {
       const source = t('craft.noteHorizons', { from: dateText(b.craft.from!), to: dateText(b.craft.to!) });
@@ -582,8 +587,10 @@ export class Ui {
     if (b.radius == null) out.push(t('note.noSize'));
     else if (!b.texture && b.kind !== 'star' && !b.comet?.nucleus) out.push(t('note.noTexture'));
     if (b.kind === 'moon') out.push(t(b.id === 'moon' ? 'note.moonTheory' : 'note.meanElements'));
+    if (b.id === 'bennu') out.push(t('note.bennu'), t('note.bennuOrbit'));
     if (b.id === 'earth') out.push(t('note.clouds'));
     if (b.id === 'earth' && this.app.aurora) out.push(t('note.aurora'));
+    if (b.id === 'earth' && this.app.lightning) out.push(t('note.lightning'));
     if (b.id === 'sun') out.push(t('note.sun'), t('note.sunFlares'));
     if (RINGS[b.id]) out.push(t('note.rings'));
     if (b.comet) {
@@ -595,34 +602,36 @@ export class Ui {
     return out;
   }
 
-  /** Plays the clouds of the last 24 hours; the pictures (8 MB) are loaded only now. */
+  /** Plays the clouds and the lightning of the last 24 hours; the pictures (8 MB) are loaded only now. */
   private cloudButton() {
     const app = this.app, b = el('button', { class: 'item clouds' });
-    const name = () => { b.textContent = t(app.cloudsPlaying ? 'clouds.stop' : 'clouds.play'); };
-    let loading = false;
+    const all = String(app.cloudHours.length);
+    const name = () => { b.textContent = this.cloudsLoading != null ? t('clouds.loading', { n: String(this.cloudsLoading), all }) : t(app.cloudsPlaying ? 'clouds.stop' : app.lightning?.day ? 'clouds.playBoth' : 'clouds.play'); };
     name();
     b.addEventListener('click', async () => {
-      if (loading) return;
+      if (this.cloudsLoading != null) return;
       if (app.cloudsPlaying) {
         app.stopPlay(true);
         return name();
       }
-      loading = true;
-      const all = String(app.cloudHours.length), say = (n: number) => { b.textContent = t('clouds.loading', { n: String(n), all }); };
+      const say = (n: number) => { this.cloudsLoading = n; name(); };
       say(0);
       const ok = await app.playClouds(say);
-      loading = false;
+      this.cloudsLoading = null;
       if (ok) name();
       else b.textContent = t('clouds.failed');
     });
     // It can also end by itself (another time, another body).
-    let was = false;
+    const state = () => `${app.cloudsPlaying} ${this.cloudsLoading}`;
+    let was = state();
     this.cloudTick = () => {
-      if (was !== app.cloudsPlaying && !loading) name();
-      was = app.cloudsPlaying;
+      if (was !== state()) name();
+      was = state();
     };
     return b;
   }
+  /** How many pictures are there while they are being loaded; kept here because the panel may be drawn anew meanwhile. */
+  private cloudsLoading: number | null = null;
   private cloudTick: (() => void) | null = null;
 
   private flareText(f: Flare) {
@@ -736,7 +745,7 @@ export class Ui {
           if (fly) {
             const planet = app.system.get(fly.body!)!, { path } = fly, d = Math.min(path!.to - 1e-4, Math.max(path!.from + 1e-4, app.days));
             const off = length(sub(p, app.system.pos[planet.index]));
-            rows.push(planet.comet ? [t('craft.distCentre', { name: bodyName(planet) }), fmtDistance(off)] : [t('craft.over', { name: bodyName(planet) }), fmtDistance(off - (planet.radiusEq ?? planet.radius ?? 0))]);
+            rows.push(planet.comet || planet.shape ? [t('craft.distCentre', { name: bodyName(planet) }), fmtDistance(off)] : [t('craft.over', { name: bodyName(planet) }), fmtDistance(off - (planet.radiusEq ?? planet.radius ?? 0))]);
             const speed = length(sub(path!.at(d + 1e-4)!, path!.at(d - 1e-4)!)) / 17.28;
             rows.push([t('craft.speed', { name: bodyName(planet) }), speed < 0.1 ? `${fmt(speed * 1000, 2)} m/s` : `${fmt(speed, 3)} km/s`]);
           }
@@ -751,6 +760,11 @@ export class Ui {
       if (b.id === 'earth' && app.aurora) {
         const { aurora } = app;
         rows.push([t('fact.aurora'), !aurora.covers(app.days) ? t('aurora.unknown') : aurora.kp == null ? t('aurora.now') : t('aurora.kp', { kp: fmt(aurora.kp) })]);
+      }
+      if (b.id === 'earth' && app.lightning) {
+        const { lightning } = app;
+        rows.push([t('fact.lightning'), app.cloudsPlaying ? t('lightning.day') : !lightning.covers(app.days) ? t('aurora.unknown') : t('lightning.seen', { n: fmt(Math.round(lightning.perMinute / 10) * 10),
+          time: lightning.date.toLocaleString(lang, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'UTC' }) })]);
       }
       if (b.id === 'sun' && app.sun) {
         const groups = app.sun.groups(app.days), on = app.sun.flaresAt(app.days).map(f => f.name.replace('.', lang === 'de' ? ',' : '.'));

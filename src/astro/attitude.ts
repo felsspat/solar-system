@@ -1,5 +1,5 @@
 // How spacecraft lie in space. Stations: along the way they fly, underside to the Earth, as they really do. Voyager: dish to the
-// Earth, also Cassini and Juno (which spins); Webb: shield to the Sun; Hubble: cells to the Sun; Rosetta: cameras to the comet; Orion: engine to the Sun, as it does while
+// Earth, also Cassini and Juno (which spins); Webb: shield to the Sun; Hubble: cells to the Sun; Rosetta and OSIRIS-REx: cameras to what they circle; Orion: engine to the Sun, as it does while
 // coasting; how those are turned around that axis is assumed.
 import { type V3, cross, dot, length, normalize, scale, sub } from './math';
 import { SUN_KM, cover, EARTH_KM } from './shadow';

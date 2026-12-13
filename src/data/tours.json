@@ -591,6 +591,62 @@
       ]
     },
     {
+      "id": "osiris-rex",
+      "icon": "🪨",
+      "title": {"de": "OSIRIS-REx: ein Stück Asteroid holen", "en": "OSIRIS-REx: fetching a piece of an asteroid"},
+      "intro": {"de": "Zu einem Geröllhaufen im All, kurz aufsetzen und mit 121,6 Gramm zurück.", "en": "To a pile of rubble in space, a brief touch, and back with 121.6 grams."},
+      "stops": [
+        {
+          "title": {"de": "Schwung von der Erde", "en": "A push from the Earth"},
+          "date": "2017-09-22T12:00Z", "until": "2017-09-22T22:00Z", "rate": 2, "target": "body=earth", "dist": 260000, "from": "above",
+          "text": {
+            "de": "Am 8. September 2016 startet die NASA-Sonde OSIRIS-REx. Sie soll etwas holen, das es auf der Erde kaum gibt: unberührtes Gestein aus der Zeit, als die Planeten entstanden. Ein Jahr später holt sie an der Erde Schwung, in 17 000 km Höhe. Die Erde kippt dabei ihre Bahn, denn die des Asteroiden Bennu liegt um 6 Grad schräg.",
+            "en": "On 8 September 2016 NASA's probe OSIRIS-REx is launched. It is to fetch something hardly found on Earth: untouched rock from the time when the planets formed. A year later it gets a push from the Earth, passing at a height of 17,000 km. The Earth tilts its path, because the orbit of asteroid Bennu is inclined by 6 degrees."
+          }
+        },
+        {
+          "title": {"de": "Ein Kreisel voller Felsen", "en": "A spinning top full of boulders"},
+          "date": "2018-12-03T17:10Z", "target": "body=bennu", "dist": 1.15, "yaw": 35, "pitch": 15,
+          "text": {
+            "de": "3. Dezember 2018: Die Sonde ist da. Bennu ist nur einen halben Kilometer groß und sieht aus wie ein Kreisel. Die Forscher hatten glatten Boden erwartet, fast wie Strand. Stattdessen liegt überall Geröll, manche Brocken sind so groß wie Häuser. Bennu ist kein fester Fels, sondern ein loser Haufen aus Trümmern. Form und Karte sind hier echt, beides hat die Sonde vermessen.",
+            "en": "3 December 2018: the probe is there. Bennu is only half a kilometre across and looks like a spinning top. The researchers had expected smooth ground, almost like a beach. Instead there is rubble everywhere, some blocks as big as houses. Bennu is no solid rock but a loose pile of debris. Shape and map are real here: the probe measured both."
+          }
+        },
+        {
+          "title": {"de": "Die langsamste Runde", "en": "The slowest round"},
+          "date": "2019-01-05T00:00Z", "until": "2019-01-20T00:00Z", "rate": 3, "target": "body=bennu", "dist": 7, "yaw": 60, "pitch": 30,
+          "text": {
+            "de": "Am 31. Dezember 2018 schwenkt OSIRIS-REx in eine Umlaufbahn ein. Nie zuvor hat eine Sonde einen so kleinen Himmelskörper umkreist. Bennu zieht so schwach, dass sie nur etwa 5 Zentimeter pro Sekunde schnell ist, langsamer als eine Schildkröte. Eine Runde dauert gut zweieinhalb Tage. Bennu selbst dreht sich in 4,3 Stunden einmal.",
+            "en": "On 31 December 2018 OSIRIS-REx goes into orbit. Never before has a probe circled such a small body. Bennu pulls so weakly that the probe moves at only about 5 centimetres per second, slower than a tortoise. One round takes a good two and a half days. Bennu itself turns once in 4.3 hours."
+          }
+        },
+        {
+          "title": {"de": "Nur ein paar Sekunden", "en": "Just a few seconds"},
+          "date": "2020-10-20T21:20Z", "until": "2020-10-20T21:50Z", "rate": 1, "target": "body=sc-64", "dist": 0.016, "yaw": -50, "pitch": -8,
+          "text": {
+            "de": "20. Oktober 2020: Viereinhalb Stunden lang sinkt die Sonde zum Landeplatz Nightingale, einer freien Stelle, kaum größer als ein paar Parkplätze. Mit 10 Zentimetern pro Sekunde setzt ihr Greifarm auf, bläst Gas in den Boden und fängt ein, was hochfliegt. Der Boden gibt nach wie ein Bällebad. Dann fliegt sie wieder weg. Form, Drehung und Bahn sind gemessen: In unserer Rechnung kommt sie zur richtigen Minute genau dort an. Den ausgestreckten Arm hat unser Modell nicht.",
+            "en": "20 October 2020: for four and a half hours the probe sinks towards the site Nightingale, a clear spot hardly larger than a few parking spaces. At 10 centimetres per second its arm touches the ground, blows gas into it and catches what flies up. The ground gives way like a ball pit. Then the probe flies off again. Shape, rotation and path are measured: in our computation it arrives at exactly that place in the right minute. Our model does not have the arm stretched out."
+          }
+        },
+        {
+          "title": {"de": "Die Kapsel kommt heim", "en": "The capsule comes home"},
+          "date": "2023-09-24T10:42Z", "until": "2023-09-24T15:30Z", "rate": 2, "target": "body=earth", "dist": 190000, "from": "above",
+          "text": {
+            "de": "24. September 2023: Gut 100 000 km vor der Erde lässt die Sonde die Kapsel mit der Probe los. Vier Stunden später landet sie am Fallschirm in der Wüste von Utah. Die Sonde selbst fliegt in 774 km Höhe vorbei, ihre Bahn siehst du hier. In der Kapsel waren 121,6 Gramm von Bennu. Darin fanden Forscher Salze aus verdunstetem Wasser und viele Bausteine des Lebens, zum Beispiel Aminosäuren. Leben selbst war nicht dabei.",
+            "en": "24 September 2023: a good 100,000 km from the Earth the probe lets go of the capsule with the sample. Four hours later it lands by parachute in the desert of Utah. The probe itself flies past at a height of 774 km; that is the path you see here. The capsule held 121.6 grams of Bennu. In them researchers found salts from evaporated water and many building blocks of life, amino acids for example. Life itself was not among them."
+          }
+        },
+        {
+          "title": {"de": "Weiter zu Apophis", "en": "On to Apophis"},
+          "target": "body=sc-64", "dist": 550000000, "from": "above",
+          "text": {
+            "de": "Die Sonde hat noch Treibstoff und einen neuen Namen: OSIRIS-APEX. Hier siehst du, wo sie gerade ist. Sie holt noch einige Male an der Erde Schwung und soll 2029 beim Asteroiden Apophis ankommen. Der kommt der Erde am 13. April 2029 näher als die Fernsehsatelliten. Treffen wird er uns nicht, aber man kann ihn dann mit bloßem Auge sehen.",
+            "en": "The probe still has fuel, and a new name: OSIRIS-APEX. Here you see where it is now. It gets a few more pushes from the Earth and should arrive at asteroid Apophis in 2029. On 13 April 2029 Apophis comes closer to the Earth than the television satellites. It will not hit us, but it can then be seen with the naked eye."
+          }
+        }
+      ]
+    },
+    {
       "id": "artemis-2",
       "icon": "🧑‍🚀",
       "title": {"de": "Artemis II: Menschen am Mond", "en": "Artemis II: people at the Moon"},
@@ -635,6 +691,166 @@
             "de": "Die Erde zieht Orion wieder an, immer schneller, zuletzt mit fast 11 Kilometern pro Sekunde. Der Hitzeschild bremst das Raumschiff in der Luft ab, dann öffnen sich die Fallschirme. In der Nacht zum 11. April (nach Weltzeit) landet die Crew im Pazifik vor Kalifornien. Gut neun Tage waren die vier unterwegs.",
             "en": "The Earth pulls Orion back, faster and faster, in the end at almost 11 kilometres per second. The heat shield slows the spacecraft in the air, then the parachutes open. Just after midnight on 11 April (universal time) the crew lands in the Pacific off California. The four were away for a good nine days."
           }
+        }
+      ]
+    },
+    {
+      "id": "orbits",
+      "icon": "🧑‍🚀",
+      "title": {"de": "Flugschule: Fliegen in der Umlaufbahn", "en": "Flight school: flying in orbit"},
+      "intro": {"de": "Warum Gas geben zurückwirft, wie man höher kommt und wie man an einer Raumstation andockt. Mit Steuer zum Selbstfliegen.", "en": "Why stepping on it sets you back, how to get higher, and how to dock with a space station. With controls to fly it yourself."},
+      "stops": [
+        {
+          "title": {"de": "Fallen, ohne anzukommen", "en": "Falling without ever landing"},
+          "demo": "circle",
+          "text": {
+            "de": "Warum fällt ein Raumschiff nicht herunter? Es fällt, die ganze Zeit. Nur ist es dabei 7,7 Kilometer pro Sekunde schnell. In jeder Sekunde fällt es gut vier Meter, und genau so weit krümmt sich die Erde unter ihm weg. Nach gut 92 Minuten ist es einmal herum. Das Schiff ist erfunden und hier viel zu groß gezeichnet, seine Bahn ist echt berechnet.",
+            "en": "Why does a spacecraft not fall down? It does fall, all the time. But meanwhile it moves at 7.7 kilometres per second. Every second it falls a good four metres, and the Earth curves away beneath it by just as much. After a good 92 minutes it has gone round once. The ship is made up and drawn far too large here, its orbit is really computed."
+          },
+          "terms": [
+            {"name": {"de": "Orbit", "en": "Orbit"},
+             "text": {"de": "Die Umlaufbahn: der Weg, auf dem etwas um einen Himmelskörper herumfällt.", "en": "The path on which something falls around a planet or star."}},
+            {"name": {"de": "Umlaufzeit (Periode)", "en": "Orbital period"},
+             "text": {"de": "So lange dauert eine Runde. Je höher die Bahn, desto länger.", "en": "The time one round takes. The higher the orbit, the longer."}},
+            {"name": {"de": "Freier Fall", "en": "Free fall"},
+             "text": {"de": "Nur die Schwerkraft wirkt. Schiff und Crew fallen gleich schnell, deshalb schweben die Menschen darin.", "en": "Only gravity acts. Ship and crew fall equally fast, which is why people float inside."}}
+          ]
+        },
+        {
+          "title": {"de": "Schub hier, Wirkung drüben", "en": "Thrust here, effect over there"},
+          "demo": "raise",
+          "text": {
+            "de": "Jetzt zündet das Schiff nach vorn. Höher wird es an dieser Stelle nicht, aber die andere Seite der Bahn steigt, hier bis auf gut 4200 Kilometer. Nach einer Runde ist das Schiff wieder genau da, wo es gezündet hat. Das ist die wichtigste Regel: Schub ändert immer die gegenüberliegende Seite. Probier es selbst!",
+            "en": "Now the ship fires its engine forwards. It gets no higher at this place, but the other side of the orbit rises, here to a good 4,200 kilometres. After one round the ship is back exactly where it fired. This is the most important rule: thrust always changes the opposite side. Try it yourself!"
+          },
+          "terms": [
+            {"name": {"de": "Apoapsis", "en": "Apoapsis"},
+             "text": {"de": "Der höchste Punkt der Bahn. Um die Erde heißt er auch Apogäum, um die Sonne Aphel.", "en": "The highest point of the orbit. Around the Earth it is also called apogee, around the Sun aphelion."}},
+            {"name": {"de": "Periapsis", "en": "Periapsis"},
+             "text": {"de": "Der tiefste Punkt, immer genau gegenüber. Um die Erde: Perigäum, um die Sonne: Perihel.", "en": "The lowest point, always exactly opposite. Around the Earth: perigee, around the Sun: perihelion."}},
+            {"name": {"de": "Prograd", "en": "Prograde"},
+             "text": {"de": "In Flugrichtung, also nach vorn.", "en": "Along the way the ship flies: forwards."}},
+            {"name": {"de": "Delta-v (Δv)", "en": "Delta-v (Δv)"},
+             "text": {"de": "Um so viel ändert der Schub das Tempo. Damit misst man, was ein Manöver kostet und wie weit der Treibstoff reicht.", "en": "How much the thrust changes the speed. It measures what a manoeuvre costs and how far the fuel will go."}},
+            {"name": {"de": "Exzentrizität", "en": "Eccentricity"},
+             "text": {"de": "Wie langgestreckt die Bahn ist: 0 ist ein Kreis, ab 1 kommt man nicht mehr zurück. Hier sind es nach dem Schub 0,22.", "en": "How stretched the orbit is: 0 is a circle, from 1 on there is no way back. Here it is 0.22 after the burn."}}
+          ]
+        },
+        {
+          "title": {"de": "Bremsen heißt sinken", "en": "Braking means sinking"},
+          "demo": "lower",
+          "text": {
+            "de": "Schub gegen die Flugrichtung senkt die andere Seite. 100 Meter pro Sekunde reichen, gut ein Hundertstel des Tempos, und die Bahn taucht in die Lufthülle ein. So kommen Raumschiffe nach Hause: ein kurzer Schub, den Rest bremst die Luft. Beim Sinken wird das Schiff übrigens schneller, obwohl es gebremst hat.",
+            "en": "Thrust against the way it flies lowers the other side. 100 metres per second are enough, little more than a hundredth of its speed, and the orbit dips into the air. That is how spacecraft come home: one short burn, the air does the rest. By the way, the ship gets faster as it sinks, although it has braked."
+          },
+          "terms": [
+            {"name": {"de": "Retrograd", "en": "Retrograde"},
+             "text": {"de": "Gegen die Flugrichtung. Dafür dreht sich das Schiff um und zündet mit dem Triebwerk voran.", "en": "Against the way it flies. For this the ship turns round and fires with its engine in front."}},
+            {"name": {"de": "Deorbit-Manöver", "en": "Deorbit burn"},
+             "text": {"de": "Der Bremsschub, der die Periapsis in die Lufthülle senkt.", "en": "The braking burn that lowers the periapsis into the air."}},
+            {"name": {"de": "Wiedereintritt", "en": "Re-entry"},
+             "text": {"de": "Der Weg zurück durch die Luft. Sie bremst das Schiff ab und wird davor glühend heiß.", "en": "The way back through the air. It slows the ship and gets glowing hot in front of it."}}
+          ]
+        },
+        {
+          "title": {"de": "Höher hinauf: zweimal zünden", "en": "Going higher: two burns"},
+          "demo": "hohmann",
+          "text": {
+            "de": "Ein Schub macht aus dem Kreis eine Ellipse. Für einen höheren Kreis braucht es zwei: Der erste hebt die andere Seite auf die Zielhöhe, der zweite oben hebt die Seite, von der das Schiff kam. Oben angekommen hat es zweimal beschleunigt und ist trotzdem langsamer: 6,2 statt 7,7 Kilometer pro Sekunde. So erreichen auch viele Satelliten ihre Bahn.",
+            "en": "One burn turns the circle into an ellipse. For a higher circle it takes two: the first lifts the other side to the target height, the second, at the top, lifts the side the ship came from. Up there it has accelerated twice and is slower all the same: 6.2 instead of 7.7 kilometres per second. Many satellites reach their orbits this way too."
+          },
+          "terms": [
+            {"name": {"de": "Hohmann-Transfer", "en": "Hohmann transfer"},
+             "text": {"de": "Dieser Weg mit zwei Zündungen, benannt nach Walter Hohmann, der ihn 1925 beschrieb. Zwischen zwei nicht zu verschiedenen Kreisen ist er der sparsamste.", "en": "This way with two burns, named after Walter Hohmann, who described it in 1925. Between two circles that are not too different it needs the least fuel."}},
+            {"name": {"de": "Transferbahn", "en": "Transfer orbit"},
+             "text": {"de": "Die Ellipse dazwischen: Ihre Periapsis liegt am alten Kreis, ihre Apoapsis am neuen.", "en": "The ellipse in between: its periapsis lies on the old circle, its apoapsis on the new one."}},
+            {"name": {"de": "Zirkularisieren", "en": "Circularise"},
+             "text": {"de": "Aus der Ellipse einen Kreis machen, mit einem prograden Schub an der Apoapsis.", "en": "Turning the ellipse into a circle, with a prograde burn at apoapsis."}}
+          ]
+        },
+        {
+          "title": {"de": "Nach oben zielen bringt wenig", "en": "Aiming up gains little"},
+          "demo": "up",
+          "text": {
+            "de": "Wer höher will, würde nach oben zünden. Hier tut das Schiff das, mit 1000 Metern pro Sekunde. Vor ihm steigt die Bahn um knapp 1700 Kilometer, hinter ihm sinkt sie um ebenso viel. Derselbe Schub nach vorn hätte die andere Seite von 4000 auf rund 15 000 Kilometer gehoben.",
+            "en": "To get higher one would fire upwards. Here the ship does so, with 1,000 metres per second. Ahead of it the orbit rises by nearly 1,700 kilometres, behind it the orbit sinks by just as much. The same thrust forwards would have lifted the other side from 4,000 to about 15,000 kilometres."
+          },
+          "terms": [
+            {"name": {"de": "Radial", "en": "Radial"},
+             "text": {"de": "Die Richtung von der Erde weg (radial nach außen) oder auf sie zu (radial nach innen).", "en": "The direction away from the Earth (radial out) or towards it (radial in)."}}
+          ]
+        },
+        {
+          "title": {"de": "Zur Seite ist es teuer", "en": "Sideways is expensive"},
+          "demo": "plane",
+          "text": {
+            "de": "Um die Bahn zu kippen, muss das Schiff sein ganzes Tempo in eine andere Richtung drehen. Schon 20 Grad kosten 2,7 Kilometer pro Sekunde. Fast so viel, nämlich 3,1, braucht man von hier bis zum Mond. Deshalb starten Raketen gleich in der richtigen Ebene und warten lieber auf den passenden Moment.",
+            "en": "To tilt its orbit the ship has to turn all of its speed into another direction. Just 20 degrees cost 2.7 kilometres per second. Getting from here to the Moon takes 3.1, hardly more. That is why rockets launch straight into the right plane, and would rather wait for the right moment."
+          },
+          "terms": [
+            {"name": {"de": "Bahnebene", "en": "Orbital plane"},
+             "text": {"de": "Die gedachte Scheibe, in der die ganze Bahn liegt. Sie geht immer durch den Mittelpunkt der Erde.", "en": "The imagined disk in which the whole orbit lies. It always passes through the Earth's centre."}},
+            {"name": {"de": "Inklination", "en": "Inclination"},
+             "text": {"de": "Die Neigung der Bahnebene gegen den Äquator. Bei der ISS sind es 51,6 Grad.", "en": "The tilt of the orbital plane against the equator. For the ISS it is 51.6 degrees."}},
+            {"name": {"de": "Normal und antinormal", "en": "Normal and antinormal"},
+             "text": {"de": "Senkrecht zur Bahnebene, nach der einen oder der anderen Seite. So kippt man die Bahn.", "en": "At right angles to the orbital plane, to one side or the other. This is how one tilts the orbit."}}
+          ]
+        },
+        {
+          "title": {"de": "Wer Gas gibt, fällt zurück", "en": "Step on it and fall behind"},
+          "demo": "wrong",
+          "text": {
+            "de": "Das Schiff ist auf derselben Bahn wie die Station, 1420 Kilometer dahinter. Es beschleunigt auf sie zu. Doch damit steigt seine Bahn, jede Runde dauert länger, und nach einem Umlauf ist der Abstand mehr als doppelt so groß. Das erlebte 1965 auch die Crew von Gemini 4, als sie zu ihrer ausgebrannten Raketenstufe fliegen wollte.",
+            "en": "The ship is on the same orbit as the station, 1,420 kilometres behind it. It accelerates towards it. But that raises its orbit, every round takes longer, and after one revolution the distance has more than doubled. The crew of Gemini 4 went through this in 1965, when they tried to fly to their spent rocket stage."
+          },
+          "terms": [
+            {"name": {"de": "Rendezvous", "en": "Rendezvous"},
+             "text": {"de": "Zwei Raumfahrzeuge treffen sich: am selben Ort, zur selben Zeit und mit demselben Tempo.", "en": "Two spacecraft meet: at the same place, at the same time and at the same speed."}},
+            {"name": {"de": "Phasenwinkel", "en": "Phase angle"},
+             "text": {"de": "Um so viel Grad ist das Ziel auf der Bahn voraus, hier 12 Grad.", "en": "How many degrees the target is ahead on the orbit, 12 degrees here."}}
+          ]
+        },
+        {
+          "title": {"de": "Bremsen, um aufzuholen", "en": "Brake to catch up"},
+          "demo": "right",
+          "text": {
+            "de": "Nun richtig: Das Schiff bremst um nur 43 Meter pro Sekunde. Seine Bahn führt jetzt weiter unten entlang, und jede Runde ist anderthalb Minuten kürzer. Nach genau zwei Runden treffen sich beide am alten Punkt, in der Rechnung auf weniger als 100 Meter genau. Ein zweiter Schub macht das Schiff wieder so schnell wie die Station.",
+            "en": "Now the right way: the ship brakes by only 43 metres per second. Its orbit now runs lower down, and every round is a minute and a half shorter. After exactly two rounds they meet at the old point, in the computation to within 100 metres. A second burn makes the ship as fast as the station again."
+          },
+          "terms": [
+            {"name": {"de": "Phasenbahn", "en": "Phasing orbit"},
+             "text": {"de": "Eine etwas tiefere oder höhere Bahn, auf der man den Phasenwinkel Runde für Runde verkleinert.", "en": "A slightly lower or higher orbit on which the phase angle shrinks round by round."}},
+            {"name": {"de": "Relativgeschwindigkeit", "en": "Relative velocity"},
+             "text": {"de": "Das Tempo gegenüber der Station, nicht gegenüber der Erde. Beim Treffen muss es auf null.", "en": "The speed compared with the station, not with the Earth. For the meeting it has to become zero."}}
+          ]
+        },
+        {
+          "title": {"de": "Andocken: ganz langsam", "en": "Docking: very slowly"},
+          "demo": "dock",
+          "text": {
+            "de": "Beide rasen mit 7,7 Kilometern pro Sekunde um die Erde, aber zueinander bewegen sie sich kaum. Das Schiff stellt sich genau vor den Stutzen und schwebt dann hinein, zuletzt mit 10 Zentimetern pro Sekunde. Hier stimmen die Größen. Beim Selbststeuern gilt: Nichts bremst von allein, für jeden Schub brauchst du einen Gegenschub.",
+            "en": "Both race around the Earth at 7.7 kilometres per second, but relative to each other they hardly move. The ship places itself exactly in front of the port and then floats in, in the end at 10 centimetres per second. Here the sizes are right. When you fly it yourself, remember: nothing slows down by itself, every push needs a push back."
+          },
+          "terms": [
+            {"name": {"de": "V-Bar", "en": "V-bar"},
+             "text": {"de": "Die Linie durch die Station in Flugrichtung. Auf ihr nähert sich das Schiff hier. Die Linie zur Erde heißt R-Bar.", "en": "The line through the station along the way it flies. Here the ship approaches along it. The line towards the Earth is called R-bar."}},
+            {"name": {"de": "Steuerdüsen (RCS)", "en": "Thrusters (RCS)"},
+             "text": {"de": "Viele kleine Düsen rundherum, mit denen sich das Schiff in jede Richtung schieben und drehen lässt.", "en": "Many small engines all around, which push and turn the ship in any direction."}}
+          ]
+        },
+        {
+          "title": {"de": "Jetzt du!", "en": "Your turn!"},
+          "demo": "free", "fly": true,
+          "text": {
+            "de": "Deine Aufgabe: Bring das Schiff vom Kreis in 400 Kilometern Höhe auf die blau gestrichelte Bahn in 2000 Kilometern, auf 100 Kilometer genau. Tipp: zweimal nach vorn zünden, das zweite Mal ganz oben. Gute Piloten brauchen dafür nur rund 800 Meter pro Sekunde, im Tank sind 2000. Am Computer gehen auch die Tasten W, A, S, D, R und F.",
+            "en": "Your task: take the ship from the circle 400 kilometres up to the dashed blue orbit at 2,000 kilometres, to within 100 kilometres. A hint: fire forwards twice, the second time at the very top. Good pilots need only about 800 metres per second, there are 2,000 in the tank. On a computer the keys W, A, S, D, R and F work too."
+          },
+          "terms": [
+            {"name": {"de": "Delta-v-Budget", "en": "Delta-v budget"},
+             "text": {"de": "So viel Tempoänderung steckt im Tank. Hier sind es 2000 Meter pro Sekunde.", "en": "How much change of speed is in the tank. Here it is 2,000 metres per second."}},
+            {"name": {"de": "Oberth-Effekt", "en": "Oberth effect"},
+             "text": {"de": "Derselbe Schub bringt mehr Energie, wenn das Schiff schnell ist. Für weite Reisen zündet man deshalb tief unten, an der Periapsis.", "en": "The same burn brings more energy when the ship is fast. For long journeys one therefore fires low down, at periapsis."}}
+          ]
         }
       ]
     }

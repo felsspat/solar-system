@@ -1,4 +1,4 @@
-// Films by ARTE (German) and PBS (English) about what is chosen. They play here in a window, but
+// Films by ARTE, ZDF and ARD (German) and PBS and BBC (English) about what is chosen. They play here in a window, but
 // first a warning: nothing at all is loaded from YouTube (not even a preview picture) before someone agrees, for each film anew.
 import videos from './data/videos.json';
 import { el, makeWindow } from './dom';

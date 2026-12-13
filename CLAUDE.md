@@ -111,15 +111,15 @@ pictures of the article (REST `page/media-list`).
 
 ## 3D models of spacecraft
 
-- `blender -b --factory-startup -P scripts/build-models.py -- [iss hubble webb voyager tiangong cassini juno orion rosetta nucleus]` (Windows Blender, once by hand) →
+- `blender -b --factory-startup -P scripts/build-models.py -- [iss hubble webb voyager tiangong cassini juno orion rosetta osiris_rex nucleus bennu]` (Windows Blender, once by hand) →
   `public/models/*.glb` (Draco; decoder in `public/draco/`). Metres; axes and node names (`alpha_*`, `beta_*` = solar wings): see its head.
   Lessons: NASA's ISS file is mirrored ("JAPAN" backwards); weld points before simplifying, and simplify only small parts (hulls and
-  radiators warp). Tiangong and Orion are our own, built in the script. `until_<date>` nodes disappear on that day (Huygens, Philae).
+  radiators warp). Tiangong and Orion are our own, built in the script. `until_<date>` nodes disappear on that day (Huygens, Philae, OSIRIS-REx' capsule).
 - `src/astro/attitude.ts` (pure, tested): stations underside down, wings to the Sun, Earth's shadow; Webb, Voyager, Hubble, Cassini, Juno (spins), Orion by axis, the
   turn around it is assumed (the info panel says so). `src/view/models.ts`: table `CRAFT_MODELS`, loaded on the button or within 5 km.
 - `?model=1#body=sat-25544`; pictures of the ISS need `BUDGET=60000 tools/screenshot.sh …`. `tools/touch-test.sh models` tries them all.
 
-## Missions (Cassini, Juno, Artemis II, Rosetta)
+## Missions (Cassini, Juno, Artemis II, Rosetta, OSIRIS-REx)
 
 - `node scripts/build-missions.mjs` (once by hand) → `src/data/missions.json` (what they are, in the page), `public/data/missions/*.json` (paths, loaded only
   when chosen or when the clock is within their time), `tests/missions-check.json`. Uneven samples with velocities, Hermite between them (`src/astro/missions.ts`):
@@ -132,6 +132,13 @@ pictures of the article (REST `page/media-list`).
   `~/.venvs/spice` with spiceypy, `python3 -I`; once by hand) → `src/data/nuclei.json` (axis, angles every 4 days 2014–2016, read by `src/astro/nucleus.ts`),
   `.cache/models/67p.obj` → `build-models.py -- nucleus` → `public/models/67p.glb` (km), which replaces the ball in `BodyView`. Check: at 10:39 UTC
   on 30 Sep 2016 Rosetta is about 10 m above the surface. The orientation files must be those Horizons' path is merged from (117_02, 180_01, 257_03).
+
+- **OSIRIS-REx and Bennu**: `scripts/build-bennu.py` (WSL, venv `~/.venvs/spice`, also needs Pillow; once by hand) → `.cache/models/bennu.obj` →
+  `build-models.py -- bennu` → `public/models/bennu.glb` (km, with the map's coordinates) and `public/textures/bennu*.jpg`. `shape` in `bodies.json`:
+  a measured shape instead of a ball. `pole.w2`: sunlight turns Bennu faster, 12° by 2026. Its orbit is that of December 2019 (0.2 million km off in
+  2026). The stay ends (third entry of `orbit`), the way around the Sun goes on to the end of 2028; Apophis itself is not shown.
+  Check: at 21:50 UTC on 20 Oct 2020 the probe is 4.5 m above the ground at 56° N, 42° E (the real site). ARTE's film about it is on YouTube
+  only as somebody's private upload: not used.
 
 ## Places of the moons
 
@@ -222,16 +229,26 @@ pictures of the article (REST `page/media-list`).
   panel, topic page). Times shift with the age of the orbit data (weekly).
 - `scripts/build-aurora.mjs` → `public/data/aurora.json` (**not in git**, made by `pages.yml`): NOAA's OVATION grid, 1°. `src/view/aurora.ts`
   draws shells; the curtains are made up, brighter than real. Shown within 6 hours of its time. `?aurora=1`.
+- `scripts/build-lightning.mjs` → `public/data/lightning.json` (**not in git**, made by `pages.yml`): every flash of 20 minutes (8 bytes each) and, as `day`,
+  those of 20 s out of every half hour of the last 30 h, spread over it, from GOES-18/19 (GLM, 240 files, 85 MB per run). Each satellite counts on its side of 106° W, else those seen by both count twice. Loaded when the
+  Earth is first seen as a disk (`app.onEarthNear`), shown within 6 hours, played at real pace whatever the clock's speed (`src/view/lightning.ts`),
+  resting when the clock is paused, and while the clouds of 24 hours play (one button for both, the user's wish) the
+  samples in step with them; a view outside the satellites' reach then turns to the storms. Violet by day, else white clouds swallow them. `?lightning=1`. Checked: 92 % lie
+  over thick cloud in the GMGSI picture of the same hour (15 % if mirrored). Missing: Europe/Africa (Meteosat-12 Lightning Imager:
+  needs an EUMETSAT account, licence not checked), Asia (no free source known).
 - `src/compare.ts`: two bodies side by side with a renderer of its own, the main picture rests (`app.resting`). `?compare=earth,jupiter`.
 - `?sky=…&look=sun` looks at the Sun.
 
 ## Films
 
-- `src/data/videos.json` (by hand): German ARTE, English PBS (NOVA, News, Space Time, Terra), official channels only; `for`: ids of bodies and
+- `src/data/videos.json` (by hand): German ARTE, ZDF (Terra X), ARD (tagesschau, Quarks, SWR, Die Maus), English PBS (NOVA, News, Space Time, Terra), BBC, official channels only; `for`: ids of bodies and
   spacecraft, `exoplanets` for stars with planets, `tour:<id>` for a tour (folded in its card; English ones, marked, where there are none in German). They play in a window of ours (`youtube-nocookie.com`), but
   only after a warning, for each film anew (the user's wish); before that nothing may be loaded from YouTube, not even a preview picture.
 - ARTE takes films down: `until` is the day from the film's description, after it the link is gone by itself. Now and then
   `node scripts/check-videos.mjs`. As of 2026-12-12 ARTE had nothing on Saturn, Voyager, Uranus or Neptune.
+  ZDF, ARD and BBC give no last day. Before adding one look into the watch page (`playableInEmbed`, `availableCountries`): BBC News' "Artemis II: Return to the
+  Moon" is blocked in Britain, so it is not in the list. A German film for a tour hides the English ones there: tag only those really about it.
+  As of 2026-12-13 nothing official in German on Uranus, Neptune, Juno, Cassini, Rosetta or OSIRIS-REx.
 
 ## Camera flights
 
@@ -244,8 +261,19 @@ pictures of the article (REST `page/media-list`).
 ## Guided tours
 
 - `src/data/tours.json` (texts in both languages, stops with time, target, distance, direction) and `src/tours.ts`.
-  `?tour=voyager|light|eclipses|new-horizons|comets|mars|cassini|juno|rosetta|artemis-2&stop=<n>`. `rate` is an index into `RATES` in `ui.ts`: inserting a speed shifts it.
+  `?tour=voyager|light|eclipses|new-horizons|comets|mars|cassini|juno|rosetta|osiris-rex|artemis-2|orbits&stop=<n>`. `rate` is an index into `RATES` in `ui.ts`: inserting a speed shifts it.
   Numbers in the texts are checked against the data in `tests/tours.test.ts`: extend it for new claims.
+
+## Flight school (tour `orbits`)
+
+- `src/astro/flight.ts` (pure, `tests/flight.test.ts` checks every number in the texts): a made-up ship on two-body orbits around the Earth from place and
+  velocity (`coast`: universal variable), burns at 2 g; `DEMOS`: the shows as steps (`say` = key `flight.say.*`), `Flight` runs a show or obeys the buttons
+  (tank 2 km/s: never enough to escape), `Docking`: the last metres in Hill's equations, in metres. `demo` in a stop of `tours.json`; `fly`: starts at the controls; `terms`: technical terms, folded below the text (the user's wish).
+- `src/view/flight.ts`: ship (orion.glb) and station (tiangong.glb, its front port) drawn far too large on the map, in true size while docking. A low orbit seen from
+  above would vanish behind the Earth's edge: lines and ship are drawn halfway to the eye, so they lie in front (`nearer`); not in the slanted view of `plane`.
+- `app.demo` runs the clock itself, hides real spacecraft and orbits; while docking `anchor` moves the view's middle away from the Earth. `src/flightpanel.ts`: numbers,
+  buttons (hold; keys W A S D R F), time slower and faster (`PACES`; also the time bar's buttons and the keys , and .). `tools/touch-test.sh` flies and docks.
+- The dev server answered folders of `public/` (`de/`, `en/license/`) with the app; `publicFolders` in `vite.config.ts` mends that. GitHub Pages never had the problem.
 
 ## Phone
 
@@ -310,8 +338,8 @@ Small things:
 
 ## Planned (visible on the page: `planned` in `src/data/sources.json`)
 
-- Lightning. As with the clouds: a GitHub action fetches once for everyone, visitors never load the
-  providers' servers.
+- Lightning over Europe, Africa and Asia (the Americas are done). As with the clouds: a GitHub action fetches once for everyone,
+  visitors never load the providers' servers.
 - Everything on the page must work in German **and** English. English is the default, German only when the browser is set to German; only the
   button stores a choice (`setLang(l, true)`), `?lang=` does not.
 

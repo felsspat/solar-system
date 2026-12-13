@@ -15,6 +15,7 @@ import { lang, setLang } from './i18n';
 import { type MissionFile, type MissionHead, missionBodies } from './astro/missions';
 import missions from './data/missions.json';
 import { Aurora, type AuroraFile } from './astro/aurora';
+import { Lightning, type LightningFile } from './astro/lightning';
 import { installable } from './install';
 import { parseHash, Ui } from './ui';
 import { SunActivity, type SunFile } from './astro/sun';
@@ -218,6 +219,25 @@ function main() {
     .catch(() => console.info('no polar lights'));
   void loadAurora();
   setInterval(loadAurora, 3600e3);
+
+  // Lightning (scripts/build-lightning.mjs, 320 KB): only when the Earth comes into view.
+  const loadLightning = () => fetch(`${import.meta.env.BASE_URL}data/lightning.json`, { cache: 'no-cache' })
+    .then(r => r.json())
+    .then((file: LightningFile) => {
+      const first = !app.lightning, data = new Lightning(file);
+      if (data.to === app.lightning?.to) return;
+      app.setLightning(data);
+      if (!first) return;
+      if (new URLSearchParams(location.search).has('lightning')) app.showLightning(true);
+      if (app.focus.type === 'body' && app.focus.body.id === 'earth') ui.showInfo();
+    })
+    .catch(() => console.info('no lightning'));
+  const nearEarth = () => {
+    setInterval(loadLightning, 3600e3);
+    return loadLightning();
+  };
+  if (new URLSearchParams(location.search).has('lightning')) void nearEarth();
+  else app.onEarthNear = nearEarth;
 
   // ?compare=earth,jupiter: two bodies side by side. Someone who comes without any address is welcomed.
   const pair = new URLSearchParams(location.search).get('compare');

@@ -4,6 +4,7 @@ import {
   ACESFilmicToneMapping, AmbientLight, BufferAttribute, BufferGeometry, Line, LineBasicMaterial, PerspectiveCamera, PointLight, Scene, SRGBColorSpace, Vector3, WebGLRenderer,
 } from 'three';
 import { type ArcEnd, apart, arc, carried, pushOut, litYaw } from '../astro/arc';
+import type { DemoId } from '../astro/flight';
 import { exoPosition, planetRadius, starPosKm } from '../astro/exo';
 import { AU_KM, LY_KM, PC_LY, type V3, add, cross, dot, eclipticFromEquatorial, equatorialDirection, length, normalize, scale, sub } from '../astro/math';
 import { lang as currentLang, t } from '../i18n';
@@ -20,6 +21,7 @@ import { type Place, type SkyNow, altAz, artificialFromSqm, direction, observer,
 import { PER_REVOLUTION, curve } from '../astro/spacecraft';
 import type { Body, Frame, SolarSystem } from '../astro/system';
 import type { Aurora } from '../astro/aurora';
+import { Lightning } from '../astro/lightning';
 import { AFTER, type Flare, type SunActivity, onSun } from '../astro/sun';
 import { J2000_JD, daysFromDate } from '../astro/time';
 import type { ExoplanetData, StarData } from '../data/types';
@@ -27,6 +29,7 @@ import { arrivalDistance, bodyName, flybyNow, type Target, targetKey, targetPosi
 import { MilkyWay } from './background';
 import { BodyView, TEXTURE_BASE, sharpNeeded } from './bodies';
 import { BeltView } from './belt';
+import { FlightView } from './flight';
 import { CometOrbit, CometTail } from './comets';
 import { LagrangeLines } from './lagrange';
 import { relative, toThree } from './convert';
@@ -695,6 +698,14 @@ export class App {
 
   /** At a rover the view belongs to the ground: it turns with the planet, else the camera would soon look up through it. */
   private turnWithGround() {
+    const dock = this.focus.type === 'body' && this.focus.body.id === 'earth' ? this.demoView?.frame : null;
+    if (dock) {
+      const last = this.dockFrame;
+      if (last) this.controls.carry(v => carried(v, last, dock));
+      this.dockFrame = dock;
+      return;
+    }
+    this.dockFrame = null;
     const planet = this.focus.type !== 'body' ? null : this.play ? this.focus.body : this.focus.body.craft?.rover ? this.focus.body.parentBody : null;
     if (!planet) {
       this.ground = null;
@@ -758,7 +769,8 @@ export class App {
     this.watchSpeed((now - this.last) / 1000);
     const dt = Math.min(0.1, (now - this.last) / 1000);
     this.last = now;
-    if (this.play) this.playFrame(dt);
+    if (this.demoView) this.demoFrame(dt);
+    else if (this.play) this.playFrame(dt);
     else if (!this.paused) this.days += this.rate * dt;
     this.system.update(this.days);
     for (const l of this.roverTracks) l.visible = this.settings.spacecraft;
@@ -777,6 +789,8 @@ export class App {
     // A target without a place at this time (a probe outside its data): the view stays where it was.
     const place = (t: Target): V3 => {
       const p = targetPosition(t, this.system, this.days);
+      const beside = t.type === 'body' && t.body.id === 'earth' ? this.demoView?.anchor : null;
+      if (beside) return add(p, beside);
       return Number.isFinite(p[0]) ? [...p] : [...this.origin];
     };
     if (f) {
@@ -824,9 +838,15 @@ export class App {
     const sunRel = relative([0, 0, 0], this.origin);
     this.sunLight.position.copy(sunRel);
     if (this.sunView) this.sunView.beyond = true;
+    const earth = this.earthView;
+    if (earth) {
+      earth.running = !this.paused;
+      if (earth.pixels > 25) this.askLightning();
+    }
     for (const v of this.bodyViews) v.update(this.system, this.origin, this.camera, this.focalPx, sunRel);
     const mars = this.sitePatches.length ? this.bodyViews.find(v => v.body.id === 'mars')! : null;
     for (const p of this.sitePatches) p.update(this.camera, this.focalPx, mars!.group.visible && mars!.pixels > 200);
+    this.demoView?.update(this.paused ? 0 : dt, this.origin, this.camera, this.focalPx);
     this.updateModels();
     this.updateOrbits();
     this.updatePaths();
@@ -843,6 +863,43 @@ export class App {
     this.milkyWay.update(this.camera.position, camDist * 1000);
     this.renderer.render(this.scene, this.camera);
     this.labels.draw(this.labelItems(), this.settings.labels);
+  }
+
+  // ---------- the flight of the tour about orbits ----------
+  private demoView: FlightView | null = null;
+  private dockFrame: Frame | null = null;
+  private demoIs: { id: DemoId | 'dock'; manual: boolean } | null = null;
+  get demo(): FlightView | null {
+    return this.demoView;
+  }
+  /** Shows a made-up ship around the Earth, flying by itself or (manual) by the buttons. It moves the clock itself. */
+  startDemo(id: DemoId | 'dock', manual: boolean, instant: boolean) {
+    this.stopPlay(true);
+    const was = this.demoView, close = id === 'dock' || !!was?.docking;
+    const same = !!was && this.demoIs?.id === id;
+    const view = this.demoView = was ?? new FlightView(this.system, this.scene);
+    const { from, dist } = view.start(id, manual);
+    this.demoIs = { id, manual };
+    this.days = view.days;
+    this.paused = false;
+    this.dockFrame = null;
+    // Trying it oneself goes on from the view one has.
+    if (same && id !== 'dock') return;
+    this.setFocus({ type: 'body', body: this.system.get('earth')! }, instant || close || !was, { dist, from });
+    this.dockFrame = null;
+  }
+  restartDemo() {
+    if (!this.demoView || !this.demoIs) return;
+    this.demoView.start(this.demoIs.id, this.demoIs.manual);
+  }
+  endDemo() {
+    this.demoView?.dispose();
+    this.demoView = this.demoIs = this.dockFrame = null;
+  }
+  private demoFrame(dt: number) {
+    const f = this.demoView!;
+    if (!this.paused) f.model.advance(dt);
+    this.days = f.days;
   }
 
   // ---------- helpers ----------
@@ -953,6 +1010,35 @@ export class App {
     this.setFocus({ type: 'body', body: earth }, false, { dist: 2.5 * earth.radiusEq!, from: add(add(scale(f.x, x), scale(f.y, y)), scale(f.z, z)) });
   }
 
+  /** Lightning of 20 minutes, a few hours old at most, and samples of the day before; null: not loaded. */
+  lightning: Lightning | null = null;
+  /** Told once when the Earth is first seen as a disk: what is large is loaded only then. */
+  onEarthNear: (() => Promise<void>) | null = null;
+  private lightningAsked: Promise<void> | null = null;
+  private askLightning() {
+    const ask = this.onEarthNear;
+    this.onEarthNear = null;
+    if (ask) this.lightningAsked = ask();
+  }
+  setLightning(l: Lightning) {
+    this.lightning = l;
+    this.earthView?.setLightning(l, 86400 / PLAY_S);
+  }
+  /** Looks at the region with the most flashes, in the dark if there is one. */
+  showLightning(instant = false, dist = 2.1 * this.system.get('earth')!.radiusEq!) {
+    const l = this.lightning;
+    if (!l) return;
+    this.stopPlay(true);
+    if (!l.covers(this.days)) this.days = daysFromDate(Date.now());
+    if (!l.covers(this.days)) this.days = l.to; // the page itself has not been renewed for a while
+    this.system.update(this.days);
+    const earth = this.system.get('earth')!, f = this.system.frame(earth), sun = normalize(scale(this.system.pos[earth.index], -1));
+    const s: V3 = [dot(sun, f.x), dot(sun, f.y), dot(sun, f.z)];
+    const dark = l.best((lat, lon) => dot(onSun(lat, lon), s) < -0.1), top = dark && dark.count > l.count / 100 ? dark : l.best(() => true)!;
+    const [x, y, z] = onSun(top.lat * 0.8, top.lon);
+    this.setFocus({ type: 'body', body: earth }, instant, { dist, from: add(add(scale(f.x, x), scale(f.y, y)), scale(f.z, z)) });
+  }
+
   /** Goes to a flare and plays it over and over, seen from the side: it then stands at the edge of the disk. at: where to start, 0 … 1. */
   playFlare(f: Flare, at = 0, instant = false) {
     const sun = this.system.get('sun')!, before = this.play?.of === 'sun' ? this.play : { before: this.days, at: Date.now() };
@@ -969,10 +1055,18 @@ export class App {
   }
   async playClouds(progress: (n: number) => void): Promise<boolean> {
     const view = this.earthView;
+    this.askLightning();
     if (!view || this.cloudHours.length < 2 || !await view.loadCloudHours(this.cloudHours, progress)) return false;
+    await this.lightningAsked;
     if (this.sky || this.focus.type !== 'body' || this.focus.body.id !== 'earth') return true; // gone elsewhere while loading
     this.paused = false;
     const h = this.cloudHours;
+    // Where no flash can be shown, the view goes to the storms.
+    if (this.lightning?.day) {
+      const f = this.system.frame(this.focus.body), d = normalize(this.controls.direction);
+      const lat = Math.asin(dot(d, f.z)) * 180 / Math.PI, lon = Math.atan2(dot(d, f.y), dot(d, f.x)) * 180 / Math.PI;
+      if (!Lightning.reaches(lat, lon)) this.showLightning(false, this.controls.distance);
+    }
     this.play = { of: 'earth', from: h[0].time, to: h[h.length - 1].time - 1e-4, seconds: PLAY_S, before: this.days, at: Date.now(), t: 0, days: this.days, rate: this.rate };
     view.cloudGlow = true;
     this.turnWithGround(); // from here on the view keeps its place above the ground
@@ -1035,7 +1129,7 @@ export class App {
     if (b.kind === 'moon' && !this.settings.moons) return false;
     if (SMALL.has(b.kind) && !this.settings.small) return false;
     if (b.kind === 'hypothetical' && !this.settings.hypothetical) return false;
-    if (b.kind === 'spacecraft' && !this.settings.spacecraft) return false;
+    if (b.kind === 'spacecraft' && (!this.settings.spacecraft || this.demoView)) return false;
     if (b.kind === 'comet' && !this.settings.comets) return false;
     // Lagrange points: those of the chosen body always, all of the Sun and the planets with the switch.
     if (b.lagrange && b.lagrange.of !== this.lagrangePair() && !(this.settings.lagrange && b.parent === 'sun' && this.system.get(b.lagrange.of)!.kind === 'planet')) return false;
@@ -1048,7 +1142,7 @@ export class App {
     for (const [b, line] of this.orbitLines) {
       const el = this.system.ellipses[b.index];
       const parent = b.parentBody;
-      if (!el || !parent || !this.settings.orbits || !this.bodyShown(b)) {
+      if (!el || !parent || this.demoView || !this.settings.orbits || !this.bodyShown(b) || (b.shape && this.distanceFromCamera(this.system.pos[b.index]) < 100 /* it would run through it */)) {
         line.hide();
         continue;
       }
@@ -1115,6 +1209,7 @@ export class App {
   }
   /** How near one can come. */
   private nearest(t: Target): number {
+    if (this.demoView?.docking && t.type === 'body' && t.body.id === 'earth') return 0.03;
     const model = t.type === 'body' ? CRAFT_MODELS[t.body.id] : undefined;
     return model ? (model.metres * 0.15) / 1000 : targetRadius(t) * 1.03;
   }
@@ -1177,7 +1272,7 @@ export class App {
     const { near, centre } = b.craft!;
     const fly = flybyNow(b, this.days);
     if (fly) {
-      const planet = this.system.get(fly.body!)!, long = fly.orbit && !fly.whole, [back, ahead] = planet.comet ? AT_COMET : ORBITS_SHOWN;
+      const planet = this.system.get(fly.body!)!, long = fly.orbit && !fly.whole, [back, ahead] = planet.comet || planet.shape ? AT_COMET : ORBITS_SHOWN;
       this.pathLine(b.id + '-fly', fly.path!.xyz.length / 3).update(fly.path!, long ? this.days - back : fly.path!.from, long ? this.days + ahead : fly.path!.to, this.days, pos[b.index], pos[planet.index], this.origin);
       // Close up only that one: the coarse path around the Sun misses the planet.
       if (this.controls.distance < 5e7) return;
@@ -1225,6 +1320,7 @@ export class App {
     const focusKey = targetKey(this.focus);
     const modelPx = this.modelShown ? (CRAFT_MODELS[(this.focus as { body: Body }).body.id].metres / 2000 / this.controls.distance) * this.focalPx : 0;
     const pair = this.lagrangePair();
+    const visited = this.focus.type === 'body' ? flybyNow(this.focus.body, this.days)?.body : undefined;
     const viewByBody = new Map(this.bodyViews.map(v => [v.body, v]));
     // Disks on screen that hide what is behind them.
     const disks: { x: number; y: number; r: number; d: number; body: Body }[] = [];
@@ -1249,12 +1345,12 @@ export class App {
       disks.some(k => k.body !== self && k.d < dist &&
         (p && k.r > 200 ? behindSphere(k, p) : Math.hypot(k.x - x, k.y - y) < k.r));
     for (const b of this.system.bodies) {
-      if (!this.system.known(b)) continue;
+      if (!this.system.known(b) || (this.demoView && b.id === 'earth')) continue;
       if (!this.bodyShown(b) && !chain.has(b)) continue;
       const s = this.screen(this.system.pos[b.index], sp);
       if (!s) continue;
       const isFocus = this.focus.type === 'body' && this.focus.body === b;
-      if (b.parentBody && !chain.has(b)) {
+      if (b.parentBody && !chain.has(b) && b.id !== visited) {
         if (b.orbit && this.zoomFit(b.orbit.a) < 0.3) continue;
         if (b.comet && this.zoomFit(length(this.system.pos[b.index])) < 0.3) continue;
         // A Lagrange point belongs to its planet: hide it while it sits on the planet on screen.
@@ -1286,6 +1382,10 @@ export class App {
           priority: isFocus ? 1000 : (st.planets ? 120 : 60) - (st.absmag ?? 10), target: { type: 'star', star: st },
           dot: !!st.planets, disk: 0, focus: isFocus });
       }
+    }
+    for (const l of this.demoView?.labels() ?? []) {
+      const s = this.screen(l.p, sp);
+      if (s && !hidden(s.x, s.y, this.distanceFromCamera(l.p), undefined, l.p)) items.push({ x: s.x, y: s.y, text: l.text, color: l.color, priority: l.priority, dot: l.dot, disk: l.dot ? 0 : 18 });
     }
     if (this.exo) {
       const star = this.exo.star;

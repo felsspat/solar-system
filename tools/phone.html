@@ -42,7 +42,7 @@
       await wait(600);
       say('probes can be chosen', voyager() && !voyager().disabled && off().length < 5, `grey: ${off().join(' ') || 'none'}`);
       app.days = -10000; // 1972
-      await wait(600);
+      for (let k = 0; k < 20 && !voyager().disabled; k++) await wait(200); // still loading: slow
       say('grey before their launch', voyager().disabled);
       app.days = now;
       await wait(600);
@@ -177,6 +177,38 @@
     await press($('#tour .close'));
     say('tour ends, time is back', !d.body.classList.contains('touring') && Math.abs(app.days - (Date.now() - Date.UTC(2000, 0, 1, 12)) / 864e5) < 0.1);
 
+    // The flight school: a held button lifts the other side of the orbit, the show docks, and afterwards everything is as before.
+    {
+      await press($('#menu'));
+      await press($('#tours-open'));
+      [...d.querySelectorAll('#tours .tour-card')].pop().click();
+      await wait(1500);
+      d.querySelectorAll('#tour .dot')[9].click();
+      await wait(1500);
+      const flight = () => app.demo.flight, high = flight().orbit.high;
+      const hold = async (dir, ms) => {
+        const b = $(`.thrust[data-dir=${dir}]`), r = b.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2;
+        b.setPointerCapture = () => {};
+        const hit = b.contains(top(x, y));
+        send('pointerdown', 1, x, y);
+        await wait(ms);
+        const on = b.classList.contains('on');
+        send('pointerup', 1, x, y);
+        await wait(200);
+        return hit && on && !b.classList.contains('on') && !app.demo.model.press;
+      };
+      say('thrust while held', await hold('forward', 1200) && flight().orbit.high > high + 30, `${high.toFixed(0)} → ${flight().orbit.high.toFixed(0)} km`);
+      d.querySelectorAll('#tour .dot')[8]?.click();
+      await wait(1000);
+      const dock = app.demo.docking;
+      for (let k = 0; k < 140 && !dock.ended; k++) await wait(500);
+      const c = app.camera.position;
+      say('the show docks', dock.ended === 'docked' && Math.hypot(c.x, c.y, c.z) < 1, `${dock.ended} after ${dock.t.toFixed(0)} s, ${dock.gap.toFixed(1)} m, at ${app.days.toFixed(3)} paused ${app.paused}, camera ${(Math.hypot(c.x, c.y, c.z) * 1000).toFixed(0)} m off`);
+      await press($('#tour .close'));
+      say('the ship is gone, time is back', !app.demo && Math.abs(app.days - (Date.now() - Date.UTC(2000, 0, 1, 12)) / 864e5) < 0.1);
+      await wait(500);
+    }
+
     // The tour of Mars: the camera must never be inside the planet, at no moment of the flights between the rovers.
     const mars = app.system.get('mars');
     let lowest = Infinity, watching = true;
@@ -214,7 +246,7 @@
     // 3D models of spacecraft, loaded by their button.
     if (touch === 'models' || touch === '1') {
       app.paused = false;
-      for (const id of touch === '1' ? ['sat-25544'] : ['sat-25544', 'sat-48274', 'sat-20580', 'sc-170', 'sc-31', 'sc-82', 'sc-61', 'sc-1024', 'sc-226']) {
+      for (const id of touch === '1' ? ['sat-25544'] : ['sat-25544', 'sat-48274', 'sat-20580', 'sc-170', 'sc-31', 'sc-82', 'sc-61', 'sc-1024', 'sc-226', 'sc-64']) {
         app.setFocus({ type: 'body', body: app.system.get(id) });
         await wait(4500);
         const button = $('#info .clouds'), t0 = performance.now();
@@ -231,6 +263,7 @@
         await wait(400);
         button.click();
         await wait(4600);
+        for (let k = 0; k < 40 && app.flight; k++) await wait(250); // slow: still on its way
         say('back to the whole orbit', !app.modelShown && app.controls.distance > 100, // Rosetta: 30 km from its comet
           `${app.controls.distance.toExponential(1)} km`);
       }
@@ -250,9 +283,13 @@
         return [dot(f.x), dot(f.y), dot(f.z)];
       };
       const same = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) < 0.03;
-      const place = below(), button = $('#info .clouds');
-      button.click();
+      $('#info .clouds').click();
       for (let k = 0; k < 60 && !app.cloudsPlaying; k++) await wait(250);
+      // The view may fly to the storms first.
+      for (let k = 0; k < 60 && app.flight; k++) await wait(100);
+      await wait(300);
+      const place = below(), button = $('#info .clouds');
+      say('lightning comes along', !!app.lightning?.day);
       const from = app.days;
       await wait(4000);
       const hours = (app.days - from) * 24;

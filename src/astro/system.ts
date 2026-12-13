@@ -28,7 +28,7 @@ export function poleFrame(pole: Pole, d: number, wobble = { ra: 0, dec: 0, w: 0 
   // pole passes beyond 90° declination, where a cross product would flip it).
   const node: V3 = [-Math.sin(ra * DEG), Math.cos(ra * DEG), 0];
   const z = eclipticFromEquatorial(p);
-  const x = eclipticFromEquatorial(rotate(node, p, (pole.w0 + pole.wd * d + wobble.w) * DEG));
+  const x = eclipticFromEquatorial(rotate(node, p, (pole.w0 + pole.wd * d + (pole.w2 ?? 0) * d * d + wobble.w) * DEG));
   return { x, y: cross(z, x), z };
 }
 

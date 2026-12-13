@@ -1,4 +1,4 @@
-// Missions that stayed at a planet or went to the Moon (Cassini, Juno, Artemis II), or around a comet (Rosetta): what they are comes with the page
+// Missions that stayed at a planet or went to the Moon (Cassini, Juno, Artemis II), or around a comet (Rosetta) or asteroid (OSIRIS-REx): what they are comes with the page
 // (src/data/missions.json), their paths only when needed (public/data/missions/, scripts/build-missions.mjs). Positions and velocities
 // at uneven times, dense where the path bends; between them a cubic curve that fits both (Hermite).
 import type { BodyData, WikiLink } from '../data/types';
@@ -119,7 +119,7 @@ export function missionBodies(heads: MissionHead[], fetchFile: (file: string) =>
       if (!f || !centre) return far;
       const here = add(centre.comet ? centre.comet.position(days) /* may come after us in this update */ : system.place(centre), f.path!.at(days)!);
       if (!far) return here;
-      const u = Math.min(1, (days - f.path!.from) / (f.orbit ? ARRIVE : PASS), f.orbit ? 1 : (f.path!.to - days) / PASS), w = u * u * (3 - 2 * u);
+      const u = Math.min(1, (days - f.path!.from) / (f.orbit ? ARRIVE : PASS), !f.orbit ? (f.path!.to - days) / PASS : f.path!.to < to - 1 ? (f.path!.to - days) / ARRIVE /* goes on elsewhere */ : 1), w = u * u * (3 - 2 * u);
       return add(scale(far, 1 - w), scale(here, w));
     };
     return { id: head.id, name: head.name, kind: 'spacecraft', parent: 'sun', radius: null, wiki: head.wiki, craft, track };

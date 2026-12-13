@@ -6,6 +6,8 @@ export interface Pole {
   dec: number;
   w0: number;
   wd: number;
+  /** Turning faster and faster: w2 · days². */
+  w2?: number;
   /** Drift of the pole, degrees per Julian century (IAU T terms). */
   dra?: number;
   ddec?: number;
@@ -90,6 +92,8 @@ export interface BodyData {
   /** Turns the same side to its planet. */
   locked?: boolean;
   texture?: string;
+  /** Its measured shape, public/models/<shape>.glb (km), instead of a ball. */
+  shape?: string;
   rings?: { inner: number; outer: number; texture: string };
   wiki?: WikiLink;
   /** The Wikipedia link is an overview article, not one about this body. */

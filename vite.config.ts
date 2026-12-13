@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import type { ViteDevServer } from 'vite';
 import { defineConfig } from 'vitest/config';
 import { packCraft, packStars } from './src/data/pack';
 
@@ -12,6 +13,18 @@ const packData = {
       const file = path.join('dist', 'data', `${name}.json`);
       if (fs.existsSync(file)) fs.writeFileSync(file, JSON.stringify(pack(JSON.parse(fs.readFileSync(file, 'utf8')))));
     }
+  },
+};
+
+/** Folders in public/ (de/, en/license/ …): GitHub Pages shows their index.html, the development server would show the app. */
+const publicFolders = {
+  name: 'public-folders',
+  configureServer(server: ViteDevServer) {
+    server.middlewares.use((req, _res, next) => {
+      const [, folder, rest] = /^\/([\w/-]+\/)(\?.*)?$/.exec(req.url ?? '') ?? [];
+      if (folder && fs.existsSync(path.join('public', folder, 'index.html'))) req.url = `/${folder}index.html${rest ?? ''}`;
+      next();
+    });
   },
 };
 
@@ -28,7 +41,7 @@ export default defineConfig({
   // satellite.js also ships an optional WASM build with a worker (top-level await): we use only its JS SGP4, but the
   // worker is still bundled, and that needs ES workers.
   worker: { format: 'es' },
-  plugins: [packData],
+  plugins: [packData, publicFolders],
   build: { rollupOptions: { input: ['index.html', ...topics] } },
   test: {
     include: ['tests/**/*.test.ts'],

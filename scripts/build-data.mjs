@@ -303,11 +303,29 @@ async function addWikidataSizes(bodies) {
 // ---------- assemble ----------
 const TEXTURES = new Set(['sun', 'mercury', 'venus', 'earth', 'moon', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune',
   'io', 'europa', 'ganymede', 'callisto', 'mimas', 'enceladus', 'tethys', 'dione', 'rhea', 'titan', 'iapetus', 'triton',
-  'pluto', 'charon', 'ceres', 'vesta']);
+  'pluto', 'charon', 'ceres', 'vesta', 'bennu']);
+
+// ---------- Bennu (target of OSIRIS-REx) ----------
+// Orbit at the time of the visit, from the mission's final trajectory in Horizons (2101955); an orbit fixed then is 0.2 million km off in 2026.
+// Axis, rotation (sunlight makes it faster: w2) and sizes: the mission's SPICE kernel bennu_v17.tpc; shape and map: scripts/build-bennu.py.
+async function bennu() {
+  const [el] = horizonsRows(await get(horizonsUrl('2101955', '500@10', '2019-12-01', '2019-12-02', '1 d', 'ELEMENTS'), 'hz_bennu_2019-12-01.txt')) ?? [];
+  if (!el) throw new Error('Horizons answer for Bennu not understood');
+  return [{
+    id: 'bennu', name: 'Bennu', number: 101955, designation: '1999 RQ36', kind: 'asteroid', class: 'APO', parent: 'sun',
+    radius: 0.2446, radiusEq: 0.283065, radiusPolar: 0.24972, shape: 'bennu',
+    gm: 4.8904e-9, rotationHours: 4.29607, // GM: Scheeres et al. 2019
+    pole: { ra: 85.45864, dec: -60.36468, w0: 150.48977, wd: 2011.143058731885, w2: 2e-6 },
+    orbit: {
+      frame: 'ecliptic', epoch: +el[0], a: round(+el[11]), e: round(+el[2]), i: round(+el[4]), node: round(+el[5]), peri: round(+el[6]),
+      M: round(+el[9]), n: round(+el[8] * 86400),
+    },
+  }];
+}
 
 async function main() {
   const sun = { id: 'sun', name: 'Sun', nameDe: 'Sonne', kind: 'star', parent: null };
-  const list = [sun, ...await planets(), ...await moons(), ...await smallBodies(), ...await didymos()];
+  const list = [sun, ...await planets(), ...await moons(), ...await smallBodies(), ...await didymos(), ...await bennu()];
   const ids = new Set();
   for (const b of list) {
     if (ids.has(b.id) && b.number) b.id = `${b.number}-${b.id}`; // asteroid 52 Europa next to the moon Europa
