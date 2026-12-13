@@ -1,4 +1,4 @@
-// Films by ARTE, ZDF and ARD (German) and PBS and BBC (English) about what is chosen. They play here in a window, but
+// Films by ARTE, ZDF and ARD (German) and PBS, BBC and NASA (English) about what is chosen. They play here in a window, but
 // first a warning: nothing at all is loaded from YouTube (not even a preview picture) before someone agrees, for each film anew.
 import videos from './data/videos.json';
 import { el, makeWindow } from './dom';
@@ -50,9 +50,17 @@ const buttons = (list: Video[], note = '') => list.map(v => {
   return b;
 });
 
+/** In German the English ones follow below, folded unless they are few and the only ones: else a telescope with films would seem to have none. */
 export function videoBox(id: string): HTMLElement[] {
-  const list = videosFor(id, lang);
-  return list.length ? [el('h3', {}, t('video.title')), ...buttons(list)] : [];
+  const list = videosFor(id, lang), foreign = lang === 'en' ? [] : videosFor(id, 'en');
+  if (!list.length && !foreign.length) return [];
+  const box: HTMLElement[] = [el('h3', {}, t('video.title')), ...buttons(list)];
+  if (foreign.length) {
+    const more = el('details', { class: 'tour-films' }, el('summary', {}, `🎬 ${t('video.inEnglish')} (${foreign.length})`), ...buttons(foreign, ` · ${t('video.english')}`));
+    more.open = !list.length && foreign.length <= 3;
+    box.push(more);
+  }
+  return box;
 }
 
 /** Those of a tour; English ones, and said so, when there are none in German. */

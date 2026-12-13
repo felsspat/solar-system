@@ -1,5 +1,7 @@
 {
   "de": [
+    {"id": "l7-fu9ck3Q0", "by": "ARD (tagesschau)", "title": "Faszinierender Blick ins All: Erste Bilder des neuen Teleskops", "minutes": 2, "for": ["sc-211"]},
+    {"id": "UIB-qtCDMNY", "by": "ARD (tagesschau)", "title": "Was das Weltraumteleskop „Nancy Grace Roman“ finden soll", "minutes": 2, "for": ["sc-211"]},
     {"id": "ajLPm75-zB4", "by": "ARTE", "title": "Mission Lucy und das Geheimnis der Jupiter-Trojaner", "minutes": 56, "until": "2027-01-11", "for": ["sc-49", "jupiter"]},
     {"id": "rc-w500h7dQ", "by": "ARTE", "title": "Rätsel am Rand des Sonnensystems", "minutes": 30, "until": "2029-01-11", "for": ["planet-nine", "pluto", "eris", "sedna", "tour:new-horizons"]},
     {"id": "jLIu5EFBcZ0", "by": "ARTE", "title": "Was hat die Venus umgebracht?", "minutes": 30, "until": "2029-10-16", "for": ["venus"]},
@@ -75,6 +77,9 @@
     {"id": "pEJ-wXpeH6w", "by": "PBS Space Time", "title": "Life on Europa?", "minutes": 13, "for": ["europa", "sc-159"]},
     {"id": "t1xSDdNyoX4", "by": "PBS News", "title": "NASA previews 'Europa Clipper' mission to Jupiter's moon Europa", "minutes": 65, "for": ["sc-159"]},
     {"id": "LbuPiRx0iTY", "by": "PBS News", "title": "NASA launches mission to study metal-rich asteroid Psyche", "minutes": 113, "for": ["sc-255", "psyche"]},
+    {"id": "CDwemQH2zDU", "by": "NASA Goddard", "title": "Everything You Need To Know About NASA's Roman Space Telescope", "minutes": 7, "for": ["sc-211"]},
+    {"id": "tmFZ-lnQumY", "by": "PBS News", "title": "How NASA's new space telescope could help solve mysteries of dark energy and dark matter", "minutes": 5, "for": ["sc-211"]},
+    {"id": "GB_EynVOCmg", "by": "NASA Goddard", "title": "NASA's Roman: Creating the Image", "minutes": 4, "for": ["sc-211"]},
     {"id": "Hvk5nL_X_6Y", "by": "PBS News", "title": "NASA unveils Nancy Grace Roman Space Telescope's first images of the cosmos", "minutes": 45, "for": ["sc-211"]},
     {"id": "dI-KKWNcI2A", "by": "PBS News", "title": "25 years ago, the Hubble telescope 'needed glasses'", "minutes": 4, "for": ["sat-20580"]},
     {"id": "gL0kj_dYczk", "by": "NOVA | PBS", "title": "Hubble's Amazing Rescue", "minutes": 3, "for": ["sat-20580"]},

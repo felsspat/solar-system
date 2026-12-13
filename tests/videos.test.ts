@@ -17,6 +17,10 @@ describe('Films', () => {
       for (const id of v.for) expect(ids.has(id), `${v.title}: ${id}`).toBe(true);
     }
   });
+  it('none is listed twice', () => {
+    const ids = [...videos.de, ...videos.en].map(v => v.id);
+    expect(ids.filter((id, k) => ids.indexOf(id) !== k)).toEqual([]);
+  });
   it('every tour has some', () => {
     for (const x of tours.tours) expect(videosFor(`tour:${x.id}`, 'en', '2026-12-12').length, x.id).toBeGreaterThan(0);
   });

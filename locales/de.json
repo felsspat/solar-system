@@ -511,6 +511,7 @@
   "compass8.7": "Nordwesten",
   "video.title": "Videos dazu",
   "video.english": "auf Englisch",
+  "video.inEnglish": "Videos auf Englisch",
   "video.by": "{by} · {min} min",
   "video.warnTitle": "Dieses Video kommt von YouTube",
   "video.warn": "Wenn du es abspielst, stellt dein Browser eine Verbindung zu YouTube (Google) her. YouTube erfährt deine IP-Adresse und welches Video du ansiehst, kann Cookies setzen, dein Verhalten verfolgen und Werbung zeigen.",

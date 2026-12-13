@@ -267,9 +267,10 @@ pictures of the article (REST `page/media-list`).
 
 ## Films
 
-- `src/data/videos.json` (by hand): German ARTE, ZDF (Terra X), ARD (tagesschau, Quarks, SWR, Die Maus), English PBS (NOVA, News, Space Time, Terra), BBC, official channels only; `for`: ids of bodies and
+- `src/data/videos.json` (by hand): German ARTE, ZDF (Terra X), ARD (tagesschau, Quarks, SWR, Die Maus), English PBS (NOVA, News, Space Time, Terra), BBC, NASA (Roman), official channels only; `for`: ids of bodies and
   spacecraft, `exoplanets` for stars with planets, `tour:<id>` for a tour (folded in its card; English ones, marked, where there are none in German). They play in a window of ours (`youtube-nocookie.com`), but
   only after a warning, for each film anew (the user's wish); before that nothing may be loaded from YouTube, not even a preview picture.
+- In German the English films of a body follow in a fold below (`videoBox`), so nothing with films seems to have none.
 - ARTE takes films down: `until` is the day from the film's description, after it the link is gone by itself. Now and then
   `node scripts/check-videos.mjs`. As of 2026-12-12 ARTE had nothing on Saturn, Voyager, Uranus or Neptune.
   ZDF, ARD and BBC give no last day. Before adding one look into the watch page (`playableInEmbed`, `availableCountries`): BBC News' "Artemis II: Return to the

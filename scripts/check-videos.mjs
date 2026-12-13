@@ -11,7 +11,7 @@ for (const [lang, list] of Object.entries(videos)) for (const v of list) {
   if (!there) {
     gone++;
     console.log(`GONE ${lang} ${v.id} ${v.title} (${r?.status ?? 'no answer'})`);
-  } else if (!/arte|pbs|terra x|zdf|tagesschau|quarks|swr|die maus|bbc/i.test(there.author_name)) console.log(`OTHER CHANNEL ${v.id}: ${there.author_name}`);
+  } else if (!/arte|pbs|terra x|zdf|tagesschau|quarks|swr|die maus|bbc|nasa/i.test(there.author_name)) console.log(`OTHER CHANNEL ${v.id}: ${there.author_name}`);
   if (v.until && v.until <= soon) console.log(`until ${v.until}: ${v.id} ${v.title}`);
   await new Promise(f => setTimeout(f, 300));
 }

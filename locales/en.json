@@ -511,6 +511,7 @@
   "compass8.7": "north-west",
   "video.title": "Videos about this",
   "video.english": "in English",
+  "video.inEnglish": "Videos in English",
   "video.by": "{by} · {min} min",
   "video.warnTitle": "This video comes from YouTube",
   "video.warn": "If you play it, your browser connects to YouTube (Google). YouTube learns your IP address and which video you watch, and can set cookies, track your behaviour and show advertising.",
