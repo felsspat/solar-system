@@ -174,6 +174,17 @@
     await wait(3000);
     const p = app.screen(app.system.pos[app.focus.body.index]), card = $('#tour').getBoundingClientRect();
     say('the probe is not under the card', p.y < card.top, `${Math.round(p.y)} < ${Math.round(card.top)}`);
+    // The quiz after the last stop: every question can be answered and left with a finger, also in the small card.
+    {
+      d.querySelectorAll('#tour .dot')[8].click();
+      await wait(500);
+      let all = await press($('#tour .next')), n = 0;
+      for (; n < 9 && $('#tour .answer'); n++) {
+        all = await press($('#tour .answer')) && all;
+        all = !!$('#tour .answer.right') && await press($('#tour .next')) && all;
+      }
+      say('quiz by touch', all && n === 5 && !!$('#tour .result'), $('#tour .body p:not(.result)')?.textContent);
+    }
     await press($('#tour .close'));
     say('tour ends, time is back', !d.body.classList.contains('touring') && Math.abs(app.days - (Date.now() - Date.UTC(2000, 0, 1, 12)) / 864e5) < 0.1);
 

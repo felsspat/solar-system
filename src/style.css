@@ -166,6 +166,26 @@ body.touring #info { display: none; }
 #tour .step.next { background: rgba(140,196,255,.28); }
 #tour .step:disabled { opacity: .35; cursor: default; }
 
+/* The quiz after a tour */
+#tour .answer { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; margin: 0 0 8px; padding: 10px 12px; min-height: 44px; border-radius: 8px;
+  border: 1px solid var(--line); background: rgba(255,255,255,.08); color: var(--text); cursor: pointer; }
+#tour .answer:hover:enabled { background: rgba(140,196,255,.2); }
+#tour .answer:disabled { cursor: default; }
+#tour .answer .mark { flex: 0 0 1.1em; text-align: center; color: var(--dim); font-weight: 600; }
+#tour .answer.right { background: rgba(90,200,140,.22); border-color: #8fe3b4; }
+#tour .answer.right .mark { color: #8fe3b4; }
+#tour .answer.wrong { background: rgba(255,120,100,.16); border-color: #ff9c8f; }
+#tour .answer.wrong .mark { color: #ff9c8f; }
+#tour .answer.other { opacity: .5; }
+#tour .why b { color: #ffc46b; }
+#tour .why.good b { color: #8fe3b4; }
+.stars { color: #ffc46b; }
+.stars .none { color: rgba(255,255,255,.22); }
+.tour-card span .stars, .tour-card span .stars span { display: inline; }
+#tour .result { font-size: 34px; line-height: 1.2; letter-spacing: 4px; }
+#tour .missed { padding: 8px 0; border-top: 1px solid var(--line); }
+#tour .missed b, #tour .missed .link-button { display: block; }
+
 /* Sky from the ground */
 .sky-open { width: 100%; margin: 6px 0 4px; padding: 8px; border-radius: 8px; border: 1px solid rgba(143,184,255,0.35);
   background: rgba(60, 90, 150, 0.25); color: #dfe8ff; cursor: pointer; font: inherit; text-align: left; }
@@ -332,6 +352,7 @@ body:not(.sky-noinfo) #hold { margin-bottom: 64px; }
   .flight .values { grid-template-columns: repeat(3, 1fr); gap: 2px 8px; margin: 2px 0 6px; font-size: 13px; }
   .flight .values b { font-size: 15px; }
   #tour .body { font-size: 16px; }
+  #tour:has(.quiz) { max-height: 66dvh; }
   .flight .say { min-height: 0; }
   .flight .thrust, .flight .mode { min-height: 44px; }
   /* A tour runs the time itself. */
@@ -359,6 +380,10 @@ body:not(.sky-noinfo) #hold { margin-bottom: 64px; }
   body.info-open #info { max-height: calc(100dvh - 130px); }
   #tour { top: 60px; max-height: none; }
   #tour:has(.flight) { max-height: none; overflow-y: auto; }
+  #tour:has(.quiz) { max-height: calc(100dvh - 68px); }
+  #tour:has(.quiz) h2 { font-size: 16px; }
+  #tour .quiz { min-height: 0; font-size: 15px; }
+  #tour .answer { margin-bottom: 5px; padding: 6px 10px; }
   #tour:has(.flight) .body { overflow: visible; flex: none; }
   #tour:has(.flying) h2, #tour:has(.flying) .steps { display: none; }
   #tour .flight.flying { margin-top: 0; padding-top: 4px; border: 0; }

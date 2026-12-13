@@ -121,6 +121,8 @@ function main() {
   // ?tour=<id>&stop=<n>: starts a guided tour.
   const tour = new URLSearchParams(location.search).get('tour');
   if (tour) ui.tours.start(tour, Number(new URLSearchParams(location.search).get('stop') ?? 1), true);
+  // &quiz=1: its questions at once.
+  if (tour && new URLSearchParams(location.search).get('quiz') === '1') ui.tours.ask();
 
   // Stars and exoplanets (2–3 MB) come after the first picture.
   loadJson<StarsFile>(`${import.meta.env.BASE_URL}data/stars.json`, 'stars')

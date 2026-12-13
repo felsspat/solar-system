@@ -291,6 +291,10 @@ pictures of the article (REST `page/media-list`).
   `?tour=voyager|light|eclipses|new-horizons|comets|mars|cassini|juno|rosetta|osiris-rex|artemis-2|orbits|orbits-2|apollo-11|rings|exoplanets&stop=<n>`. `rate` is an index into `RATES` in `ui.ts`: inserting a speed shifts it.
   Numbers in the texts are checked against the data in `tests/tours.test.ts`: extend it for new claims.
 
+- Quiz after the last stop: `src/data/quiz.json` (by hand: five questions per tour, the first answer is the right one, `stop` = where the tour tells it;
+  a changed tour text → look at its questions), `src/quiz.ts` (`QuizRun` pure, `tests/quiz.test.ts`). Best results only in `localStorage`, shown as stars in the list of
+  tours. `?tour=voyager&stop=9&quiz=1`. New tour → five questions (a test notices).
+
 ## Flight school (tour `orbits`)
 
 - `src/astro/flight.ts` (pure, `tests/flight.test.ts` checks every number in the texts): a made-up ship on two-body orbits around the Earth from place and
@@ -376,7 +380,7 @@ Agreed with the user on 2026-12-13 ("merk dir alles davon als todo"), in this or
 2. Done 2026-12-13, the user has not seen it yet: "Tonight in the sky", a window with the planets to be seen, the Moon, meetings, comets and the ISS.
 3. Done 2026-12-13, the user has not seen it yet: meteor showers as events, with their stream and the radiant in the sky.
 4. Done 2026-12-13, the user has not seen it yet: the Apollo landing sites on the Moon, like the rovers on Mars.
-5. A quiz after a tour (for children and schools).
+5. Done 2026-12-13, the user has not seen it yet: a quiz after every tour (for children and schools).
 6. Done: Saturn is no problem. 6 ms per frame on 2026-12-13 (the 54 ms were a busy computer), and the user says it runs very smoothly on the phone.
 7. Lightning over Europe and Africa (EUMETSAT account, licence) and real light pollution (see "Open" above): only if the licences allow it.
 8. The user tries the phone: sky view, menus, compass, steering the ship. Only pictures and made-up touches so far.

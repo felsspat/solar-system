@@ -7,6 +7,7 @@ import type { TripId } from './astro/trips';
 import { daysFromDate } from './astro/time';
 import { FlightPanel } from './flightpanel';
 import { lang, t } from './i18n';
+import { QUIZ, QuizRun, best, keepBest, quizCard, stars } from './quiz';
 import type { SkyPanel } from './skypanel';
 import type { Target } from './targets';
 import { tourVideoBox } from './videos';
@@ -75,6 +76,8 @@ export class Tours {
   private tour: Tour | null = null;
   private index = 0;
   private end = Infinity;
+  /** The questions after the last stop. */
+  private quiz: QuizRun | null = null;
   private flight: FlightPanel;
   /** Stays as one left it; open at first where there is room. */
   private termsOpen = window.matchMedia('(min-width: 801px) and (min-height: 700px)').matches;
@@ -91,8 +94,13 @@ export class Tours {
     document.body.append(this.dialog, this.panel);
     window.addEventListener('keydown', e => {
       if (!this.tour || document.querySelector('dialog[open]') || (e.target as HTMLElement).closest?.('input, select')) return;
-      if (e.key === 'ArrowRight') this.go(this.index + 1);
-      else if (e.key === 'ArrowLeft') this.go(this.index - 1);
+      const { quiz } = this;
+      if (quiz && /^[1-9]$/.test(e.key) && !e.ctrlKey && !e.altKey && !e.metaKey) this.answer(+e.key - 1);
+      else if (e.key === 'ArrowRight') {
+        if (quiz) this.nextQuestion();
+        else if (this.index === this.tour.stops.length - 1) this.ask();
+        else this.go(this.index + 1);
+      } else if (e.key === 'ArrowLeft') this.go(quiz ? this.index : this.index - 1);
       else if (e.key === 'Escape') this.close();
     });
   }
@@ -115,7 +123,8 @@ export class Tours {
     close.addEventListener('click', () => this.dialog.close());
     this.dialog.replaceChildren(close, el('h2', {}, t('tour.title')), ...TOURS.map(tour => {
       const b = el('button', { class: 'tour-card' }, el('span', { class: 'icon' }, tour.icon),
-        el('span', {}, el('b', {}, tx(tour.title)), el('span', {}, tx(tour.intro)), el('span', { class: 'extra' }, t('tour.stops', { n: tour.stops.length }))));
+        el('span', {}, el('b', {}, tx(tour.title)), el('span', {}, tx(tour.intro)), el('span', { class: 'extra' }, t('tour.stops', { n: tour.stops.length }),
+          ...(best(tour.id) == null ? [] : [' · ' + t('quiz.title') + ' ', stars(best(tour.id)!, QUIZ[tour.id].length)]))));
       b.addEventListener('click', () => {
         this.dialog.close();
         this.start(tour.id);
@@ -141,6 +150,7 @@ export class Tours {
   close() {
     if (!this.tour) return;
     this.tour = null;
+    this.quiz = null;
     this.app.pathOf = null;
     this.end = Infinity;
     this.waiting = false;
@@ -172,11 +182,20 @@ export class Tours {
     const { tour, index } = this, stop = tour.stops[index], last = index === tour.stops.length - 1;
     const close = el('button', { class: 'close', 'aria-label': t('tour.end'), title: t('tour.end') }, '×');
     close.addEventListener('click', () => this.close());
+    if (this.quiz) {
+      const { title, body, steps } = quizCard(this.quiz, {
+        answer: k => this.answer(k), next: () => this.nextQuestion(), again: () => this.ask(), back: () => this.go(this.index),
+        stop: n => this.go(n - 1), end: () => this.close(),
+      });
+      const at = this.quiz.done ? '' : ` · ${this.quiz.index + 1}/${this.quiz.questions.length}`;
+      this.panel.replaceChildren(close, el('div', { class: 'kind' }, `${tour.icon} ${tx(tour.title)} · ${t('quiz.title')}${at}`), el('h2', {}, title), body, steps);
+      return;
+    }
     const back = el('button', { class: 'step' }, '← ' + t('tour.back')) as HTMLButtonElement;
     back.disabled = index === 0;
     back.addEventListener('click', () => this.go(index - 1));
-    const next = el('button', { class: 'step next' }, last ? t('tour.end') : t('tour.next') + ' →');
-    next.addEventListener('click', () => (last ? this.close() : this.go(index + 1)));
+    const next = el('button', { class: 'step next' }, (last ? t('quiz.title') : t('tour.next')) + ' →');
+    next.addEventListener('click', () => (last ? this.ask() : this.go(index + 1)));
     const dots = el('div', { class: 'dots' }, ...tour.stops.map((s, k) => {
       const d = el('button', { class: k === index ? 'dot on' : 'dot', title: tx(s.title), 'aria-label': tx(s.title) });
       d.addEventListener('click', () => this.go(k));
@@ -210,8 +229,30 @@ export class Tours {
 
   private go(index: number, instant = false) {
     if (!this.tour || index < 0 || index >= this.tour.stops.length) return;
+    // Back from the quiz to the stop still shown: the picture stays as it is.
+    const same = !!this.quiz && index === this.index;
+    this.quiz = null;
     this.index = index;
-    this.show(instant);
+    if (!same) this.show(instant);
+    this.render();
+  }
+
+  /** Starts the quiz, with the picture of the last stop behind it. */
+  ask() {
+    if (!this.tour) return;
+    this.quiz = new QuizRun(this.tour.id);
+    this.render();
+  }
+  private answer(place: number) {
+    if (!this.quiz?.answer(place)) return;
+    this.render();
+    // What is explained may lie below the edge of a small card; Enter goes on.
+    this.panel.querySelector('.why')?.scrollIntoView({ block: 'nearest' });
+    this.panel.querySelector<HTMLElement>('.step.next')?.focus({ preventScroll: true });
+  }
+  private nextQuestion() {
+    if (!this.quiz?.next()) return;
+    if (this.quiz.done) keepBest(this.quiz.tour, this.quiz.right);
     this.render();
   }
 
