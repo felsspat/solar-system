@@ -5,7 +5,9 @@ name: Refresh data
 
 on:
   schedule:
-    - cron: '23 4 * * 1' # Mondays 04:23 UTC (not on the hour: GitHub is busy then)
+    # Once a week. GitHub skips many scheduled runs, so there are several tries; the job `due` lets only the first one of a week through.
+    - cron: '23 4,8,12,17 * * 1' # Mondays (not on the hour: GitHub is busy then)
+    - cron: '23 5,11 * * 2'
   workflow_dispatch:
 
 permissions:
@@ -17,7 +19,24 @@ concurrency:
   group: refresh-data
 
 jobs:
+  due:
+    runs-on: ubuntu-latest
+    outputs:
+      yes: ${{ github.event_name != 'schedule' || steps.mark.outputs.cache-hit != 'true' }}
+      week: ${{ steps.week.outputs.week }}
+    steps:
+      - id: week
+        run: echo "week=$(date -u +%G-%V)" | tee -a "$GITHUB_OUTPUT"
+      - id: mark
+        uses: actions/cache/restore@v6
+        with:
+          path: .cache/refreshed
+          key: refreshed-${{ steps.week.outputs.week }}
+          lookup-only: true
+
   refresh:
+    needs: due
+    if: needs.due.outputs.yes == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     outputs:
@@ -32,6 +51,13 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      # Marked before anything is fetched: CelesTrak blocks who asks again, also after an error.
+      - run: mkdir -p .cache && date -u > .cache/refreshed
+      - uses: actions/cache/save@v6
+        continue-on-error: true
+        with:
+          path: .cache/refreshed
+          key: refreshed-${{ needs.due.outputs.week }}
       - id: satellites
         continue-on-error: true
         run: node scripts/build-satellites.mjs --fresh

@@ -372,10 +372,10 @@ pictures of the article (REST `page/media-list`).
 
 ## To do (as of 2026-12-12, in the order proposed to the user; not started)
 
-1. **Scheduled runs:** GitHub skips many. On 2026-12-14 the refresh of 04:23 UTC had not started by 14:08, and `pages.yml` ran twice by schedule in a day and a half instead of every three
-   hours, so lightning and polar lights (6 hours) go missing. Proposed to the user: more start times, a run does nothing while the data are fresh. Still to check: the first scheduled refresh. The manual run on 2026-12-12 fetched everything
-   (CelesTrak accepts GitHub's servers), but the data were unchanged, so commit and publish from the workflow are still
-   unproven. Good: a commit "Refresh satellite, probe and rover data" and the jobs `refresh` and `publish` successful.
+1. **Scheduled runs:** GitHub skips many (2026-12-14: the refresh of 04:23 UTC had not started by 14:08, `pages.yml` ran twice by schedule in a day and a half). Since then
+   there are more start times, and a job `due` ends a run that is not needed: `pages.yml` every hour, published when `lightning.json` on the page is older than 160 minutes;
+   `refresh-data.yml` six times on Mondays and Tuesdays, only the first one of a week fetches (marked in the Actions cache, also after an error, because of CelesTrak).
+   Still to check: that both really come, and the first scheduled refresh (a commit "Refresh satellite, probe and rover data").
 2. **Phone:** the user reports (2026-12-12) that Saturn runs smoothly and the Voyager tour is great; the sky view, the menus and holding the phone up to the sky (compass, 2026-12-12) are not reported on yet.
 
 Agreed with the user on 2026-12-13 ("merk dir alles davon als todo"), in this order:
@@ -387,8 +387,8 @@ Agreed with the user on 2026-12-13 ("merk dir alles davon als todo"), in this or
 4. Done 2026-12-13, the user has not seen it yet: the Apollo landing sites on the Moon, like the rovers on Mars.
 5. Done 2026-12-13, the user has not seen it yet: a quiz after every tour (for children and schools).
 6. Done: Saturn is no problem. 6 ms per frame on 2026-12-13 (the 54 ms were a busy computer), and the user says it runs very smoothly on the phone.
-7. Lightning over Europe and Africa: built and tested here 2026-12-14. Open: the user puts `EUMETSAT_USER` and `EUMETSAT_PASSWORD` into the GitHub secrets; then check a run of
-   `pages.yml`. Real light pollution (see "Open" above): only if the licences allow it.
+7. Done 2026-12-14 and online: lightning over Europe and Africa (the user has not seen it yet; the film of 24 hours was never watched by me). Real light pollution (see
+   "Open" above): only if the licences allow it.
 8. The user tries the phone: sky view, menus, compass, steering the ship. Only pictures and made-up touches so far.
 
 Small things:

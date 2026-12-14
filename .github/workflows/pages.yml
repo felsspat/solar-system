@@ -6,9 +6,10 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
-  # New clouds every three hours (the satellites' pictures of 0, 3, 6 … h UTC are there about 40 minutes later).
+  # New clouds, lightning and polar lights every three hours. GitHub skips many scheduled runs, so it is asked every hour, and the job `due`
+  # ends the run when what is on the page is still fresh.
   schedule:
-    - cron: '52 */3 * * *'
+    - cron: '52 * * * *'
   # Called by refresh-data.yml after it committed new data (a commit made by a workflow starts no other workflow).
   workflow_call:
     inputs:
@@ -23,10 +24,36 @@ permissions:
 
 concurrency:
   group: pages
-  cancel-in-progress: true
+  # A scheduled run waits for the one before it: it may find that there is nothing to do, and must not have stopped a push for that.
+  cancel-in-progress: ${{ github.event_name != 'schedule' }}
 
 jobs:
+  due:
+    runs-on: ubuntu-latest
+    permissions: {}
+    outputs:
+      yes: ${{ steps.age.outputs.yes }}
+    steps:
+      # Called by refresh-data.yml (with a ref) the event is "schedule" too, but there is always something to publish.
+      - id: age
+        env:
+          ASKED: ${{ github.event_name != 'schedule' || inputs.ref != '' }}
+          PAGE: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name || 'solar-system' }}
+        run: |
+          yes=true
+          if [ "$ASKED" != true ]; then
+            to=$(curl -sfL --max-time 60 "$PAGE/data/lightning.json?at=$(date +%s)" | jq -r '.to // empty' || true)
+            if [ -n "$to" ]; then
+              minutes=$(( ($(date +%s) - $(date -d "$to" +%s)) / 60 ))
+              echo "the data on the page are $minutes minutes old"
+              if [ "$minutes" -lt 160 ]; then yes=false; fi
+            fi
+          fi
+          echo "yes=$yes" | tee -a "$GITHUB_OUTPUT"
+
   build:
+    needs: due
+    if: needs.due.outputs.yes == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
