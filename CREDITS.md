@@ -81,7 +81,9 @@
 - Polar lights (made when publishing, `scripts/build-aurora.mjs`): NOAA Space Weather Prediction Center, OVATION model and planetary K
   index, https://services.swpc.noaa.gov, public domain.
 - Lightning (made when publishing, `scripts/build-lightning.mjs`): NOAA, Geostationary Lightning Mapper on GOES-18 and GOES-19,
-  https://registry.opendata.aws/noaa-goes, open to the public for any use (NOAA Open Data Dissemination).
+  https://registry.opendata.aws/noaa-goes, open to the public for any use (NOAA Open Data Dissemination). Europe and Africa: contains
+  modified EUMETSAT data, Lightning Imager on Meteosat-12 (EO:EUM:DAT:0691), https://data.eumetsat.int, CC BY 4.0 (selected, reduced,
+  brightness adjusted).
 - Sunspots and flares (made when publishing, `scripts/build-sun.mjs`): NOAA Space Weather Prediction Center,
   https://services.swpc.noaa.gov/json/, public domain.
 

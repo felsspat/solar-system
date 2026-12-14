@@ -34,6 +34,15 @@ describe('Lightning', () => {
     expect(at('2026-12-13T19:00:00Z')).toBe(false);
     expect(at('2026-12-13T05:00:00Z')).toBe(false);
   });
+  it('knows where the satellites see', () => {
+    const all = new Lightning({ from: '2026-12-13T12:00:00Z', to: '2026-12-13T12:30:00Z', flashes: '', meteosat: true });
+    const places: [string, number, number, boolean, boolean][] = [['Miami', 26, -80, true, true], ['Berlin', 52.5, 13.4, false, true], ['Kinshasa', -4.3, 15.3, false, true],
+      ['Cape Town', -33.9, 18.4, false, true], ['Delhi', 28.6, 77.2, false, false], ['Sydney', -33.9, 151.2, false, false], ['Svalbard', 78, 16, false, false]];
+    for (const [name, lat, lon, without, withIt] of places) {
+      expect(l.reaches(lat, lon), name).toBe(without);
+      expect(all.reaches(lat, lon), name).toBe(withIt);
+    }
+  });
   it('finds the stormiest region among those allowed', () => {
     const b = new Lightning({ from: '2026-12-13T12:00:00Z', to: '2026-12-13T12:30:00Z', flashes: pack([[24, -84, 1], [26, -86, 2], [-28, -59, 3]], 1800) });
     expect(b.best(() => true)).toMatchObject({ count: 2 });

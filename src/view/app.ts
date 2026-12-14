@@ -22,7 +22,7 @@ import { type Place, type SkyNow, altAz, artificialFromSqm, direction, observer,
 import { PER_REVOLUTION, curve } from '../astro/spacecraft';
 import type { Body, Frame, SolarSystem } from '../astro/system';
 import type { Aurora } from '../astro/aurora';
-import { Lightning } from '../astro/lightning';
+import type { Lightning } from '../astro/lightning';
 import { AFTER, type Flare, type SunActivity, onSun } from '../astro/sun';
 import { J2000_JD, daysFromDate } from '../astro/time';
 import type { ExoplanetData, StarData } from '../data/types';
@@ -1136,7 +1136,7 @@ export class App {
     if (this.lightning?.day) {
       const f = this.system.frame(this.focus.body), d = normalize(this.controls.direction);
       const lat = Math.asin(dot(d, f.z)) * 180 / Math.PI, lon = Math.atan2(dot(d, f.y), dot(d, f.x)) * 180 / Math.PI;
-      if (!Lightning.reaches(lat, lon)) this.showLightning(false, this.controls.distance);
+      if (!this.lightning.reaches(lat, lon)) this.showLightning(false, this.controls.distance);
     }
     this.play = { of: 'earth', from: h[0].time, to: h[h.length - 1].time - 1e-4, seconds: PLAY_S, before: this.days, at: Date.now(), t: 0, days: this.days, rate: this.rate };
     view.cloudGlow = true;

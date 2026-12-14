@@ -603,7 +603,7 @@ export class Ui {
     if (b.id === 'bennu') out.push(t('note.bennu'), t('note.bennuOrbit'));
     if (b.id === 'earth') out.push(t('note.clouds'));
     if (b.id === 'earth' && this.app.aurora) out.push(t('note.aurora'));
-    if (b.id === 'earth' && this.app.lightning) out.push(t('note.lightning'));
+    if (b.id === 'earth' && this.app.lightning) out.push(t(this.app.lightning.meteosat ? 'note.lightning' : 'note.lightning.americas'));
     if (b.id === 'sun') out.push(t('note.sun'), t('note.sunFlares'));
     if (RINGS[b.id]) out.push(t('note.rings'));
     if (b.comet) {
@@ -790,7 +790,7 @@ export class Ui {
       }
       if (b.id === 'earth' && app.lightning) {
         const { lightning } = app;
-        rows.push([t('fact.lightning'), app.cloudsPlaying ? t('lightning.day') : !lightning.covers(app.days) ? t('aurora.unknown') : t('lightning.seen', { n: fmt(Math.round(lightning.perMinute / 10) * 10),
+        rows.push([t('fact.lightning'), app.cloudsPlaying ? t('lightning.day', { where: t(lightning.meteosat ? 'lightning.where' : 'lightning.where.americas') }) : !lightning.covers(app.days) ? t('aurora.unknown') : t('lightning.seen', { where: t(lightning.meteosat ? 'lightning.where' : 'lightning.where.americas'), n: fmt(Math.round(lightning.perMinute / 10) * 10),
           time: lightning.date.toLocaleString(lang, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'UTC' }) })]);
       }
       if (b.id === 'sun' && app.sun) {

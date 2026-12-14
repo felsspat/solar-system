@@ -244,8 +244,12 @@ pictures of the article (REST `page/media-list`).
   Earth is first seen as a disk (`app.onEarthNear`), shown within 6 hours, played at real pace whatever the clock's speed (`src/view/lightning.ts`),
   resting when the clock is paused, and while the clouds of 24 hours play (one button for both, the user's wish) the
   samples in step with them; a view outside the satellites' reach then turns to the storms. Violet by day, else white clouds swallow them. `?lightning=1`. Checked: 92 % lie
-  over thick cloud in the GMGSI picture of the same hour (15 % if mirrored). Missing: Europe/Africa (Meteosat-12 Lightning Imager:
-  needs an EUMETSAT account, licence not checked), Asia (no free source known).
+  over thick cloud in the GMGSI picture of the same hour (15 % if mirrored). Missing: Asia and Australia (no free source known).
+- Europe and Africa: Meteosat-12's Lightning Imager (EUMETSAT, `EO:EUM:DAT:0691`, CC BY 4.0 with attribution), east of 38° W, the same 20 minutes as GOES (about 40 MB; the whole script takes under two minutes).
+  `scripts/eumetsat.mjs` logs in with the account's name and password: `.cache/eumetsat.env` here, on GitHub the secrets `EUMETSAT_USER` and `EUMETSAT_PASSWORD`
+  (never print them; `refresh-data.yml` hands them on with `secrets: inherit`). API version 2 only: version 1 (key and secret) ends in January 2027. OAuth2 is made for browsers, so the login
+  form is filled in as EUMETSAT's `eumdac` 4.0 does; one try per run, so that the account is not locked. Failure → the Americas only (`meteosat` missing in the file, other texts), exit code 2.
+  Checked 2026-12-14: 99 % over thick cloud (1 % if mirrored), 23 of 19 437 flashes lonely. Radiance and footprint are scaled to GOES' energy and area by the median flash.
 - `src/compare.ts`: two bodies side by side with a renderer of its own, the main picture rests (`app.resting`). `?compare=earth,jupiter`.
 - `?sky=…&look=sun` looks at the Sun.
 
@@ -368,7 +372,8 @@ pictures of the article (REST `page/media-list`).
 
 ## To do (as of 2026-12-12, in the order proposed to the user; not started)
 
-1. **Check the first scheduled refresh** (Monday 2026-12-14, 04:23 UTC). The manual run on 2026-12-12 fetched everything
+1. **Scheduled runs:** GitHub skips many. On 2026-12-14 the refresh of 04:23 UTC had not started by 14:08, and `pages.yml` ran twice by schedule in a day and a half instead of every three
+   hours, so lightning and polar lights (6 hours) go missing. Proposed to the user: more start times, a run does nothing while the data are fresh. Still to check: the first scheduled refresh. The manual run on 2026-12-12 fetched everything
    (CelesTrak accepts GitHub's servers), but the data were unchanged, so commit and publish from the workflow are still
    unproven. Good: a commit "Refresh satellite, probe and rover data" and the jobs `refresh` and `publish` successful.
 2. **Phone:** the user reports (2026-12-12) that Saturn runs smoothly and the Voyager tour is great; the sky view, the menus and holding the phone up to the sky (compass, 2026-12-12) are not reported on yet.
@@ -382,7 +387,8 @@ Agreed with the user on 2026-12-13 ("merk dir alles davon als todo"), in this or
 4. Done 2026-12-13, the user has not seen it yet: the Apollo landing sites on the Moon, like the rovers on Mars.
 5. Done 2026-12-13, the user has not seen it yet: a quiz after every tour (for children and schools).
 6. Done: Saturn is no problem. 6 ms per frame on 2026-12-13 (the 54 ms were a busy computer), and the user says it runs very smoothly on the phone.
-7. Lightning over Europe and Africa (EUMETSAT account, licence) and real light pollution (see "Open" above): only if the licences allow it.
+7. Lightning over Europe and Africa: built and tested here 2026-12-14. Open: the user puts `EUMETSAT_USER` and `EUMETSAT_PASSWORD` into the GitHub secrets; then check a run of
+   `pages.yml`. Real light pollution (see "Open" above): only if the licences allow it.
 8. The user tries the phone: sky view, menus, compass, steering the ship. Only pictures and made-up touches so far.
 
 Small things:

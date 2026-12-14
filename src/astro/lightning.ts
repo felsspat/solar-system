@@ -1,4 +1,4 @@
-// Lightning as two weather satellites saw it in 20 minutes (scripts/build-lightning.mjs): place, moment, brightness and size of each flash.
+// Lightning as three weather satellites saw it in 20 minutes (scripts/build-lightning.mjs): place, moment, brightness and size of each flash.
 import { dateFromDays, daysFromDate } from './time';
 
 export interface LightningFile {
@@ -7,6 +7,8 @@ export interface LightningFile {
   to: string;
   /** Eight bytes per flash, in order of time, base64: latitude, longitude (int16), time (uint16), energy, radius (uint8). */
   flashes: string;
+  /** With Meteosat-12: Europe and Africa too. */
+  meteosat?: boolean;
   /** Samples of the last 30 hours, to go with the moving clouds. */
   day?: LightningFile;
 }
@@ -17,6 +19,7 @@ const BYTES = 8;
 export class Lightning {
   readonly count: number;
   readonly day: Lightning | null;
+  readonly meteosat: boolean;
   /** The stretch of time, days since J2000. */
   readonly from: number;
   readonly to: number;
@@ -31,6 +34,7 @@ export class Lightning {
   readonly radius: Float32Array;
 
   constructor(file: LightningFile) {
+    this.meteosat = !!file.meteosat;
     this.day = file.day ? new Lightning(file.day) : null;
     this.from = daysFromDate(Date.parse(file.from));
     this.to = daysFromDate(Date.parse(file.to));
@@ -53,9 +57,10 @@ export class Lightning {
   covers(days: number) {
     return days > this.from - HOURS / 24 && days < this.to + HOURS / 24;
   }
-  /** Can the satellites see this place (from New Zealand to West Africa)? */
-  static reaches(lat: number, lon: number) {
-    return Math.abs(lat) < 55 && (lon < -20 || lon > 170);
+  /** Can the satellites see this place? GOES: from New Zealand to West Africa; Meteosat: 65° around 0° N 0° E. */
+  reaches(lat: number, lon: number) {
+    const rad = Math.PI / 180;
+    return (Math.abs(lat) < 55 && (lon < -20 || lon > 170)) || (this.meteosat && Math.cos(lat * rad) * Math.cos(lon * rad) > Math.cos(65 * rad));
   }
   get date() {
     return new Date(dateFromDays(this.to));

@@ -53,9 +53,13 @@ jobs:
       # Where polar lights are expected, one file from NOAA.
       - run: node scripts/build-aurora.mjs
         continue-on-error: true
-      # Lightning of the last 20 minutes and samples of the last day, 240 files (85 MB) from NOAA.
+      # Lightning of the last 20 minutes and samples of the last day: 240 files (85 MB) from NOAA, 63 (40 MB) from EUMETSAT.
+      # Without the two secrets, or when EUMETSAT fails, the Americas only.
       - run: node scripts/build-lightning.mjs
         continue-on-error: true
+        env:
+          EUMETSAT_USER: ${{ secrets.EUMETSAT_USER }}
+          EUMETSAT_PASSWORD: ${{ secrets.EUMETSAT_PASSWORD }}
       # Type check + Vite build into dist/ (base './', so it works under /solar-system/)
       - run: npm run build
       - uses: actions/upload-pages-artifact@v5

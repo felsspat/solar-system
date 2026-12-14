@@ -397,6 +397,15 @@
         },
         {
           "what": {
+            "de": "Blitze über Europa, Afrika und dem Atlantik für dieselbe Zeit, gemessen vom Wettersatelliten Meteosat-12 (Lightning Imager, Datensatz EO:EUM:DAT:0691); ausgewählt, verkleinert und in der Helligkeit angepasst",
+            "en": "Lightning over Europe, Africa and the Atlantic for the same time, measured by the weather satellite Meteosat-12 (Lightning Imager, dataset EO:EUM:DAT:0691); selected, reduced and adjusted in brightness"
+          },
+          "by": "EUMETSAT",
+          "license": "CC BY 4.0",
+          "url": "https://data.eumetsat.int/data/map/EO:EUM:DAT:0691"
+        },
+        {
+          "what": {
             "de": "Scharfe Bilder vom Boden rund um die Mars-Rover, 6 m pro Bildpunkt (Kamera CTX des Mars Reconnaissance Orbiter), eingefärbt nach der Marskarte",
             "en": "Sharp pictures of the ground around the Mars rovers, 6 m per pixel (camera CTX of the Mars Reconnaissance Orbiter), coloured after the map of Mars"
           },
@@ -638,8 +647,8 @@
   ],
   "planned": [
     {
-      "de": "Blitze auch über Europa, Afrika und Asien. (Die über Amerika und den Meeren daneben gibt es schon.)",
-      "en": "Lightning over Europe, Africa and Asia too. (That over the Americas and the oceans beside them is there already.)"
+      "de": "Blitze auch über Asien und Australien. (Die über Amerika, Europa und Afrika gibt es schon.)",
+      "en": "Lightning over Asia and Australia too. (That over the Americas, Europe and Africa is there already.)"
     },
     {
       "de": "Lichtverschmutzung je Ort aus einem Weltatlas statt einer Eingabe (Datenquelle mit passender Lizenz wird noch geklärt).",

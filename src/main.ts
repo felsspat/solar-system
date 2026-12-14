@@ -230,7 +230,7 @@ function main() {
   void loadAurora();
   setInterval(loadAurora, 3600e3);
 
-  // Lightning (scripts/build-lightning.mjs, 320 KB): only when the Earth comes into view.
+  // Lightning (scripts/build-lightning.mjs, about 1 MB): only when the Earth comes into view.
   const loadLightning = () => fetch(`${import.meta.env.BASE_URL}data/lightning.json`, { cache: 'no-cache' })
     .then(r => r.json())
     .then((file: LightningFile) => {

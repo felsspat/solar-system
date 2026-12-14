@@ -61,6 +61,7 @@ jobs:
     uses: ./.github/workflows/pages.yml
     with:
       ref: ${{ needs.refresh.outputs.sha }}
+    secrets: inherit # the login for Meteosat's lightning
 
   report:
     needs: [refresh, publish]
