@@ -253,6 +253,18 @@ pictures of the article (REST `page/media-list`).
 - `src/compare.ts`: two bodies side by side with a renderer of its own, the main picture rests (`app.resting`). `?compare=earth,jupiter`.
 - `?sky=…&look=sun` looks at the Sun.
 
+## Pointer, calendar, you on other worlds
+
+- `src/way.ts`: an arrow leads to the Moon, a planet, the ISS, a star or a constellation, also while the view follows the phone. `src/astro/way.ts` (pure,
+  `tests/way.test.ts`) gives angle and turn; more than 50° to the side it says "turn on the spot". `app.guideTo` is the goal, `app.onWay` reports every frame.
+  **Never the Sun**, and a warning within 20° of it by day. The ISS only from 15 minutes before a pass: the arrow waits where it will appear.
+  `?sky=…&find=jupiter` (or `star=Vega`, `con=Ori`, URL-encoded). `#hold` now holds two buttons; the first one (compass) is hidden without sensors.
+- `src/ics.ts`: calendar files made in the browser (`calendarButton` in `passlist.ts`; also on the ISS topic page). The user's place is never in the entry. Passes shift with
+  the station's orbit, the entry says so.
+- `src/you.ts`, `src/astro/worlds.ts` (pure, `tests/worlds.test.ts`): weight, jump (0.4 m on Earth, same push) and age on every body with known mass and size; the
+  figures jump in true time and scale. Weight and birthday are neither stored nor put into the link. `?you=mars`.
+- `tools/touch-test.sh` goes through all three with made-up sensor data; pictures of windows on the phone: `press=%23hold+button:last-child`.
+
 ## Tonight in the sky
 
 - `src/astro/tonight.ts` (pure, `tests/tonight.test.ts` compares with Astronomy Engine): `nightAt` takes the night that is now or the next one, a planet counts as seen when
@@ -390,6 +402,9 @@ Agreed with the user on 2026-12-13 ("merk dir alles davon als todo"), in this or
 7. Done 2026-12-14 and online: lightning over Europe and Africa (the user has not seen it yet; the film of 24 hours was never watched by me). Real light pollution (see
    "Open" above): only if the licences allow it.
 8. The user tries the phone: sky view, menus, compass, steering the ship. Only pictures and made-up touches so far.
+
+9. Done 2026-12-14, the user has not seen it yet: pointer in the sky, calendar entries, "You on other worlds". Never tried on a real phone: whether the arrow
+   leads right with a real compass, and whether iPhone and Android open the calendar file.
 
 Small things:
 - The user has not yet reported on fast time-lapse and clicking in the event list (I only see still pictures).

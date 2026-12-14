@@ -7,6 +7,8 @@ import { SolarSystem } from './astro/system';
 import { dateFromDays, daysFromDate } from './astro/time';
 import { say } from './dom';
 import { fmt, lang, t } from './i18n';
+import { saveEntry } from './ics';
+import { SITE, calendarButton, compassPoint } from './passlist';
 import { type SkyPanel, loadSkyState } from './skypanel';
 import { bodyName } from './targets';
 import type { App } from './view/app';
@@ -136,10 +138,46 @@ export class EventList {
     const date = new Date(dateFromDays(e.days)).toLocaleDateString(lang, { timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric' });
     const b = el('button', { class: 'event', 'data-days': String(e.days) }, el('span', { class: 'when' }, date), el('span', {}, short && e.kind !== 'eclipse' ? this.text(e).replace(/^.*?: /, '') : `${ICON[e.kind]} ${this.text(e)}`));
     b.addEventListener('click', () => this.go(e));
-    if (e.kind !== 'eclipse' && e.kind !== 'meteor') return b;
+    const row = el('div', { class: 'event-row' }, b);
+    // For the calendar: what is still to come and can be seen from here.
+    const save = ['eclipse', 'meteor', 'sky'].includes(e.kind) && e.days > daysFromDate(Date.now()) && (e.kind !== 'eclipse' || this.fromHere(e));
+    if (save) row.append(calendarButton(() => this.save(e)));
+    if (e.kind !== 'eclipse' && e.kind !== 'meteor') return save ? row : b;
     const out = el('button', { class: 'outside', title: t('event.outside'), 'aria-label': t('event.outside') }, '🌍');
     out.addEventListener('click', () => this.go(e, true));
-    return el('div', { class: 'event-row' }, b, out);
+    row.append(out);
+    return row;
+  }
+
+  /** When it is seen best from the user's place, and where; null: not at all. */
+  private best(e: SkyEvent): { days: number; alt: number; az: number; rate?: number } | null {
+    const { app } = this, state = app.sky ?? loadSkyState();
+    if (e.kind === 'eclipse') return this.fromHere(e);
+    if (e.shower) {
+      this.small ??= new SolarSystem(app.system.bodies.filter(b => ['sun', 'earth', 'moon'].includes(b.id)));
+      const b = bestOfShower(this.small, state.place, e.days, state.sqm, e.shower);
+      return b && b.rate >= 0.5 ? b : null;
+    }
+    const view = bestView(app.system, state.place, e.days, e.bodies);
+    app.system.update(app.days);
+    return view;
+  }
+
+  /** Into the calendar, at the time that is best at the user's place (which is not written into it). */
+  private save(e: SkyEvent) {
+    const best = this.best(e);
+    if (!best) return this.notVisible(e);
+    const time = new Date(dateFromDays(best.days)).toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' });
+    const half = (e.kind === 'eclipse' ? 60 : e.shower ? 90 : 30) / 1440;
+    saveEntry({ uid: e.key, from: best.days - half, to: best.days + half, remind: 60, title: `${ICON[e.kind]} ${this.text(e)}`, url: `${SITE}?lang=${lang}&event=${encodeURIComponent(e.key)}`,
+      text: t(e.shower ? 'ics.shower' : 'ics.best', { time, dir: compassPoint(best.az), alt: fmt(Math.round(best.alt)) }) + (e.type === 'solar' ? `\n${t('ics.eyes')}` : '') });
+  }
+
+  /** Nothing to see from there: says so instead of showing an empty sky. */
+  private notVisible(e: SkyEvent) {
+    const { place } = this.app.sky ?? loadSkyState();
+    if (!this.dialog.open) this.open();
+    this.message(t('event.notVisible', { what: this.text(e), lat: fmt(place.lat), lon: fmt(place.lon) }));
   }
 
   /** Opens an event by its address (?event=…); false when there is none. */
@@ -178,31 +216,19 @@ export class EventList {
         return;
       }
       const state = app.sky ?? loadSkyState();
-      this.small ??= new SolarSystem(app.system.bodies.filter(b => ['sun', 'earth', 'moon'].includes(b.id)));
-      const best = bestOfShower(this.small, state.place, e.days, state.sqm, s.code);
-      if (!best || best.rate < 0.5) {
-        if (!this.dialog.open) this.open();
-        this.message(t('event.notVisible', { what: this.text(e), lat: fmt(state.place.lat), lon: fmt(state.place.lon) }));
-        return;
-      }
+      const best = this.best(e);
+      if (!best) return this.notVisible(e);
       this.leave();
       this.jump(best.days);
       // Not at the radiant itself: beside it the streaks are longest.
       this.panel.open(state, { az: best.az, alt: Math.max(28, Math.min(50, best.alt - 15)), fov: 95 });
-      say(t('shower.sky', { name: s[lang], n: fmt(Math.max(1, Math.round(best.rate))), from }), 14);
+      say(t('shower.sky', { name: s[lang], n: fmt(Math.max(1, Math.round(best.rate!))), from }), 14);
       return;
     }
     if (e.kind === 'sky') {
       const state = app.sky ?? loadSkyState();
-      const now = app.days;
-      const view = bestView(app.system, state.place, e.days, e.bodies);
-      app.system.update(now);
-      if (!view) {
-        // Nothing to see from there: say so instead of showing an empty sky.
-        if (!this.dialog.open) this.open();
-        this.message(t('event.notVisible', { what: this.text(e), lat: fmt(state.place.lat), lon: fmt(state.place.lon) }));
-        return;
-      }
+      const view = this.best(e);
+      if (!view) return this.notVisible(e);
       this.leave();
       this.jump(view.days);
       this.panel.open(state, { az: view.az, alt: Math.max(view.alt, 8), fov: e.type === 'conjunction' ? Math.min(20, Math.max(2.5, e.degrees! * 12)) : 60 });

@@ -13,12 +13,13 @@ import { USUAL_SATELLITE, apparentMagnitude, satelliteMagnitude } from '../astro
 import { cometMagnitude } from '../astro/comets';
 import { type ShowerNow, fromEye, showerOf, showersNow } from '../astro/meteors';
 import { type Look, altAzOf, turned } from '../astro/compass';
+import { type Way, enu, levelLook, wayTo } from '../astro/way';
 import type { Compass } from '../compass';
 import { ellipse, elementsAt, pointOnEllipse, referencePlane } from '../astro/orbit';
 import { AT_LAGRANGE } from '../astro/lagrange';
 import { fromAxes, type SampledPath, turningAxes, turningPath } from '../astro/paths';
 import { onGround, type RoverData, surfacePoint } from '../astro/rovers';
-import { type Place, type SkyNow, altAz, artificialFromSqm, direction, observer, skyNow } from '../astro/sky';
+import { type Observer, type Place, type SkyNow, altAz, artificialFromSqm, direction, observer, separation, skyNow } from '../astro/sky';
 import { PER_REVOLUTION, curve } from '../astro/spacecraft';
 import type { Body, Frame, SolarSystem } from '../astro/system';
 import type { Aurora } from '../astro/aurora';
@@ -120,6 +121,20 @@ const groundHeight = (look: V3, planet: Body) => {
   const r = length(look);
   return r > (planet.radiusEq ?? planet.radius!) * 0.98 && r < (planet.radiusEq ?? planet.radius!) * 1.001 ? r : (planet.radiusEq ?? planet.radius!);
 };
+
+/** The way to what the arrow leads to, in this very frame. */
+export interface WayNow extends Way {
+  alt: number;
+  az: number;
+  /** Where the view looks, and where the goal is, on the screen (px); spot null: behind. */
+  middle: { x: number; y: number };
+  spot: { x: number; y: number } | null;
+  /** Degrees from the Sun. */
+  sun: number;
+  /** Planets: how bright, and the faintest star one could see there. */
+  mag: number | null;
+  limit: number;
+}
 
 export const DEFAULT_SETTINGS: Settings = { orbits: true, labels: true, moons: true, small: true, stars: true, milkyWay: true, hypothetical: true,
   constellations: true, spacecraft: true, comets: true, belt: true, lagrange: false };
@@ -306,6 +321,20 @@ export class App {
 
   // ---------- the sky from the ground ----------
 
+  /** Set: an arrow leads there (src/way.ts); from: its direction from the observer, null while unknown. */
+  guideTo: { key: string; from: (o: Observer) => V3 | null } | null = null;
+  /** In the sky every frame, null while the way is not known; also when the sky is left. */
+  onWay: (w: WayNow | null) => void = () => {};
+  private wayFrame(o: Observer, held: Look | null, alt: number, az: number) {
+    const look = this.pointing ? held : levelLook(alt, az), d = this.guideTo?.from(o);
+    if (!look || !d) return this.onWay(null);
+    const at = altAz(o, d), f = altAzOf(look.forward), far = (v: V3) => this.screen(add(o.pos, scale(v, 1e15)), { x: 0, y: 0 });
+    this.onWay({
+      ...wayTo(look, enu(at.alt, at.az)), ...at, spot: far(normalize(d)), middle: far(direction(o, f.alt, f.az)) ?? { x: window.innerWidth / 2, y: window.innerHeight / 2 },
+      sun: separation(d, sub([0, 0, 0], o.pos)), mag: apparentMagnitude(this.guideTo!.key, add(o.pos, d), o.pos) ?? null, limit: this.skyView?.limitAt(Math.max(at.alt, 0.1), at.az) ?? 6,
+    });
+  }
+
   /** Set: the view follows the phone; dragging sideways then corrects the compass. */
   private pointing: { compass: Compass; yaw: number } | null = null;
 
@@ -331,6 +360,7 @@ export class App {
   /** Stands on the Earth at a place and looks up (alt, az in degrees; fov in degrees). */
   enterSky(state: SkyState, look = { az: 180, alt: 30, fov: 70 }) {
     if (!this.sky) this.spaceFov = this.camera.fov;
+    this.guideTo = null;
     this.hideStream();
     this.meteors.clear();
     this.sky = state;
@@ -361,6 +391,8 @@ export class App {
   leaveSky() {
     if (!this.sky) return;
     this.pointing = null;
+    this.guideTo = null;
+    this.onWay(null);
     this.sky = null;
     this.skyStats = null;
     this.controls.free = false;
@@ -422,6 +454,7 @@ export class App {
     this.camera.far = 1e21;
     this.camera.updateProjectionMatrix();
     this.camera.updateMatrixWorld();
+    this.wayFrame(o, held ? this.corrected(held, this.pointing!.yaw) : null, alt, az);
 
     const sunRel = relative([0, 0, 0], this.origin);
     this.sunLight.position.copy(sunRel);

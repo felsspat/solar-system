@@ -6,6 +6,7 @@ import { type Body, SolarSystem } from './astro/system';
 import { dateFromDays, daysFromDate } from './astro/time';
 import { el } from './dom';
 import { fmt, lang, t } from './i18n';
+import { saveEntry } from './ics';
 
 const DAYS = 7;
 let small: SolarSystem | null = null;
@@ -31,6 +32,22 @@ export function firstLook(p: Pass) {
   return { az: (p.start.az + turn / 2 + 360) % 360, alt: Math.max(20, p.top.alt * 0.5), fov: 95 };
 }
 
+/** Where the links in calendar entries lead. */
+export const SITE = 'https://felsspat.github.io/solar-system/';
+/** A small button that puts something into the user's calendar. */
+export function calendarButton(save: () => void) {
+  const b = el('button', { class: 'outside', title: t('ics.add'), 'aria-label': t('ics.add') }, '📅');
+  b.addEventListener('click', save);
+  return b;
+}
+/** A pass for the calendar. The user's place is not in it: calendars are shared. */
+export const passButton = (sat: Body, p: Pass) => calendarButton(() => saveEntry({
+  uid: `${sat.id}-${Math.round(p.start.days * 144)}`, from: p.start.days, to: p.end.days, remind: 15, url: `${SITE}?lang=${lang}&tonight=1`,
+  title: t('ics.pass', { name: lang === 'de' && sat.nameDe ? sat.nameDe : sat.name }),
+  text: t('ics.passText', { start: clock(p.start.days), from: compassPoint(p.start.az), top: clock(p.top.days), dir: compassPoint(p.top.az), alt: fmt(Math.round(p.top.alt)),
+    end: clock(p.end.days), to: compassPoint(p.end.az) }),
+}));
+
 /** go: shows the pass in the sky. */
 export function passList(system: SolarSystem, sat: Body, place: Place, go: (p: Pass) => void, most = 6): HTMLElement[] {
   const list = nextPasses(system, sat, place);
@@ -44,7 +61,7 @@ export function passList(system: SolarSystem, sat: Body, place: Place, go: (p: P
         from === to ? t('pass.in', { from, alt }) : t('pass.way', { from, to, alt }), ', ',
         el('span', { class: 'extra' }, t(p.mag < -2.5 ? 'pass.veryBright' : p.mag < 0 ? 'pass.bright' : 'pass.faint'))));
     b.addEventListener('click', () => go(p));
-    out.push(b);
+    out.push(el('div', { class: 'event-row' }, b, passButton(sat, p)));
   }
   out.push(el('p', { class: 'note' }, t('pass.note')));
   return out;

@@ -27,6 +27,10 @@ button.go { font: inherit; font-weight: 600; border: 0; cursor: pointer; }
 .live td { font-variant-numeric: tabular-nums; }
 #passes .event { display: flex; gap: 14px; width: 100%; padding: 11px 12px; margin: 6px 0; text-align: left; font: inherit; font-size: 16px; color: inherit; background: #101827; border: 1px solid #24344f; border-radius: 8px; cursor: pointer; }
 #passes .event:hover { background: #18253c; }
+#passes .event-row { display: flex; gap: 6px; }
+#passes .event-row .event { flex: 1; min-width: 0; }
+#passes .outside { margin: 6px 0; padding: 0 14px; font-size: 20px; background: #101827; border: 1px solid #24344f; border-radius: 8px; cursor: pointer; }
+#passes .outside:hover { background: #18253c; }
 #passes .when { flex: 0 0 7em; color: #93a2b8; }
 #passes .extra { color: #f0d79a; }
 #passes .note { font-size: 14px; color: #93a2b8; }

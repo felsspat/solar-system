@@ -100,7 +100,15 @@ function main() {
         fov = 3;
       }
       ui.sky.open(state, { az, alt, fov });
+      // &find=jupiter: an arrow leads there. Stars, constellations and the ISS are loaded a little later: tried for ten seconds.
+      const find = skyQuery.get('find');
+      let tries = 0;
+      const lead = () => { if (find && app.sky && !app.guideTo && !ui.way.start(find, false) && ++tries < 20) setTimeout(lead, 500); };
+      lead();
     });
+  // ?you=mars: you on other worlds.
+  const you = new URLSearchParams(location.search).get('you');
+  if (you) ui.you.open(you);
   const about = new URLSearchParams(location.search).get('about');
   if (about) ui.about.open(about === '1' ? undefined : about);
   app.start();

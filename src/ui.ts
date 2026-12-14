@@ -7,7 +7,9 @@ import { announce, nameControls, setupKeys } from './keys';
 import { passList } from './passlist';
 import { share, viewLink } from './share';
 import { filmWindow, videoBox } from './videos';
+import { WayFinder } from './way';
 import { type Entry, Welcome } from './welcome';
+import { You } from './you';
 import { EventList } from './eventlist';
 import { SkyPanel } from './skypanel';
 import { Tonight } from './tonight';
@@ -45,6 +47,8 @@ export class Ui {
   readonly tours: Tours;
   readonly tonight: Tonight;
   readonly compare: Compare;
+  readonly you: You;
+  readonly way: WayFinder;
   readonly welcome: Welcome;
 
   constructor(private app: App) {
@@ -63,6 +67,13 @@ export class Ui {
       const b = app.focus.type === 'body' && app.focus.body.radius && app.focus.body.id !== 'earth' ? app.focus.body.id : 'jupiter';
       this.compare.open('earth', b);
     });
+    this.you = new You(app.system, on => { app.resting = on; });
+    $('you-open').addEventListener('click', () => {
+      document.body.classList.remove('side-open');
+      this.you.open(app.focus.type === 'body' ? app.focus.body.id : undefined);
+    });
+    this.way = new WayFinder(app, this.sky);
+    this.sky.openWay = () => this.way.open();
     this.welcome = new Welcome(this.entries());
     $('guide').addEventListener('click', () => this.welcome.open());
     $('share').addEventListener('click', () => void share(viewLink(app, location.origin + location.pathname, this.tours.running), app));
@@ -163,6 +174,7 @@ export class Ui {
         document.body.classList.add('info-open');
       } },
       { icon: '⚖️', key: 'compare', go: () => this.compare.open() },
+      { icon: '🧑‍🚀', key: 'you', go: () => this.you.open() },
     ];
   }
 
@@ -207,6 +219,7 @@ export class Ui {
     $('events-open').textContent = '📅 ' + t('event.open');
     $('tours-open').textContent = '🧭 ' + t('tour.title');
     $('compare-open').textContent = '⚖️ ' + t('compare.title');
+    $('you-open').textContent = '🧑‍🚀 ' + t('you.title');
     for (const [id, icon, key] of [['share', '🔗', 'share.button'], ['guide', '?', 'welcome.button']]) {
       $(id).textContent = icon;
       $(id).title = t(key);
@@ -477,10 +490,21 @@ export class Ui {
       box.append(go);
     }
     if (f.type === 'body' && f.body.id === 'sun' && this.app.sun?.best) box.append(this.flareButton(this.app.sun.best));
+    const key = this.app.sky && this.way.keyOf(f);
+    if (key) {
+      const lead = el('button', { class: 'item clouds' }, '🎯 ' + t('way.lead'));
+      lead.addEventListener('click', () => { if (!this.way.start(key)) this.way.open(); });
+      box.append(lead);
+    }
     this.factsBox = el('table', { class: 'facts' });
     box.append(this.factsBox);
     this.updateFacts();
     if (f.type === 'body' && PASSES.includes(f.body.id)) box.append(...this.passBox(f.body));
+    if (!this.app.sky && f.type === 'body' && f.body.id !== 'earth' && this.you.fits(f.body)) {
+      const you = el('button', { class: 'item' }, '🧑‍🚀 ' + t('you.here'));
+      you.addEventListener('click', () => this.you.open(f.body.id));
+      box.append(you);
+    }
     for (const n of this.notes(f)) box.append(el('p', { class: 'note' }, n));
     if (f.type === 'star' && f.star.planets?.length) {
       const list = el('div', { class: 'planets' }, el('h3', {}, `${t('fact.planets')} (${f.star.planets.length})`));

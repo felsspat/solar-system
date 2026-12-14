@@ -259,15 +259,25 @@ export class SkyPanel {
     this.renderHold();
   }
 
+  /** The window of the pointer (src/way.ts). */
+  openWay = () => {};
+  /** From a tap: follow the phone if it can. */
+  holdUp() {
+    if (this.holdState !== 'asking') void this.holdStart();
+  }
+
   private renderHold() {
     const on = this.holdState === 'on';
-    this.hold.hidden = !this.app.sky || !mayHaveCompass();
+    this.hold.hidden = !this.app.sky;
     const b = el('button', on ? { class: 'on' } : {}, '🧭 ' + t(on ? 'hold.stop' : 'hold.start')) as HTMLButtonElement;
+    b.hidden = !mayHaveCompass();
     b.disabled = this.holdState === 'asking';
     b.addEventListener('click', () => (on ? this.holdEnd() : void this.holdStart()));
     const text = on ? (this.message ? this.message + ' ' : '') + t(this.compass.look ? 'hold.hint' : 'hold.flat')
       : this.holdState === 'denied' ? t('hold.denied') : this.holdState === 'none' ? t('hold.none') : '';
-    this.hold.replaceChildren(...(text ? [el('p', {}, text)] : []), b);
+    const way = el('button', {}, '🎯 ' + t('way.open'));
+    way.addEventListener('click', () => this.openWay());
+    this.hold.replaceChildren(...(text ? [el('p', {}, text)] : []), b, ' ', way);
     this.hold.dataset.north = String(!!this.compass.look);
   }
 

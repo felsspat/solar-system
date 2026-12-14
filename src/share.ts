@@ -30,6 +30,7 @@ export function viewLink(app: App, base: string, tour?: { id: string; stop: numb
     q.set('sqm', round(sqm, 1));
     if (natural) q.set('natural', '1');
     q.set('look', [circle(-controls.yaw), round(controls.pitch * DEG, 1), round(controls.distance, 1)].join());
+    if (app.guideTo) q.set('find', app.guideTo.key);
     time();
   } else {
     if (app.cloudsPlaying) q.set('clouds', '1');

@@ -190,7 +190,7 @@ body.touring #info { display: none; }
 .sky-open { width: 100%; margin: 6px 0 4px; padding: 8px; border-radius: 8px; border: 1px solid rgba(143,184,255,0.35);
   background: rgba(60, 90, 150, 0.25); color: #dfe8ff; cursor: pointer; font: inherit; text-align: left; }
 body.sky-mode #search, body.sky-mode #results, body.sky-mode #tree { display: none; }
-#events-open, #tours-open, #compare-open, #tonight-open { margin: 0; }
+#events-open, #tours-open, #compare-open, #tonight-open, #you-open { margin: 0; }
 .tonight-row { display: flex; gap: 12px; width: 100%; padding: 8px; border: 0; border-radius: 8px; background: none; color: inherit; font: inherit; text-align: left; }
 button.tonight-row { cursor: pointer; }
 button.tonight-row:hover { background: rgba(255,255,255,.08); }
@@ -304,6 +304,40 @@ body.sky-noinfo #info { display: none; }
 body.touring #hold, body.info-open:not(.sky-noinfo) #hold, body:not(.sky-noinfo) #hold p { display: none; }
 body:not(.sky-noinfo) #hold { margin-bottom: 64px; }
 
+/* The arrow that leads to something in the sky */
+#way { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+#way[hidden], #way [hidden], body:not(.sky-mode) #way { display: none; }
+#way .arrow, #way .ring { position: absolute; left: 0; top: 0; will-change: transform; }
+#way .arrow svg { display: block; margin: -26px 0 0 -20px; fill: #ffd166; stroke: #1b1403; stroke-width: 2; filter: drop-shadow(0 2px 6px #000); }
+#way .arrow { width: 0; height: 0; }
+#way .ring::before { content: ''; position: absolute; width: 56px; height: 56px; margin: -31px 0 0 -31px; border: 3px solid #ffd166; border-radius: 50%; box-shadow: 0 0 8px #000; }
+#way.near .ring::before { border-color: #7dffa0; }
+#way .text { position: absolute; left: 50%; top: calc(max(8px, env(safe-area-inset-top)) + 56px); transform: translateX(-50%); width: max-content; max-width: min(400px, calc(100vw - 24px));
+  box-sizing: border-box; padding: 8px 48px 8px 14px; border-radius: 12px; background: var(--panel); border: 1px solid #ffd166; font-size: 15px; line-height: 1.35; }
+#way.near .text { border-color: #7dffa0; }
+#way .text b { display: block; font-size: 17px; }
+#way .text button { position: absolute; right: 0; top: 0; width: 44px; height: 44px; background: none; border: 0; color: inherit; font-size: 24px; cursor: pointer; pointer-events: auto; }
+body.touring #way, body.info-open:not(.sky-noinfo) #way { display: none; }
+
+/* You on other worlds */
+.you-in { display: flex; flex-wrap: wrap; gap: 10px 20px; margin-top: 10px; }
+.you-in label, .you-more { display: flex; align-items: center; gap: 8px; }
+.you-more { margin: 10px 0; }
+#you input, #you select { padding: 7px; border-radius: 7px; background: #1a2030; color: inherit; border: 1px solid rgba(255,255,255,.2); font: inherit; color-scheme: dark; }
+#you input[type=number] { width: 5.5em; }
+#you select { min-width: 0; flex: 0 1 260px; }
+.chips .chip.on { background: #35599a; color: #fff; }
+.jumps { display: flex; gap: 10px; }
+.jumps .world { flex: 1; min-width: 0; text-align: center; }
+.jumps .world > b, .jumps .world > span { display: block; }
+.jumps .world > b { margin-top: 4px; }
+.jumps .world > span { color: var(--dim); font-size: 14px; }
+.jumps .air { position: relative; height: min(38vh, 300px); overflow: hidden; border-radius: 10px 10px 0 0; }
+.jumps .air i { position: absolute; left: 0; right: 0; border-top: 1px dashed rgba(255,255,255,.22); font: 11px/1.2 system-ui; color: rgba(255,255,255,.6); text-align: left; padding-left: 5px; }
+.jumps .person { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); }
+.jumps .person svg { height: 100%; display: block; }
+.jumps .ground { height: 26px; border-radius: 0 0 10px 10px; background: #5a5650 center / 700px auto; }
+
 /* Phones: upright or sideways */
 @media (max-width: 800px), (max-height: 500px) {
   #menu { display: block; top: max(8px, env(safe-area-inset-top)); left: max(8px, env(safe-area-inset-left)); width: 44px; height: 44px; padding: 0; font-size: 20px; }
@@ -320,7 +354,7 @@ body:not(.sky-noinfo) #hold { margin-bottom: 64px; }
   #side-more { display: block; border-top: 1px solid var(--line); padding-top: 8px; font-size: 12px; color: var(--dim); }
   #side-more button { min-height: 36px; font-size: 14px; }
   /* Smaller letters make the iPhone zoom in on a field. */
-  input[type=search], input[type=number], input[type=datetime-local], select { font-size: 16px !important; }
+  input[type=search], input[type=number], input[type=datetime-local], input[type=date], select { font-size: 16px !important; }
 
   #bar { left: max(8px, env(safe-area-inset-left)); right: max(8px, env(safe-area-inset-right)); bottom: max(8px, env(safe-area-inset-bottom));
     padding: 6px; display: block; }

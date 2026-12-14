@@ -7,7 +7,7 @@ import { type Night, type Seen, nightAt } from './astro/tonight';
 import { dateFromDays, daysFromDate } from './astro/time';
 import { el, makeWindow } from './dom';
 import { fmt, lang, t } from './i18n';
-import { compassPoint, nextPasses } from './passlist';
+import { compassPoint, nextPasses, passButton } from './passlist';
 import type { SkyPanel } from './skypanel';
 import { bodyName } from './targets';
 import type { App } from './view/app';
@@ -79,10 +79,13 @@ export class Tonight {
     if (station && this.at == null) {
       iss.append(row('🛰️', name(station.id), t('tonight.computing')));
       // A second of computing: after the window is there.
-      setTimeout(() => iss.replaceChildren(...this.passes(nextPasses(system, station, place), night).map(({ text, pass }) => row('🛰️', name(station.id), text, pass && (() => {
-        close();
-        this.sky.showPass(station, pass);
-      })))), 30);
+      setTimeout(() => iss.replaceChildren(...this.passes(nextPasses(system, station, place), night).map(({ text, pass }) => {
+        const r = row('🛰️', name(station.id), text, pass && (() => {
+          close();
+          this.sky.showPass(station, pass);
+        }));
+        return pass ? el('div', { class: 'event-row' }, r, passButton(station, pass)) : r;
+      })), 30);
     }
     const clouds = el('div');
     // Only with the user's own place: what the weather is like in Frankfurt helps nobody else.

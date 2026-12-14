@@ -1,6 +1,7 @@
 <!doctype html>
 <!-- The page in a frame of a phone's size (?turned=1: sideways), for pictures without a phone. One frame only: with two the
-     headless Chrome often never finishes. ?open=menu or info opens that panel. Dev server only:
+     headless Chrome often never finishes. ?open=menu or info opens that panel,
+     ?press=<selector> presses a button after 3 s. Dev server only:
      tools/screenshot.sh out.png "" ""  with PAGE=tools/phone.html; the query goes to the frame.
      ?touch=1 instead plays touches on one frame (tap, drag, pinch, menus) and writes what happened as text. -->
 <meta charset="utf-8" />
@@ -22,8 +23,9 @@
   };
   const f = q.get('turned') ? frame(844, 390) : frame(390, 844);
   const open = { menu: 'side-open', info: 'info-open' }[q.get('open')];
-  if (q.get('hold')) setInterval(() => { const h = f.contentDocument?.getElementById('hold'); if (h) h.hidden = false; }, 100); // shows the compass button
+  if (q.get('hold')) setInterval(() => { const h = f.contentDocument?.querySelector('#hold button'); if (h) h.hidden = false; }, 100); // shows the compass button
   if (open) f.onload = () => setTimeout(() => f.contentDocument.body.classList.add(open), 3000);
+  if (q.get('press')) f.onload = () => setTimeout(() => f.contentDocument.querySelector(q.get('press'))?.click(), 3000);
   if (touch) {
     const out = document.createElement('pre');
     document.body.append(out);
@@ -314,6 +316,7 @@
       await wait(300);
       const place = below(), button = $('#info .clouds');
       say('lightning comes along', !!app.lightning?.day);
+      for (let k = 0; k < 50 && !app.cloudsPlaying; k++) await wait(100); // pictures and lightning are still loading
       const from = app.days;
       await wait(4000);
       const hours = (app.days - from) * 24;
@@ -340,7 +343,7 @@
 
     // The phone held up to the sky: made-up sensor data (a frame on a computer has no coarse pointer, so the button is shown by hand).
     const hold = $('#hold'), middle = () => app.camera.getWorldDirection(app.camera.position.clone());
-    const E = w.DeviceOrientationEvent;
+    const E = w.DeviceOrientationEvent, show = () => { hold.querySelector('button').hidden = false; };
     const feed = (type, init, heading) => {
       const e = new E(type, init);
       if (heading != null) Object.defineProperty(e, 'webkitCompassHeading', { value: heading });
@@ -357,31 +360,110 @@
     };
     const near = (a, alt, az) => Math.abs(a.alt - alt) < 0.5 && Math.abs(a.az - az) < 0.5;
     const text = a => `alt ${a.alt.toFixed(1)}°, az ${a.az.toFixed(1)}°`;
-    hold.hidden = false;
+    show();
     const ask = async (type, init, heading) => { $('#hold button').click(); await wait(50); feed(type, init, heading); await wait(500); };
     await ask('deviceorientationabsolute', { alpha: 180, beta: 130, gamma: 0, absolute: true });
     let a = await held('deviceorientationabsolute', { alpha: 180, beta: 130, gamma: 0, absolute: true });
     const declination = a.az - 180; // Frankfurt 2026: about 4° east
     say('Android: the view follows the phone', app.following && near(a, 40, 184) && declination > 3 && declination < 5, text(a));
-    hold.hidden = false;
-    say('the button lies free', top(195, $('#hold button').getBoundingClientRect().y + 20) === $('#hold button'));
+    show();
+    const shown = $('#hold button').getBoundingClientRect();
+    say('the button lies free', top(shown.x + shown.width / 2, shown.y + 20) === $('#hold button'));
     send('pointerdown', 1, 200, 300);
     for (let k = 1; k <= 10; k++) send('pointermove', 1, 200 + 5 * k, 300);
     send('pointerup', 1, 250, 300);
     await wait(600);
     const b = await held('deviceorientationabsolute', { alpha: 180, beta: 130, gamma: 0, absolute: true });
     say('dragging corrects the compass', Math.abs(b.alt - a.alt) < 0.1 && a.az - b.az > 2, text(b));
-    hold.hidden = false;
+    show();
     $('#hold button').click();
     await wait(400);
     say('it stops where it looked', !app.following && Math.abs(app.controls.pitch * 57.3 - b.alt) < 1);
+    // The pointer: chosen from the list, then the phone is turned until the arrow has led there.
+    {
+      const ways = () => [...$('#hold').querySelectorAll('button')].at(-1);
+      await press(ways());
+      say('the pointer offers something', $('#way-list').open && d.querySelectorAll('#way-list .chip').length > 10, `${d.querySelectorAll('#way-list .chip').length} stars and constellations`);
+      await press(d.querySelector('#way-list .chip'));
+      say('its arrow is there', !$('#way').hidden && !!app.guideTo && !$('#way-list').open, $('#way .text b').textContent);
+      show();
+      const o = app.skyStats.now.observer, v = app.guideTo.from(o), n = Math.hypot(...v), dot = x => (x[0] * v[0] + x[1] * v[1] + x[2] * v[2]) / n;
+      const goal = { alt: Math.asin(dot(o.up)) * 57.29578, az: (Math.atan2(dot(o.east), dot(o.north)) * 57.29578 + 360) % 360 };
+      const point = (alt, az) => ({ alpha: (720 - az + declination) % 360, beta: 90 + alt, gamma: 0, absolute: true });
+      await ask('deviceorientationabsolute', point(goal.alt, goal.az + 60));
+      await held('deviceorientationabsolute', point(goal.alt, goal.az + 60));
+      const turn = () => +$('#way .arrow').style.transform.match(/rotate\(([\d.]+)deg/)[1];
+      say('too far right: the arrow points left', app.following && !$('#way').classList.contains('near') && Math.abs(turn() - 270) < 2, `${turn().toFixed(0)}°, ${$('#way .text span').textContent}`);
+      await held('deviceorientationabsolute', point(goal.alt, goal.az - 60));
+      say('too far left: it points right', Math.abs(turn() - 90) < 2, `${turn().toFixed(0)}°`);
+      await held('deviceorientationabsolute', point(goal.alt, goal.az));
+      const ring = $('#way .ring').style.transform.match(/([\d.]+)px, ([\d.]+)px/);
+      say('arrived', $('#way').classList.contains('near') && $('#way .arrow').hidden, `${$('#way .text span').textContent} ring at ${Math.round(ring[1])}, ${Math.round(ring[2])}`);
+      show();
+      $('#hold button').click();
+      await press($('#way .text button'));
+      say('and ends', $('#way').hidden && !app.guideTo && !app.following);
+    }
+    // Calendar entries: the file is caught before the browser saves it.
+    {
+      const files = [], make = w.URL.createObjectURL;
+      w.URL.createObjectURL = b => { files.push(b); return make.call(w.URL, b); };
+      w.HTMLAnchorElement.prototype.click = function () { if (!this.download) w.HTMLElement.prototype.click.call(this); };
+      await press($('#menu'));
+      const more = $('.passes');
+      if (more) {
+        more.open = true;
+        await wait(2500);
+        const b = more.querySelector('.outside');
+        b?.click();
+        await wait(50);
+      }
+      say('a pass of the ISS for the calendar', files.length === 1 && /DTSTART:\d{8}T\d{6}Z/.test(await files[0].text()), (files[0] ? (await files[0].text()).match(/DTSTART.*|SUMMARY.*/g).join(' ') : 'none to be seen?'));
+      $('#events-open').click();
+      await wait(600);
+      const soon = [...d.querySelectorAll('#events .event-row')].filter(x => x.querySelectorAll('.outside').length && x.querySelector('.outside').textContent === '📅').slice(0, 40);
+      const kinds = {};
+      for (const row of soon) {
+        const icon = [...row.querySelector('.event').lastChild.textContent][0];
+        if (kinds[icon]) continue;
+        const before = files.length;
+        row.querySelector('.outside').click();
+        await wait(60);
+        if (files.length > before) kinds[icon] = (await files.at(-1).text()).replace(/\r\n /g, '').match(/SUMMARY:(.*)/)[1];
+      }
+      say('and events', Object.keys(kinds).length >= 2, JSON.stringify(kinds));
+      $('#events .close').click();
+      w.URL.createObjectURL = make;
+      $('body').classList.remove('side-open');
+    }
+    // You on other worlds.
+    {
+      $('#you-open').click();
+      await wait(300);
+      const row = k => d.querySelectorAll('#you .facts td')[k]?.textContent;
+      const put = (e, v, type) => { e.value = v; e.dispatchEvent(new w.Event(type)); };
+      $('#you .chip[data-id=mars]').click();
+      put($('#you input[type=number]'), '60', 'input');
+      put($('#you input[type=date]'), '2016-12-14', 'change');
+      say('60 kg and ten years old on Mars', /^22[.,]8 kg/.test(row(0)) && /^5[.,]3/.test(row(2)), `${row(0)} | ${row(1)} | ${row(2)}`);
+      $('#you .chip[data-id=moon]').click();
+      let high = 0;
+      for (let k = 0; k < 45; k++) { await wait(100); high = Math.max(high, parseFloat(d.querySelectorAll('#you .person')[1].style.bottom)); }
+      say('the jump on the Moon is seen', high > 45 && high < 60, `${high.toFixed(0)} % of the picture`);
+      $('#you .chip[data-id=bennu]').click();
+      say('off from Bennu', !/\d/.test(row(1)), row(1));
+      say('nothing is stored', !JSON.stringify({ ...w.localStorage }).includes('2016-12-14'));
+      $('#you .close').click();
+      await wait(100);
+      say('the picture goes on', !app.resting);
+    }
     // iPhone: alpha counts from anywhere; the heading is of the phone's top, good only while held like a map.
     await ask('deviceorientation', { alpha: 70, beta: 100, gamma: 0 }, 5);
     say('iPhone: upright at first, it waits for north', app.following && !!$('#hold p') && !$('#hold').dataset.north.includes('true'));
     await held('deviceorientation', { alpha: 70, beta: 30, gamma: 0 }, 110); // the top points to 110°
     a = await held('deviceorientation', { alpha: 70, beta: 120, gamma: 0 }, 290); // lifted to the sky: the heading flips, we do not
     say('iPhone: the view follows the phone', near(a, 30, 110 + declination), text(a));
-    hold.hidden = false;
+    show();
     $('#hold button').click();
     await wait(300);
 
