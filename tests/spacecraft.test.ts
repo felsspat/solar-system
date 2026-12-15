@@ -46,13 +46,18 @@ describe('satellites around the Earth', () => {
 
   it('meet the line of their last revolution, which closes', () => {
     const day = daysFromDate(Date.parse(file.fetched));
-    for (const s of file.earth) for (const h of [0, 0.4, 7]) {
-      const days = day + h / 24;
+    // Over a whole revolution each, so that it does not depend on where the satellite was on the day of the data (near the Earth on an eccentric orbit is hardest).
+    for (const s of file.earth) for (let k = 0; k <= 40; k++) {
+      const days = day + (k / 40) * (1440 / Number(s.omm.MEAN_MOTION)) / 1440;
       system.update(days);
       const b = system.get(s.id)!, round = b.craft!.revolution!(days, system)!, p = system.rel[b.index];
       expect(length(sub(fromAxes(round.axes, round.path.at(days)!), p)), s.name).toBeLessThan(1);
-      const before = fromAxes(round.axes, round.path.at(days - b.craft!.periodMin! / 1440)!);
-      expect(length(sub(before, p)) / length(p), s.name).toBeLessThan(0.02);
+      // One period before it was nearly at the same place: the gap, as time at the satellite's speed, is a small part of the period
+      // (near the Earth on an eccentric orbit a minute is hundreds of km).
+      const period = b.craft!.periodMin! / 1440, dt = period / 1000;
+      const before = fromAxes(round.axes, round.path.at(days - period)!);
+      const speed = length(sub(round.path.at(days)!, round.path.at(days - dt)!)) / dt;
+      expect(length(sub(before, p)) / speed / period, s.name).toBeLessThan(0.005);
     }
   });
 

@@ -217,12 +217,6 @@ export class Ui {
   }
   private windFailed = false;
 
-  private auroraButton() {
-    const b = el('button', { class: 'item clouds second' }, t('aurora.show'));
-    b.addEventListener('click', () => this.app.showAurora());
-    return b;
-  }
-
   /** When a station can be seen from the user's place. */
   private passBox(b: Body): HTMLElement[] {
     const where = el('button', { class: 'item' }, '📍 ' + t('pass.locate')), other = el('button', { class: 'item' }, '✏️ ' + t('pass.other'));
@@ -510,7 +504,6 @@ export class Ui {
     this.cloudTick = null;
     // What one can do here comes first, not below the figures.
     if (f.type === 'body' && f.body.id === 'earth' && this.app.cloudHours.length > 1) box.append(this.cloudButton());
-    if (f.type === 'body' && f.body.id === 'earth' && this.app.aurora) box.append(this.auroraButton());
     if (f.type === 'body' && f.body.id === 'earth') box.append(this.windButton());
     if (f.type === 'body' && CRAFT_MODELS[f.body.id]) box.append(this.modelButton(f.body));
     if (f.type === 'body' && f.body.comet?.nucleus) {

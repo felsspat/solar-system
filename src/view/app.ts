@@ -20,7 +20,7 @@ import { AT_LAGRANGE } from '../astro/lagrange';
 import { fromAxes, type SampledPath, turningAxes, turningPath } from '../astro/paths';
 import { onGround, type RoverData, surfacePoint } from '../astro/rovers';
 import { type Observer, type Place, type SkyNow, altAz, artificialFromSqm, direction, observer, separation, skyNow } from '../astro/sky';
-import { PER_REVOLUTION, curve } from '../astro/spacecraft';
+import { curve } from '../astro/spacecraft';
 import type { Body, Frame, SolarSystem } from '../astro/system';
 import type { Aurora } from '../astro/aurora';
 import type { Lightning } from '../astro/lightning';
@@ -1405,7 +1405,7 @@ export class App {
     // A satellite or station: its last time around the Earth.
     const round = b && this.bodyShown(b) && this.system.known(b) ? b.craft?.revolution?.(this.days, this.system) : null;
     if (b && round) {
-      this.pathLine(b.id, PER_REVOLUTION * 1.5 + 1).update(round.path, this.days - b.craft!.periodMin! / 1440, this.days, this.days, pos[b.index],
+      this.pathLine(b.id, round.path.xyz.length / 3).update(round.path, this.days - b.craft!.periodMin! / 1440, this.days, this.days, pos[b.index],
         pos[b.parentBody!.index], this.origin, round.axes, 0.45);
       return;
     }

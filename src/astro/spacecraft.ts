@@ -102,8 +102,12 @@ export function curve(s: Samples): SampledPath {
   return { from, to, step: s.step, xyz: s.xyz, at: (days: number) => (days < from || days > to ? null : sample(s.xyz, (days - from) / s.step)) };
 }
 
-/** Samples of a satellite's revolution. */
+/** Samples of a satellite's revolution on a circle. */
 export const PER_REVOLUTION = 120;
+/** On an eccentric orbit more, as the satellite runs much faster near the Earth than on average (Chandra, e = 0.76: 660). */
+export function perRevolution(e: number) {
+  return Math.round(PER_REVOLUTION * Math.max(1, Math.sqrt((1 + e) / (1 - e) ** 3) / 2));
+}
 
 export function spacecraftBodies(file: SpacecraftFile): BodyData[] {
   const out: BodyData[] = [];
@@ -111,13 +115,13 @@ export function spacecraftBodies(file: SpacecraftFile): BodyData[] {
     const satrec = json2satrec(s.omm);
     const epoch = daysFromDate(Date.parse(s.omm.EPOCH + 'Z'));
     // SGP4's axes do not turn with the Earth, so in them the way is a closed curve: computed for a while, then used as it is.
-    const period = 1 / Number(s.omm.MEAN_MOTION), step = period / PER_REVOLUTION;
+    const per = perRevolution(Number(s.omm.ECCENTRICITY) || 0), period = 1 / Number(s.omm.MEAN_MOTION), step = period / per;
     let path: SampledPath | null = null;
     const revolution = (days: number, system: SolarSystem) => {
       if (Math.abs(days - epoch) > SGP4_DAYS - 1) return null;
       if (!path || days - period < path.from + step || days > path.to - 2 * step) { // the curve is poor at its very ends
         const from = days - 1.25 * period, xyz: number[] = [];
-        for (let k = 0; k <= PER_REVOLUTION * 1.5; k++) {
+        for (let k = 0; k <= per * 1.5; k++) {
           const p = propagate(satrec, new Date(dateFromDays(from + k * step)))?.position;
           if (!p || !Number.isFinite(p.x)) return null;
           xyz.push(p.x, p.y, p.z);

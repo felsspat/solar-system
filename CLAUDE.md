@@ -238,7 +238,8 @@ pictures of the article (REST `page/media-list`).
 - `src/astro/passes.ts`: when a satellite is seen (10° up, Sun below −6°, not in the shadow), `src/passlist.ts` shows them (info panel, sky
   panel, topic page). Times shift with the age of the orbit data (weekly).
 - `scripts/build-aurora.mjs` → `public/data/aurora.json` (**not in git**, made by `pages.yml`): NOAA's OVATION grid, 1°. `src/view/aurora.ts`
-  draws shells; the curtains are made up, brighter than real. Shown within 6 hours of its time. `?aurora=1`.
+  draws shells; the curtains are made up, brighter than real. Shown within 6 hours of its time. `?aurora=1` flies to where they are likeliest
+  at night (`showAurora`); no button for it (the user's wish, 2026-12-15: they are seen anyway).
 - `scripts/build-wind.mjs` → `public/data/wind.json` (**not in git**, made by `pages.yml`, 0.7 MB): GFS 10 m wind, 0.5°, of the newest run the forecast hour
   nearest to 1.5 h after building, two range requests by the `.idx` (bucket `noaa-gfs-bdp-pds`). `scripts/grib2.mjs` reads GRIB2 (template 5.3, complex packing
   with second differences; tested with a message packed by hand in `tests/wind.test.ts`); checked 2026-12-15 against Open-Meteo's GFS at 8 places (a few tenths of
