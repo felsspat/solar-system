@@ -7,3 +7,5 @@ public/data/clouds/
 public/data/sun.json
 public/data/aurora.json
 public/data/lightning.json
+public/data/wind.json
+public/data/wind-day.gz

@@ -19,13 +19,14 @@ export class Welcome {
         });
         return b;
       });
-      const look = el('button', { class: 'plain' }, t('welcome.look'));
+      // The way most take: large, right below the cards.
+      const look = el('button', { class: 'look' }, t('welcome.look') + ' →');
       look.addEventListener('click', close);
       const touch = window.matchMedia('(pointer: coarse)').matches;
       const keys = el('details', {}, el('summary', {}, t('keys.title')),
         el('table', {}, ...KEYS.map(k => el('tr', {}, el('th', {}, t(`keys.${k}`)), el('td', {}, t(`keys.${k}.text`))))));
-      return { title: t('welcome.title'), kids: [el('p', {}, t('welcome.intro')), el('div', { class: 'cards' }, ...cards),
-        el('p', { class: 'dim' }, t(touch ? 'welcome.touch' : 'welcome.mouse')), look, keys] };
+      return { title: t('welcome.title'), kids: [el('p', {}, t('welcome.intro')), el('div', { class: 'cards' }, ...cards), look,
+        el('p', { class: 'dim' }, t(touch ? 'welcome.touch' : 'welcome.mouse')), keys] };
     }, () => t('about.close'));
   }
 

@@ -36,6 +36,13 @@ const RATE_KEYS = ['', 'unit.minute', 'unit.tenMinutes', 'unit.hour', 'unit.day'
 const ISS = 'sat-25544', PASSES = [ISS, 'sat-48274'];
 const $ = (id: string) => document.getElementById(id)!;
 
+/** A button that is loading something shows a turning ring. */
+function busy(b: HTMLElement, on: boolean) {
+  b.classList.toggle('busy', on);
+  if (on) b.setAttribute('aria-busy', 'true');
+  else b.removeAttribute('aria-busy');
+}
+
 export class Ui {
   private rateIndex = 0;
   private reverse = false;
@@ -177,6 +184,38 @@ export class Ui {
       { icon: '🧑‍🚀', key: 'you', go: () => this.you.open() },
     ];
   }
+
+  /** Switches the wind on the Earth on and off (the same as the switch in the menu). */
+  private windButton() {
+    const app = this.app, b = el('button', { class: 'item clouds second', 'aria-pressed': String(app.settings.wind) });
+    const loading = () => app.settings.wind && !app.wind && !this.windFailed;
+    const name = () => {
+      b.textContent = t(loading() ? 'wind.loadingButton' : app.settings.wind ? 'wind.hide' : 'wind.show');
+      busy(b, loading());
+    };
+    name();
+    // Loaded in a frame of the picture, shown by main.ts redrawing the panel; until then the ring turns.
+    const tick = this.cloudTick;
+    let was = loading();
+    this.cloudTick = () => {
+      tick?.();
+      if (was !== loading()) name();
+      was = loading();
+    };
+    b.addEventListener('click', () => {
+      this.app.settings.wind = !this.app.settings.wind;
+      this.app.saveSettings();
+      this.renderSwitches();
+      this.showInfo();
+    });
+    return b;
+  }
+  /** wind.json could not be loaded. */
+  noWind() {
+    this.windFailed = true;
+    if (this.app.focus.type === 'body' && this.app.focus.body.id === 'earth') this.showInfo();
+  }
+  private windFailed = false;
 
   private auroraButton() {
     const b = el('button', { class: 'item clouds second' }, t('aurora.show'));
@@ -328,12 +367,13 @@ export class Ui {
   private renderSwitches() {
     const box = $('switches');
     box.replaceChildren();
-    for (const key of ['orbits', 'labels', 'moons', 'small', 'stars', 'milkyWay', 'hypothetical', 'constellations', 'spacecraft', 'comets', 'belt', 'lagrange'] as (keyof Settings)[]) {
+    for (const key of ['orbits', 'labels', 'moons', 'small', 'stars', 'milkyWay', 'hypothetical', 'constellations', 'spacecraft', 'comets', 'belt', 'lagrange', 'wind'] as (keyof Settings)[]) {
       const input = el('input', { type: 'checkbox' }) as HTMLInputElement;
       input.checked = this.app.settings[key];
       input.addEventListener('change', () => {
         this.app.settings[key] = input.checked;
         this.app.saveSettings();
+        if (key === 'wind') this.showInfo();
       });
       box.append(el('label', {}, input, t(`show.${key}`)));
     }
@@ -471,6 +511,7 @@ export class Ui {
     // What one can do here comes first, not below the figures.
     if (f.type === 'body' && f.body.id === 'earth' && this.app.cloudHours.length > 1) box.append(this.cloudButton());
     if (f.type === 'body' && f.body.id === 'earth' && this.app.aurora) box.append(this.auroraButton());
+    if (f.type === 'body' && f.body.id === 'earth') box.append(this.windButton());
     if (f.type === 'body' && CRAFT_MODELS[f.body.id]) box.append(this.modelButton(f.body));
     if (f.type === 'body' && f.body.comet?.nucleus) {
       const b = f.body, near = el('button', { class: 'item clouds' }, t('comet.showNucleus', { mb: fmt(b.comet!.nucleus!.mb) }));
@@ -627,6 +668,7 @@ export class Ui {
     if (b.id === 'bennu') out.push(t('note.bennu'), t('note.bennuOrbit'));
     if (b.id === 'earth') out.push(t('note.clouds'));
     if (b.id === 'earth' && this.app.aurora) out.push(t('note.aurora'));
+    if (b.id === 'earth' && this.app.settings.wind) out.push(t('note.wind'));
     if (b.id === 'earth' && this.app.lightning) out.push(t(this.app.lightning.meteosat ? 'note.lightning' : 'note.lightning.americas'));
     if (b.id === 'sun') out.push(t('note.sun'), t('note.sunFlares'));
     if (RINGS[b.id]) out.push(t('note.rings'));
@@ -643,7 +685,12 @@ export class Ui {
   private cloudButton() {
     const app = this.app, b = el('button', { class: 'item clouds' });
     const all = String(app.cloudHours.length);
-    const name = () => { b.textContent = this.cloudsLoading != null ? t('clouds.loading', { n: String(this.cloudsLoading), all }) : t(app.cloudsPlaying ? 'clouds.stop' : app.lightning?.day ? 'clouds.playBoth' : 'clouds.play'); };
+    const withWind = () => app.settings.wind && !!app.wind?.day;
+    const name = () => {
+      b.textContent = this.cloudsLoading != null ? t('clouds.loading', { n: String(this.cloudsLoading), all })
+        : t(app.cloudsPlaying ? 'clouds.stop' : withWind() ? (app.lightning?.day ? 'clouds.playAll' : 'clouds.playWind') : app.lightning?.day ? 'clouds.playBoth' : 'clouds.play');
+      busy(b, this.cloudsLoading != null);
+    };
     name();
     b.addEventListener('click', async () => {
       if (this.cloudsLoading != null) return;
@@ -713,8 +760,10 @@ export class Ui {
       if (loading) return;
       if (app.modelShown) return app.setFocus({ type: 'body', body: b });
       loading = true;
+      busy(btn, true);
       const ok = await app.showModel(b, share => { btn.textContent = t('model.loading', { percent: String(Math.round(share * 100)) }); });
       loading = false;
+      busy(btn, false);
       if (ok) name();
       else btn.textContent = t('model.failed');
     });
@@ -816,6 +865,11 @@ export class Ui {
         const { lightning } = app;
         rows.push([t('fact.lightning'), app.cloudsPlaying ? t('lightning.day', { where: t(lightning.meteosat ? 'lightning.where' : 'lightning.where.americas') }) : !lightning.covers(app.days) ? t('aurora.unknown') : t('lightning.seen', { where: t(lightning.meteosat ? 'lightning.where' : 'lightning.where.americas'), n: fmt(Math.round(lightning.perMinute / 10) * 10),
           time: lightning.date.toLocaleString(lang, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'UTC' }) })]);
+      }
+      if (b.id === 'earth' && app.settings.wind) {
+        const { wind } = app;
+        rows.push([t('fact.wind'), app.cloudsPlaying && app.windDay ? t('wind.day') : wind ? (wind.covers(app.days) ? t('wind.seen', { time: wind.date.toLocaleString(lang, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'UTC' }) }) : t('aurora.unknown'))
+          : t(this.windFailed ? 'wind.failed' : 'wind.loading')]);
       }
       if (b.id === 'sun' && app.sun) {
         const groups = app.sun.groups(app.days), on = app.sun.flaresAt(app.days).map(f => f.name.replace('.', lang === 'de' ? ',' : '.'));

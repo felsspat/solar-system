@@ -388,6 +388,15 @@
         },
         {
           "what": {
+            "de": "Wind 10 m über dem Boden: Vorhersage des Wettermodells GFS für die nächsten Stunden, ein halbes Grad fein, alle drei Stunden einmal für alle geholt; die Fäden sind gezeichnet",
+            "en": "Wind 10 m above the ground: forecast of the weather model GFS for the next hours, half a degree fine, fetched once for everyone every three hours; the threads are drawn"
+          },
+          "by": "NOAA National Centers for Environmental Prediction (NCEP), Global Forecast System",
+          "license": "public-domain",
+          "url": "https://registry.opendata.aws/noaa-gfs-bdp-pds"
+        },
+        {
+          "what": {
             "de": "Blitze aus 20 Minuten und Stichproben der letzten 24 Stunden, gemessen von den Wettersatelliten GOES-18 und GOES-19 (Geostationary Lightning Mapper), alle drei Stunden einmal für alle geholt",
             "en": "Lightning of 20 minutes and samples of the last 24 hours, measured by the weather satellites GOES-18 and GOES-19 (Geostationary Lightning Mapper), fetched once for everyone every three hours"
           },

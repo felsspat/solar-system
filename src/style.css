@@ -235,6 +235,12 @@ body.sky-noinfo #info { display: none; }
 
 .item.clouds.second { margin-top: -4px; background: #1f7a52; border-color: #6fdca6; box-shadow: 0 2px 10px rgba(31,122,82,.45); }
 .item.clouds.second:hover { background: #28946a; }
+.item.busy { cursor: progress; }
+/* Something is being loaded: a small turning ring in the button, so that the click is seen to have done something. */
+.item.busy::before { content: ''; flex: none; width: 14px; height: 14px; border: 2px solid rgba(255,255,255,.35); border-top-color: #fff; border-radius: 50%;
+  animation: busy-turn .8s linear infinite; }
+@keyframes busy-turn { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .item.busy::before { animation-duration: 2.5s; } }
 
 /* Keyboard and screen readers */
 :focus-visible { outline: 2px solid #ffd166; outline-offset: 2px; }
@@ -249,6 +255,11 @@ body.sky-noinfo #info { display: none; }
 #welcome { max-width: 720px; }
 #welcome .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 10px; margin: 14px 0; }
 #welcome .tour-card { margin: 0; }
+#welcome .look { display: block; width: 100%; margin: 4px 0 6px; padding: 14px 16px; font: inherit; font-size: 18px; font-weight: 600; color: #fff; cursor: pointer;
+  background: #2f6fe0; border: 1px solid #7fb0ff; border-radius: 10px; box-shadow: 0 2px 14px rgba(47,111,224,.5); }
+#welcome .look:hover { background: #4583f0; }
+/* On small screens the cards reach below the edge: the button stays in sight at the bottom of the window. */
+#welcome .look { position: sticky; bottom: 8px; z-index: 1; }
 .plain { padding: 9px 16px; border-radius: 8px; border: 1px solid var(--line); background: rgba(255,255,255,.08); color: inherit; font: inherit; cursor: pointer; }
 .plain:hover { background: rgba(255,255,255,.16); }
 #welcome details { margin-top: 16px; }

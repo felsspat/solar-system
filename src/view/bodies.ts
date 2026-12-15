@@ -17,6 +17,8 @@ import type { Aurora } from '../astro/aurora';
 import { AuroraView } from './aurora';
 import type { Lightning } from '../astro/lightning';
 import { LightningView } from './lightning';
+import type { Wind, WindDay } from '../astro/wind';
+import { WindView } from './wind';
 
 export const TEXTURE_BASE = `${import.meta.env.BASE_URL}textures/`;
 
@@ -235,6 +237,15 @@ export class BodyView {
       day?.at(system.days);
       day?.update(near && this.cloudGlow && system.days > data.day!.from && system.days < data.day!.to, toSun, focalPx, ratio, false);
     }
+    if (this.wind) {
+      const eye = camera.position.clone().sub(this.group.position).applyQuaternion(this.spin.quaternion.clone().invert());
+      // With the clouds of a whole day the wind of that day, else the forecast for the hours around now.
+      const { data, view } = this.wind, day = this.cloudGlow ? this.windDay : null;
+      day?.set(system.days);
+      view.source = day ?? data;
+      const now = day ? day.covers(system.days) : !this.cloudGlow && data.covers(system.days);
+      view.update(this.windOn && this.pixels > 25 && now, this.running, eye, r, camera.fov);
+    }
     const want = sharpNeeded(this.pixels, this.renderer.getPixelRatio()) ? 2 : this.pixels > 1.5 ? 1 : 0;
     if (want > this.mapLevel) this.loadMaps(want);
     if (this.clouds && this.mapLevel > 0) {
@@ -268,6 +279,19 @@ export class BodyView {
     if (this.lightning.day) this.spin.add(this.lightning.day.points);
   }
 
+  /** Is the wind wanted? */
+  windOn = false;
+  /** The wind of the day before, once loaded. */
+  windDay: WindDay | null = null;
+  private wind: { data: Wind; view: WindView } | null = null;
+  /** The wind of the next hours (scripts/build-wind.mjs); count: threads drawn at a time. */
+  setWind(data: Wind, count: number) {
+    this.wind?.view.lines.removeFromParent();
+    this.wind?.view.dispose();
+    this.wind = { data, view: new WindView(data, this.body.radiusEq!, this.body.radiusPolar ?? this.body.radiusEq!, count) };
+    this.spin.add(this.wind.view.lines);
+  }
+
   /** The real clouds (scripts/build-clouds.mjs): a map and the time it shows, days since J2000. */
   setClouds(url: string, time: number) {
     if (time !== this.cloudsTime) this.realCloudsFile = { url, time };
@@ -297,9 +321,17 @@ export class BodyView {
   private cloudBlend = { nextClouds: { value: null as Texture | null }, cloudShare: { value: 0 }, cloudGlow: { value: 0 } };
 
   /** Loads them all, done(n) after each; false if one is missing. */
-  async loadCloudHours(list: { url: string; time: number }[], done: (n: number) => void): Promise<boolean> {
+  loadCloudHours(list: { url: string; time: number }[], done: (n: number) => void): Promise<boolean> {
     const key = list.map(x => x.url).join();
-    if (this.hoursOf === key) return true;
+    if (this.hoursOf === key) return Promise.resolve(true);
+    // Asked again while they are on their way: the same loading, not a second one.
+    if (this.hoursLoading?.key !== key) this.hoursLoading = { key, done: this.fetchCloudHours(list, key, n => this.hoursLoading?.key === key && this.hoursLoading.say(n)), say: done };
+    else this.hoursLoading.say = done;
+    const loading = this.hoursLoading;
+    return loading.done.finally(() => { if (this.hoursLoading === loading) this.hoursLoading = null; });
+  }
+  private hoursLoading: { key: string; done: Promise<boolean>; say: (n: number) => void } | null = null;
+  private async fetchCloudHours(list: { url: string; time: number }[], key: string, done: (n: number) => void): Promise<boolean> {
     const maps: Texture[] = [];
     try {
       for (let k = 0; k < list.length; k += 5) {

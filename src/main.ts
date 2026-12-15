@@ -18,6 +18,7 @@ import { type MissionFile, type MissionHead, missionBodies } from './astro/missi
 import missions from './data/missions.json';
 import { Aurora, type AuroraFile } from './astro/aurora';
 import { Lightning, type LightningFile } from './astro/lightning';
+import { Wind, type WindFile } from './astro/wind';
 import { installable } from './install';
 import { parseHash, Ui } from './ui';
 import { SunActivity, type SunFile } from './astro/sun';
@@ -256,6 +257,24 @@ function main() {
   };
   if (new URLSearchParams(location.search).has('lightning')) void nearEarth();
   else app.onEarthNear = nearEarth;
+
+  // The wind (scripts/build-wind.mjs, about 0.4 MB): only when it is switched on and the Earth is near.
+  const loadWind = () => fetch(`${import.meta.env.BASE_URL}data/wind.json`, { cache: 'no-cache' })
+    .then(r => r.json())
+    .then((file: WindFile) => {
+      const first = !app.wind, data = new Wind(file);
+      if (data.time === app.wind?.time) return;
+      app.setWind(data);
+      if (first && app.focus.type === 'body' && app.focus.body.id === 'earth') ui.showInfo();
+    })
+    .catch(() => {
+      console.info('no wind');
+      ui.noWind();
+    });
+  app.onWindWanted = () => {
+    setInterval(loadWind, 3600e3);
+    return loadWind();
+  };
 
   // ?compare=earth,jupiter: two bodies side by side. Someone who comes without any address is welcomed.
   const pair = new URLSearchParams(location.search).get('compare');

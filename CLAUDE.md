@@ -239,6 +239,14 @@ pictures of the article (REST `page/media-list`).
   panel, topic page). Times shift with the age of the orbit data (weekly).
 - `scripts/build-aurora.mjs` → `public/data/aurora.json` (**not in git**, made by `pages.yml`): NOAA's OVATION grid, 1°. `src/view/aurora.ts`
   draws shells; the curtains are made up, brighter than real. Shown within 6 hours of its time. `?aurora=1`.
+- `scripts/build-wind.mjs` → `public/data/wind.json` (**not in git**, made by `pages.yml`, 0.7 MB): GFS 10 m wind, 0.5°, of the newest run the forecast hour
+  nearest to 1.5 h after building, two range requests by the `.idx` (bucket `noaa-gfs-bdp-pds`). `scripts/grib2.mjs` reads GRIB2 (template 5.3, complex packing
+  with second differences; tested with a message packed by hand in `tests/wind.test.ts`); checked 2026-12-15 against Open-Meteo's GFS at 8 places (a few tenths of
+  m/s). `src/view/wind.ts`: threads born only in the part in view, moving 100 000 times faster from two Earth radii (slower close up), resting when the clock is paused,
+  at most one piece of thread per frame (slow screens: slower air, same length). Switch `wind` (off by default, also the button in the Earth's panel), loaded only when
+  on and the Earth is near. `?wind=1`. With the clouds of 24 hours: `public/data/wind-day.gz` (**not in git**, 2.3 MB, raw bytes of 11 grids every 3 h, each from the run
+  before it), `WindDay` blends them; loaded only on playing. Vite sends it with `Content-Encoding: gzip`, Pages probably not: `askWindDay` handles both.
+- Buttons that load show a turning ring (`busy()` in `ui.ts`, class `.busy`). The welcome window's "Look around myself" is large and sticks to its bottom (the user's wish).
 - `scripts/build-lightning.mjs` → `public/data/lightning.json` (**not in git**, made by `pages.yml`): every flash of 20 minutes (8 bytes each) and, as `day`,
   those of 20 s out of every half hour of the last 30 h, spread over it, from GOES-18/19 (GLM, 240 files, 85 MB per run). Each satellite counts on its side of 106° W, else those seen by both count twice. Loaded when the
   Earth is first seen as a disk (`app.onEarthNear`), shown within 6 hours, played at real pace whatever the clock's speed (`src/view/lightning.ts`),
@@ -403,8 +411,8 @@ Agreed with the user on 2026-12-13 ("merk dir alles davon als todo"), in this or
    "Open" above): only if the licences allow it.
 8. The user tries the phone: sky view, menus, compass, steering the ship. Only pictures and made-up touches so far.
 
-9. Done 2026-12-14, the user has not seen it yet: pointer in the sky, calendar entries, "You on other worlds". Never tried on a real phone: whether the arrow
-   leads right with a real compass, and whether iPhone and Android open the calendar file.
+9. Done 2026-12-14 and online: pointer in the sky, calendar entries, "You on other worlds". On the user's phone the horizon and the directions of the compass are
+   right (2026-12-14). Still open: the arrow against the real Moon or a planet (cloudy for days), and whether the phone opens the calendar file.
 
 Small things:
 - The user has not yet reported on fast time-lapse and clicking in the event list (I only see still pictures).

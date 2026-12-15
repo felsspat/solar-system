@@ -80,6 +80,8 @@
   (GMGSI), https://registry.opendata.aws/noaa-gmgsi, open to the public for any use (NOAA Open Data Dissemination).
 - Polar lights (made when publishing, `scripts/build-aurora.mjs`): NOAA Space Weather Prediction Center, OVATION model and planetary K
   index, https://services.swpc.noaa.gov, public domain.
+- Wind (made when publishing, `scripts/build-wind.mjs`): NOAA NCEP, Global Forecast System (GFS), 0.5°,
+  https://registry.opendata.aws/noaa-gfs-bdp-pds, public domain (NOAA Open Data Dissemination).
 - Lightning (made when publishing, `scripts/build-lightning.mjs`): NOAA, Geostationary Lightning Mapper on GOES-18 and GOES-19,
   https://registry.opendata.aws/noaa-goes, open to the public for any use (NOAA Open Data Dissemination). Europe and Africa: contains
   modified EUMETSAT data, Lightning Imager on Meteosat-12 (EO:EUM:DAT:0691), https://data.eumetsat.int, CC BY 4.0 (selected, reduced,

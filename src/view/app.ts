@@ -24,6 +24,7 @@ import { PER_REVOLUTION, curve } from '../astro/spacecraft';
 import type { Body, Frame, SolarSystem } from '../astro/system';
 import type { Aurora } from '../astro/aurora';
 import type { Lightning } from '../astro/lightning';
+import type { Wind, WindDay } from '../astro/wind';
 import { AFTER, type Flare, type SunActivity, onSun } from '../astro/sun';
 import { J2000_JD, daysFromDate } from '../astro/time';
 import type { ExoplanetData, StarData } from '../data/types';
@@ -60,6 +61,7 @@ export interface Settings {
   comets: boolean;
   belt: boolean;
   lagrange: boolean;
+  wind: boolean;
 }
 
 /** Looking at the sky from a place on Earth. */
@@ -137,7 +139,7 @@ export interface WayNow extends Way {
 }
 
 export const DEFAULT_SETTINGS: Settings = { orbits: true, labels: true, moons: true, small: true, stars: true, milkyWay: true, hypothetical: true,
-  constellations: true, spacecraft: true, comets: true, belt: true, lagrange: false };
+  constellations: true, spacecraft: true, comets: true, belt: true, lagrange: false, wind: false };
 
 export class App {
   readonly renderer: WebGLRenderer;
@@ -900,6 +902,9 @@ export class App {
     if (earth) {
       earth.running = !this.paused;
       if (earth.pixels > 25) this.askLightning();
+      earth.windOn = this.settings.wind;
+      if (earth.pixels > 25 && this.settings.wind) this.askWind();
+      if (this.cloudsPlaying && this.settings.wind) void this.askWindDay();
     }
     for (const v of this.bodyViews) v.update(this.system, this.origin, this.camera, this.focalPx, sunRel);
     for (const { view, patches } of this.sites) for (const p of patches) p.update(this.camera, this.focalPx, view.group.visible && view.pixels > 200, sunRel);
@@ -1106,6 +1111,42 @@ export class App {
     this.lightning = l;
     this.earthView?.setLightning(l, 86400 / PLAY_S);
   }
+  /** The wind of the next hours; null: not loaded (only when it is switched on and the Earth is near). */
+  wind: Wind | null = null;
+  /** Loads it; told once. */
+  onWindWanted: (() => Promise<void>) | null = null;
+  private askWind() {
+    const ask = this.onWindWanted;
+    this.onWindWanted = null;
+    void ask?.();
+  }
+  /** The wind of the day before (2–3 MB): only for the clouds of 24 hours. */
+  windDay: WindDay | null = null;
+  private windDayAsked: Promise<void> | null = null;
+  private askWindDay(): Promise<void> {
+    const w = this.wind;
+    if (!w?.day) return Promise.resolve();
+    return (this.windDayAsked ??= fetch(`${import.meta.env.BASE_URL}data/${w.day.file}`, { cache: 'no-cache' })
+      .then(r => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
+      .then(async buf => {
+        // Served as it is (gzip) or already unpacked by the server on the way.
+        const raw = new Uint8Array(buf), packed = raw[0] === 0x1f && raw[1] === 0x8b;
+        const bytes = packed ? await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer() : buf;
+        if (this.wind !== w) return;
+        this.windDay = w.dayFrom(new Int8Array(bytes));
+        if (this.earthView) this.earthView.windDay = this.windDay;
+      })
+      .catch(e => console.info('no wind of the day before', e)));
+  }
+  setWind(w: Wind) {
+    if (w !== this.wind && !this.cloudsPlaying) {
+      this.windDay = this.windDayAsked = null;
+      if (this.earthView) this.earthView.windDay = null;
+    }
+    this.wind = w;
+    // Fewer threads on touch screens: phones work harder for each.
+    this.earthView?.setWind(w, matchMedia('(pointer: coarse)').matches ? 3000 : 7000);
+  }
   /** Looks at the region with the most flashes, in the dark if there is one. */
   showLightning(instant = false, dist = 2.1 * this.system.get('earth')!.radiusEq!) {
     const l = this.lightning;
@@ -1160,8 +1201,10 @@ export class App {
   async playClouds(progress: (n: number) => void): Promise<boolean> {
     const view = this.earthView;
     this.askLightning();
+    const wind = this.settings.wind ? this.askWindDay() : null;
     if (!view || this.cloudHours.length < 2 || !await view.loadCloudHours(this.cloudHours, progress)) return false;
     await this.lightningAsked;
+    await wind;
     if (this.sky || this.focus.type !== 'body' || this.focus.body.id !== 'earth') return true; // gone elsewhere while loading
     this.paused = false;
     const h = this.cloudHours;
